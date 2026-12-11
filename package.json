@@ -1,0 +1,19 @@
+{
+  "name": "flue-configurator",
+  "version": "0.1.0",
+  "description": "Rule-based chimney system configurator with a catalog data-quality validator. Synthetic demo data.",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-catalog.js && node scripts/make-dirty.js && node scripts/make-review-sheet.js",
+    "validate": "node src/validate-cli.js data/catalog.json",
+    "validate:dirty": "node src/validate-cli.js data/catalog.dirty.json",
+    "build": "node scripts/build-web.js",
+    "test": "node --test test/*.test.js",
+    "all": "npm run generate && npm run check && npm run validate && npm test && npm run build",
+    "check": "node scripts/check-charset.js"
+  }
+}

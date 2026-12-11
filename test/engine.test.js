@@ -1,0 +1,249 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEngine, pickPipes } = require('../src/engine');
+
+const load = (f) => JSON.parse(JSON.stringify(require('../data/' + f)));
+function engine(mutate) {
+  const data = { systems: load('systems.json'), rules: load('rules.json'), catalog: load('catalog.json') };
+  if (mutate) mutate(data);
+  return createEngine(data);
+}
+const base = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, offset_pairs: 0, priority: 'budget' };
+const ids = (r) => r.compatible.map((c) => c.system.id);
+const rejectedIds = (r, sysId) => r.rejected.find((x) => x.system.id === sysId).reasons.map((q) => q.id);
+
+test('pickPipes: always reaches the target and prefers few pieces inside the tolerance window', () => {
+  const opts = [{ eff: 950 }, { eff: 450 }, { eff: 200 }];
+  for (const required of [1, 199, 1000, 4120, 5555, 9999, 14000]) {
+    const p = pickPipes(required, opts, 200);
+    const covered = p.counts.reduce((s, n, i) => s + n * opts[i].eff, 0);
+    assert.equal(covered, p.covered);
+    assert.ok(covered >= required, `covers ${required}`);
+  }
+  // 4120: 4 x 950 + 450 = 4250 (5 pieces, +130) beats 4150 (7 pieces, +30)
+  const p = pickPipes(4120, opts, 200);
+  assert.equal(p.counts.reduce((a, b) => a + b, 0), 5);
+});
+
+test('pickPipes: falls back to the next reachable height when the window has no solution', () => {
+  const ceramic = [{ eff: 500 }, { eff: 250 }];
+  const p = pickPipes(4260, ceramic, 200); // multiples of 250 only: 4500 is +240
+  assert.equal(p.covered, 4500);
+});
+
+test('wood stove, new build: twin and ceramic qualify, the rest are rejected with the right rules', () => {
+  const r = engine().recommend(base);
+  assert.deepEqual(ids(r).sort(), ['ceramic', 'twin-316']);
+  assert.deepEqual(rejectedIds(r, 'twin-black'), ['R07']); // T450 covers the T400 need, but it has no soot-fire class
+  assert.deepEqual(rejectedIds(r, 'liner-316'), ['R01']);
+  assert.ok(rejectedIds(r, 'pp-condens').includes('R03'));
+});
+
+test('retrofit: the shaft size decides which systems fit', () => {
+  const e = engine();
+  const tight = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 });
+  assert.deepEqual(ids(tight), ['liner-316']);
+  assert.ok(rejectedIds(tight, 'twin-316').includes('R09'));
+  const roomy = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 220 });
+  assert.deepEqual(ids(roomy).sort(), ['liner-316', 'twin-316']);
+});
+
+test('retrofit forces the location inside', () => {
+  const r = engine().recommend({ ...base, task: 'retrofit_liner', location: 'outside', shaft_mm: 250 });
+  assert.equal(r.input.location, 'inside');
+});
+
+test('condensing boiler needs an acid-resistant, positive-pressure flue and gets a condensate drain', () => {
+  const e = engine();
+  const r = e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 60, height_mm: 3000 });
+  assert.deepEqual(ids(r), ['pp-condens']);
+  assert.deepEqual(rejectedIds(r, 'twin-316'), ['R04', 'R05']);
+  assert.ok(r.compatible[0].kit.lines.some((l) => l.part_type === 'DRAIN'));
+  const retro = e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
+  assert.deepEqual(ids(retro).sort(), ['liner-316-p1', 'pp-condens']);
+});
+
+test('facade installation excludes inside-only systems and drops the roof flashing', () => {
+  const r = engine().recommend({ ...base, appliance: 'pellet_stove', outlet_mm: 100, location: 'outside', height_mm: 5000 });
+  assert.ok(ids(r).includes('twin-316'));
+  assert.ok(!ids(r).includes('ceramic'));
+  assert.ok(rejectedIds(r, 'ceramic').includes('R02'));
+  for (const c of r.compatible) assert.ok(!c.kit.lines.some((l) => l.part_type === 'FLASH'));
+});
+
+test('offsets: every system allows two, none allows three', () => {
+  const e = engine();
+  const two = e.recommend({ ...base, offset_pairs: 2 });
+  assert.deepEqual(ids(two).sort(), ['ceramic', 'twin-316']);
+  const three = e.recommend({ ...base, offset_pairs: 3 });
+  assert.equal(three.compatible.length, 0);
+  assert.ok(three.rejected.every((r) => r.reasons.some((q) => q.id === 'R10') || r.reasons.length > 0));
+  assert.ok(rejectedIds(three, 'twin-316').includes('R10'));
+});
+
+test('minimum flue size: a wood stove with a 130 mm outlet still needs a 150 mm flue (LBN 231-15)', () => {
+  const r = engine().recommend({ ...base, outlet_mm: 130 });
+  assert.equal(r.compatible.find((c) => c.system.id === 'twin-316').diameter, 150);
+  assert.ok(r.compatible.find((c) => c.system.id === 'twin-316').why.some((w) => /smallest allowed flue Ø150/.test(w.text)));
+  const gas = engine().recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100 });
+  assert.equal(gas.compatible.find((c) => c.system.id === 'twin-316').diameter, 100);
+});
+
+test('open fireplace: 200 mm flue minimum, ceramic and twin-wall qualify', () => {
+  const r = engine().recommend({ ...base, appliance: 'open_fireplace', outlet_mm: 200 });
+  assert.deepEqual(ids(r).sort(), ['ceramic', 'twin-316']);
+  assert.equal(r.compatible[0].diameter, 200);
+});
+
+test('diameter: nearest size up within the step-up limit, otherwise rejected', () => {
+  const r = engine().recommend({ ...base, appliance: 'pellet_stove', outlet_mm: 80, height_mm: 5000 });
+  assert.ok(rejectedIds(r, 'twin-black').includes('R08')); // smallest is Ø115, more than 30 mm above 80
+  const twin = r.compatible.find((c) => c.system.id === 'twin-316');
+  assert.equal(twin.diameter, 80);
+});
+
+test('kit totals add up and the run reaches the requested height', () => {
+  const r = engine().recommend({ ...base, height_mm: 7340, offset_pairs: 1 });
+  for (const c of r.compatible) {
+    const sum = Math.round(c.kit.lines.reduce((s, l) => s + l.unit_price * l.qty, 0) * 100) / 100;
+    assert.equal(c.kit.total, sum);
+    assert.ok(c.kit.achieved_mm >= 7340);
+    assert.equal(c.kit.delta_mm, c.kit.achieved_mm - 7340);
+    assert.ok(c.kit.lines.find((l) => l.part_type === 'ELBOW45').qty === 2);
+  }
+});
+
+test('supports: no gap above the spacing limit and at most 1.5 m free at the top', () => {
+  const e = engine();
+  for (const h of [1400, 4500, 6000, 9000, 12000, 14000]) {
+    const twin = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: h }).compatible.find((c) => c.system.id === 'twin-316');
+    const s = twin.kit.support;
+    const pos = [0, ...s.positions_mm, h];
+    for (let i = 1; i < pos.length - 1; i++) assert.ok(pos[i] - pos[i - 1] <= s.spacing_mm, `gap at ${h}`);
+    const last = s.positions_mm.length ? s.positions_mm[s.positions_mm.length - 1] : 0;
+    assert.ok(h - last <= s.top_unsupported_mm, `top gap at ${h}`);
+    const line = twin.kit.lines.find((l) => l.part_type === 'BRACKET');
+    assert.equal(line ? line.qty : 0, s.positions_mm.length);
+  }
+  const q = (h) => (e.recommend({ ...base, height_mm: h }).compatible.find((c) => c.system.id === 'twin-316').kit.lines.find((l) => l.part_type === 'BRACKET') || { qty: 0 }).qty;
+  assert.ok(q(12000) > q(4500));
+});
+
+test('priority changes the order, not the set', () => {
+  const e = engine();
+  const budget = e.recommend({ ...base, priority: 'budget' });
+  const durable = e.recommend({ ...base, priority: 'durability' });
+  assert.equal(budget.compatible[0].system.id, 'twin-316');
+  assert.equal(durable.compatible[0].system.id, 'ceramic');
+  assert.deepEqual(ids(budget).sort(), ids(durable).sort());
+});
+
+test('height below the appliance minimum is flagged, not hidden', () => {
+  const r = engine().recommend({ ...base, height_mm: 3000 });
+  assert.equal(r.input_issues.length, 1);
+  assert.ok(r.compatible.length > 0);
+});
+
+test('height above a system maximum rejects that system', () => {
+  const r = engine().recommend({ ...base, height_mm: 13000 });
+  assert.ok(!ids(r).includes('ceramic'));
+  assert.ok(rejectedIds(r, 'ceramic').includes('R11'));
+});
+
+test('a catalog gap rejects the system and names the missing part (the validator would have caught it)', () => {
+  const e = engine((d) => { d.catalog.items = d.catalog.items.filter((i) => i.sku !== 'TT-CAP-150'); });
+  const r = e.recommend(base);
+  assert.ok(!ids(r).includes('twin-316'));
+  const reason = r.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R12');
+  assert.match(reason.text, /CAP/);
+});
+
+test('bad input throws a readable error', () => {
+  const e = engine();
+  assert.throws(() => e.recommend({ ...base, appliance: 'toaster' }), /Unknown appliance/);
+  assert.throws(() => e.recommend({ ...base, height_mm: -5 }), /Height/);
+});
+
+// --- liner modes, lower support, cleaning access, Latvian warnings ------------------
+
+test('liner has two modes: natural draught for solid fuel, condensing for condensing boilers', () => {
+  const e = engine();
+  const wood = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 });
+  assert.ok(ids(wood).includes('liner-316'));
+  assert.ok(rejectedIds(wood, 'liner-316-p1').includes('R07')); // no soot-fire class in the condensing mode
+  const cond = e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
+  assert.ok(ids(cond).includes('liner-316-p1'));
+  assert.deepEqual(rejectedIds(cond, 'liner-316'), ['R04', 'R05']); // dry and natural draught only
+});
+
+test('the two liner modes share one set of catalog parts', () => {
+  const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
+  const liner = r.compatible.find((c) => c.system.id === 'liner-316-p1');
+  assert.ok(liner.kit.lines.every((l) => l.sku.startsWith('LN-')));
+  assert.ok(liner.kit.lines.some((l) => l.part_type === 'DRAIN'));
+});
+
+test('liner: lower support bracket above 15 m, judged on the finished height, or when a tee stands at the base', () => {
+  const e = engine();
+  const kit = (appliance, outlet, h) => e.recommend({ ...base, appliance, outlet_mm: outlet, task: 'retrofit_liner', shaft_mm: 200, height_mm: h })
+    .compatible.find((c) => c.system.id === 'liner-316').kit;
+  const has = (k) => k.lines.some((l) => l.part_type === 'SUPPORT');
+  assert.equal(has(kit('gas_boiler', 100, 14800)), false); // reaches 14880 mm
+  assert.equal(has(kit('gas_boiler', 100, 14900)), true);  // asked for 14900, the parts reach 15090 mm
+  assert.equal(has(kit('wood_stove', 150, 6000)), false);   // no tee at the base
+  assert.equal(has(kit('wood_stove', 150, 8000)), true);    // inspection tee stands at the base
+});
+
+test('liner: condensing mode always has the drain tee at the base, so it always gets the lower support', () => {
+  const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 6000 });
+  const kit = r.compatible.find((c) => c.system.id === 'liner-316-p1').kit;
+  assert.ok(kit.lines.some((l) => l.part_type === 'DRAIN'));
+  assert.ok(kit.lines.some((l) => l.part_type === 'SUPPORT'));
+  assert.match(kit.lines.find((l) => l.part_type === 'SUPPORT').note, /tee stands at the base/);
+});
+
+test('cleaning access: solid fuel above 7 m (on the finished height) or with offsets (LBN 231-15 point 53)', () => {
+  const e = engine();
+  const kit = (inp) => e.recommend({ ...base, ...inp }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  const has = (inp) => kit(inp).lines.some((l) => l.part_type === 'INSPECT');
+  assert.equal(has({ height_mm: 6900 }), false); // parts reach 6920 mm
+  assert.equal(has({ height_mm: 7000 }), true);  // parts reach 7120 mm
+  assert.equal(has({ height_mm: 6000, offset_pairs: 1 }), true);
+  const gas = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 9000 });
+  assert.ok(gas.compatible.every((c) => !c.kit.lines.some((l) => l.part_type === 'INSPECT')));
+});
+
+test('Latvian clearance warning: shown for a new build, never for a liner, never a rejection', () => {
+  const e = engine();
+  const r = e.recommend(base);
+  const twin = r.compatible.find((c) => c.system.id === 'twin-316');
+  assert.deepEqual(twin.warnings.map((w) => w.id), ['R13']);
+  assert.match(twin.warnings[0].text, /75 mm/);
+  const liner = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 }).compatible.find((c) => c.system.id === 'liner-316');
+  assert.deepEqual(liner.warnings, []);
+});
+
+test('pellet stove: Latvian minimum flue size is a warning, not a rejection', () => {
+  const r = engine().recommend({ ...base, appliance: 'pellet_stove', outlet_mm: 80, height_mm: 5000 });
+  const twin = r.compatible.find((c) => c.system.id === 'twin-316');
+  assert.ok(twin, 'still offered');
+  assert.ok(twin.warnings.some((w) => w.id === 'R14'));
+  const wood = engine().recommend(base);
+  assert.ok(wood.compatible.every((c) => !c.warnings.some((w) => w.id === 'R14')));
+});
+
+test('solid fuel: 5 m minimum height from the Latvian rule, and the ridge notice is always returned', () => {
+  const r = engine().recommend({ ...base, height_mm: 4800 });
+  assert.equal(r.input_issues.length, 1);
+  assert.match(r.input_issues[0].message, /5000 mm/);
+  assert.ok(r.notices.some((n) => n.id === 'N01'));
+});
+
+test('maximum height is checked on the finished kit, not only on the request', () => {
+  const e = engine((d) => { d.systems.systems.find((s) => s.id === 'twin-316').max_height_mm = 6000; });
+  const ok = e.recommend({ ...base, height_mm: 6000 });
+  const kit = ok.compatible.find((c) => c.system.id === 'twin-316');
+  assert.ok(!kit || kit.kit.achieved_mm <= 6000);
+  if (!kit) assert.ok(rejectedIds(ok, 'twin-316').includes('R15'));
+});

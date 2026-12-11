@@ -1,0 +1,171 @@
+# Flue configurator
+
+A small rule-based configurator that picks a chimney (flue) system for a given appliance, explains why each option fits or does not, and produces a parts list with a price. It comes with a catalog data-quality check that catches the mistakes that would otherwise turn into wrong kits.
+
+**Live demo:** enable GitHub Pages for the `/docs` folder and put the link here.
+
+The brand ("Fluewise") and the products are fictional and generated. The technical rules follow public standards and manufacturer documents where I found a source, and are marked as assumptions where I did not. See [Where the values come from](#where-the-values-come-from) and the [Disclaimer](#disclaimer).
+
+## Why I built it
+
+On an e-commerce site I worked on, a three-question quiz helped visitors choose a chimney system. It worked as a lead form: five answers for the first question, then up to two more, ending on one of seven pre-written recommendation cards and a contact form. Nothing in it touched the product catalog, so it could not say which exact parts a customer needed, and it could not say why one system was wrong.
+
+This project asks the same question, *which flue system fits?*, as a data problem:
+
+- the **catalog** is structured data (systems, diameters, parts, prices, EANs),
+- the **rules** are separate from the interface and each one can explain itself,
+- the **result** is a bill of materials, not a brochure page,
+- and a **validator** checks the data before it is trusted.
+
+## What it does
+
+1. You describe the job: appliance, outlet diameter, new flue or liner for an existing chimney, inside or on the facade, height, offsets, and what matters most.
+2. Fifteen rules run against every system. Thirteen of them accept or reject: a system that passes all of those is a match, and a system that fails shows the rules that stopped it, in plain words. Two Latvian rules only warn, so a match can carry a "check before you rely on this" note.
+3. For each match, the engine builds a parts list from the catalog: adapter, pipes, elbows, wall brackets, roof flashing, rain cap, a condensate drain for a condensing boiler, a lower support bracket for a liner taller than 15 m, and an inspection tee for solid-fuel flues taller than 7 m or with offsets.
+4. Matches are ranked by your priority (lowest price, longest life, looks). The first one is drawn to scale next to the form.
+5. You can download the parts list as CSV, or the whole request as JSON.
+
+## How it works
+
+```
+data/systems.json   what each system can do (fuels, temperature, diameters, limits)
+data/rules.json     appliances, thresholds and the text of every rule
+data/catalog.json   240 generated parts with SKU, EAN-13, price, weight
+        │
+        ▼
+src/engine.js       rules → matching systems → parts list → ranking
+src/validate.js     13 checks over the catalog
+        │
+        ▼
+docs/               the web page (plain HTML, CSS and JS, no framework)
+```
+
+The engine and the validator are plain JavaScript with no dependencies. They run in Node and in the browser, so the tests and the page use the same code.
+
+### The rules
+
+| Rule | Checks |
+|---|---|
+| R01 | The system is approved for the job (new build or liner) |
+| R02 | It can be installed in the chosen place (inside or on the facade) |
+| R03 | It is rated for the fuel |
+| R04 | Condensing boilers: wet-class flue that can take acid condensate |
+| R05 | Fan-assisted condensing boilers: positive-pressure class (P1 or H1) |
+| R06 | Temperature class covers what the appliance needs (T400 for solid fuel, T250 for non-condensing gas and oil, T120 for condensing boilers) |
+| R07 | Soot-fire resistance (class G), required for wood stoves and open fires |
+| R08 | A diameter exists that is not narrower than the outlet or the legal minimum for the appliance, and at most 30 mm wider than the outlet |
+| R09 | For a liner: pipe plus casing plus clearance fits the existing shaft |
+| R10 | The system supports the requested offsets (at most two, each of up to 45°) |
+| R11 | The system is rated for the requested height |
+| R12 | The catalog actually contains every part needed for this diameter |
+| R13 | Warning only: the declared clearance to combustibles is below the Latvian reference of 100 mm for a chimney (LBN 231-15, point 54) |
+| R14 | Warning only: a solid-fuel flue narrower than the Latvian Ø150 mm minimum (point 40), which happens with pellet stoves |
+| R15 | The parts needed reach no higher than the system's maximum, because a kit can be up to 200 mm taller than the request |
+
+Every rule, appliance and parameter has one of four statuses: **sourced** (the value is in a public document), **interpreted** (a source exists but the value rests on how I read it), **assumption** (my estimate), or **design choice** (a modelling decision). They are listed in `RULES_REVIEW.md`.
+
+Every result also carries a notice about the roof ridge. The Latvian rule on the height above the ridge (points 61 and 62) needs roof geometry that the form does not ask for, so the tool states the rule instead of checking it.
+
+**The liner has two modes.** A flexible stainless liner is certified twice: for hot flue gas with natural draught (`T600 N1 W V2 L50012 G`, soot-fire resistant) and for condensing appliances with positive pressure up to 200 Pa (`T200 P1 W V2 L50012 O`, no soot-fire class). No single mode does both. The configurator models them as two systems that share one set of catalog parts, so a wood stove can only get the first and a condensing boiler only the second.
+
+The thresholds and the wording of each rule are in `data/rules.json`, so someone who knows the products can change them without touching code. The checks themselves are in `src/engine.js`.
+
+### Building the parts list
+
+Pipes cannot be cut, so the engine picks pieces of 1000, 500 and 250 mm so the run is at least as tall as requested. Each joint overlaps, so a 1000 mm pipe adds 950 mm of height. Among the combinations that stay within 200 mm of the target, it takes the one with the fewest pieces. If the result is taller than requested, the card says by how much.
+
+Supports follow two limits taken from manufacturer manuals: at most 2 m between supports, and at most 1.5 m of flue standing free above the last support. Two manuals disagree on the spacing: Schiedel allows 3 m with standard wall bands, and a Latvian manufacturer states 2.0 m for its own system, from its test reports. Spacing is a tested property of each product, so the model takes the smaller number. The engine spaces the wall brackets evenly under those limits, and the drawing shows them where they go. Flashing and the condensate drain follow from the system's data and the chosen place.
+
+### The catalog check
+
+The configurator trusts the catalog, so the catalog gets checked. The validator runs 13 checks: required fields, duplicate SKUs and EANs, EAN-13 check digits, prices, unknown systems, diameters a system does not offer, temperature ratings that disagree with the system, missing parts for a diameter, implausible lengths, pipe and diameter price order, and stray whitespace.
+
+`data/catalog.dirty.json` is the clean catalog with 13 defects injected, one per check. Switch to it in the page header to see what the check finds and what happens to the configurator. For a wood stove with a 150 mm outlet and a 6000 mm flue:
+
+- With the clean catalog, two systems fit: the insulated twin-wall at €686.90 and the ceramic block at €1,286.70.
+- With the defective catalog, the ceramic system disappears (a rain cap is missing for Ø160 mm, so rule R12 rejects it) and the twin-wall drops to €617.30, because a wall bracket was entered at price 0.
+
+The second one is the dangerous kind: nothing breaks, the quote is just wrong. That is why the check exists.
+
+```
+npm run validate         # clean catalog, exit code 0
+npm run validate:dirty   # 10 errors and 3 warnings, exit code 1 (usable in CI)
+```
+
+## Run it
+
+You need Node 18 or newer for the page, the engine and the tests. There are no packages to install.
+
+```
+npm run all     # regenerate the catalog, check the files, run the tests, rebuild docs/
+```
+
+`.github/workflows/ci.yml` runs the same steps on every push, and fails if a generated file differs from the committed one, which shows that the build is reproducible.
+
+Then open `docs/index.html` in a browser. It works straight from the file system. To publish, set GitHub Pages to serve the `/docs` folder of the main branch.
+
+Individual steps:
+
+```
+npm run generate   # data/catalog.json and data/catalog.dirty.json
+npm test           # 30 tests (node:test)
+npm run check      # fails on invisible characters and lookalike letters pasted into the files
+npm run build      # docs/data.js, docs/engine.js, docs/validate.js
+```
+
+`docs/data.js`, `docs/engine.js` and `docs/validate.js` are generated. Edit the sources in `data/` and `src/`.
+
+## Where the values come from
+
+Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: temperature class, pressure class (N negative, P and H positive), dry or wet (D, W), corrosion class (V1 to V3), material and thickness (L50050 is 316L, 0.50 mm), and soot-fire resistance with the clearance to combustibles in mm (G resistant, O not). Real declarations write the corrosion class as `Vm`, meaning "by material type and thickness", and the liner code has two parts: `L20` is 1.4301 (304), `L50` is 1.4404 (316L), followed by a thickness range such as `050-60`. The designation of the plastic system, `T120 H1 W2 O20`, follows EN 14471 (plastic flues, condensate classes W1 to W3), not EN 1856-1, which only knows W and D. The products are fictional, but every part of each designation has a real counterpart in the documents below.
+
+**Latvian rules (LBN 231-15, text in force from 4 July 2026, [likumi.lv](https://likumi.lv/ta/id/274815-noteikumi-par-latvijas-buvnormativu-lbn-231-15-dzivojamo-un-publisko-eku-apkure-un-ventilacija-))**
+- Height of the flue top over the roof ridge: within 1.5 m of the ridge, 0.5 m above it; from 1.5 to 3 m, no lower than the ridge; beyond 3 m, no lower than a line sloping down from the ridge at 10° (point 61). Always at least 0.5 m above the roof covering (point 62). Total height from the ash-pit grate at least 5 m (point 63).
+- Distance to combustible structures for appliances up to 120 kW, from the outer surface: 100 mm from brick and metal chimneys, 300 mm from flue pipes, 200 mm from cleaning hatches and other elements (point 54).
+- Fireplace flue at least 300 cm², or 175 cm² when the opening is at most 250 cm² (point 45). Cleaning hatches are required except in short straight chimneys up to 7 m (point 53).
+- Flue cross-section for solid-fuel stoves: at least 175 cm² and Ø150 mm. For gas and liquid-fuel appliances: at least 50 cm² and Ø80 mm. Cabinet Regulation No. 310 of 16 June 2015, building standard LBN 231-15, section 40, as quoted in an [LV portāls e-consultation](https://lvportals.lv/e-konsultacijas/19291-vai-likums-nosaka-kadiem-jabut-dzivojamas-ekas-skursteniem-2020). That article is informative, not binding.
+
+**Appliance requirements**
+- Solid fuel: class T400 N2 D3 G; flue at least 4.5 m high; changes of direction at most four, each at most 45°, a 90° bend counts as two; flue Ø200 mm for open fires up to 500 × 550 mm, Ø125 to 150 mm for stoves. [UK Approved Document J](https://assets.publishing.service.gov.uk/media/6336e58be90e0772dc9651a2/ADJ_2022.pdf) (1.27, 1.29, 1.48, 1.49, 2.8, Table 2).
+- Non-condensing gas and oil: class T250, dry. Condensing boilers: flue gas about 32 to 95 °C at rated load, wet operation, plastic accepted where the boiler maker allows it. [Trade Calculator](https://tradecalculator.co.uk/reference/boiler-flue-temperature-ranges/), summarising Approved Document J and manufacturer data.
+- Minimum height of 4.5 m also quoted by [Glowing Embers](https://www.glowing-embers.co.uk/blog/flue-heights/) and [Homebuilding](https://www.homebuilding.co.uk/advice/building-regulations-chimneys-stoves-and-fireplaces).
+
+**Materials and classes**
+- Inner liner 316, 316L or 316 Ti, outer wall 304 in double-wall systems. [IMOA](https://www.imoa.info/molybdenum-uses/molybdenum-grade-stainless-steels/architecture/ductwork-flue-systems.php)
+- Solid fuel needs G, T400 is accepted, and G(50) is typical for multi-fuel systems. [Heating & Ventilating](https://www.heatingandventilating.net/chimney-and-flues-system-chimneys-keeping-in-tune-with-euro-standards)
+
+**Manufacturer documents used as models**
+- Twin-wall system: 25 mm insulation, supports at most 2 m apart (Schiedel allows 3 m with standard wall bands and 4 m with structural bands; a Latvian manufacturer's manual states 2.0 m; the model takes 2 m), at most 1.5 m free above the last support (3 m with extended or locking bands), at most four changes of direction of 45°, internal diameters 80 to 300 mm. Clearance to combustibles is modelled at 75 mm: the Latvian manual lists `G75` for its 25 mm system in the classification table but `G50` in the declaration footer, so 75 mm is the safer of the two and is marked as interpreted. Schiedel ICS installation manuals: [UK](https://schiedel.com/downloads/en-GB/Installation%20%26%20assembly%20instructions/ICS-instructions-UK.pdf), [Latvian](https://schiedel.com/downloads/lv-LV/Uzst%C4%81d%C4%ABanas%20%26%20mont%C4%81as%20instrukcijas/lat-montazas-instrukcija-ics-2021.pdf) and the [ICS 5000](https://www.schiedel.com/downloads/en/Installation%20%26%20assembly%20instructions/ics-5000-instructions-07-09-21.pdf) manual.
+- Flexible liner: two modes (see above), `T600 N1 W V2 L50012 G` and `T200 P1 W V2 L50012 O`, for gas, oil and multi-fuel; the condensing mode up to 200 Pa. Nominal sizes 80, 100, 125, 155, 180 and 200 mm, hung from a top clamp that carries up to 20 m, with a lower support bracket above 15 m or with a tee at the base, at most four changes of direction of 45°. The manual's designation list does not say which code belongs to which mode, so the split follows the manufacturer's separate high-temperature and low-temperature listings. [Schiedel flexible liner manual](https://www.schiedel.com/downloads/en-GB/Installation%20%26%20assembly%20instructions/flex-instructions-UK.pdf)
+- Ceramic system: `T600 N1 G`, all fuels, diameters 160, 180 and 200 mm, clearance 40 mm from the outside of the masonry, at least 100 mm of cladding, own foundation, at most two offsets. Schiedel ceramic liner brochure.
+- Polypropylene: class T120 and `T120 H1 W2 O20`, condensing gas boilers and oil boilers with at most 0.2% sulphur, sizes 60, 80, 100 and 125 mm, up to 5000 Pa, supports at most 2 m apart, at most 1.5 m free above the roof, offsets up to 45°, zero clearance to combustibles, outdoors with UV-stabilised parts. [Regulus](https://www.regulus.cz/en/pp-flue-pipes-for-condensing-boilers), [Jeremias](https://jeremias.de/fileadmin/user_upload/en_data/downloads/systemsteckbriefe/Jeremias_ENG_Shortsystemoverviews_EW-PPS.pdf), [Centrotherm InnoFlue guide](https://res.cloudinary.com/dzhpkjoqj/_MISCVENDORS/Centrotherm_InnoFlue_Installation_Guide).
+
+**Manufacturer installation manuals, Latvia (2023).** Two manuals from a Latvian chimney maker, one for an insulated twin-wall system (EN 1856-1) and one for a single-wall system and liners (EN 1856-2), with the maker's flue and part diagrams. They repeat the Latvian rules above (ridge height, 5 m, cleaning hatch no smaller than the flue and not needed in straight flues up to 7 m) and add manufacturer values: bracket spacing at most 2.0 m from the maker's test reports, at most 1500 mm of flue free above the roof (above that a rigid roof brace kit), 100 mm of insulation in openings through floors and roofs, clearance 100 mm for the insulated T450 and T600 systems, clearance 500 mm for the single-wall T600 system, cleaning at least twice a year (stricter than the yearly minimum of the Latvian fire rules), spacer rings every 3 m in a liner, horizontal runs at most 2000 mm with a slope of at least 20 mm per metre. Their product families are built like the liner in this project: one line is certified in a wet, positive-pressure mode (`T200 P1 W O`), another in a dry, natural-draught, soot-fire mode (`T450` or `T600 N1 D G`), and no single line covers both. These are installation instructions, not the declaration of performance, so a real configurator should cite the declaration itself. I do not name the maker here: the values are public facts, and this project uses a fictional brand.
+
+**Assumptions** (flagged in `RULES_REVIEW.md`): everything about pellet stoves, minimum heights for gas and oil boilers, the maximum height of the twin-wall, black, PP and ceramic systems, joint overlaps, the extra casing width, and the 10 mm shaft clearance. **Interpreted:** the 5 m minimum height for solid fuel (point 63 does not name the fuel, but measures from the ash-pit grate), the 75 mm twin-wall clearance, the 2 m support spacing, and the Latvian clearance warning (R13). **Design choices:** the step-up limit of 30 mm and the 200 mm height tolerance.
+
+**Limits of what I found.** The Latvian rules above are quoted from the consolidated text on likumi.lv in force from 4 July 2026. A notified 2026 draft amendment would renumber point 54 as point 53, so check the official text before relying on a point number. The exception in point 48 ("unless the manufacturer states otherwise") belongs to a different table, the fire-safety distances inside masonry, so I do not treat a manufacturer's clearance as replacing the 100/300/200 mm distances of point 54. The tool shows a warning and leaves the question to the manufacturer and the fire service. Roof geometry is not modelled. The regulatory sources for heights and designations are otherwise mostly British, used here as a public reference. And a real configurator would read each product's declaration of performance instead of a generic class.
+
+**What the model does not do yet.** The clearance warning (R13) always compares with the reference for a chimney, 100 mm. A real kit can contain two kinds of element: a system chimney (EN 1856-1, declared clearance 100 mm in the Latvian manual) and a single-wall connecting pipe (EN 1856-2, declared 500 mm), for which the Latvian reference is 300 mm. The model has only system chimneys and liners. Also missing from the parts list: storm collar, rigid roof brace kit above 1500 mm free height, spacer rings in a liner, the decorative plate and insulated opening where a flue crosses a floor or the roof, and the tee on the appliance connection. Real catalogs also vary flashing by roof pitch and wall brackets by distance from the wall, so a part is a matrix of variants, not one SKU per diameter. The pipe-length series stops at 1000 mm, although 1250 mm pipes exist, and the "inside" and "outside" kits differ only by the roof flashing, with one bracket spacing for both. The gas condensing boiler is accepted with Ø60 mm although the Latvian general minimum for gas is Ø80 mm: point 44 sends gas flues to the gas rules and the manufacturer, and the model follows the appliance data. Two values are for information only: the 175 cm² fireplace exception for small openings, and the ceramic system's two access points.
+
+## Data notes
+
+- The catalog is generated by `scripts/generate-catalog.js` from `data/systems.json`. It is deterministic, so the same input always gives the same 240 rows.
+- EANs use the GS1 prefix 200, which is reserved for internal use, so they can never match a real product.
+- `RULES_REVIEW.md` lists every technical value in one table for a domain expert to check. It is generated by `scripts/make-review-sheet.js`.
+
+## What I would do next
+
+- Move the catalog and the rules into a SQLite database. The catalog checks become SQL queries (coverage gaps as an anti-join, duplicate EANs, price order), the configurator reads one clean view, and the defective catalog stays as a second seed file. Checks must be queries, not table constraints, or the bad rows could not be loaded to demonstrate them.
+- Make the parts a matrix of variants (roof pitch for flashing, distance from the wall for brackets), so that a gap can exist for one pitch only.
+- Check the element type in R13 by recording the standard (EN 1856-1 or EN 1856-2) for each product.
+- Add a second language to the interface and to the rule texts. The texts are already data.
+- Replace the single height number with a short route (floors, roof pitch) and derive the height.
+
+## Disclaimer
+
+Demo with a fictional brand and generated products. The technical values are simplified, partly based on public sources and partly assumptions. Do not use this to choose a real flue system. For a real installation, follow the manufacturer's instructions and local regulations, and ask a qualified installer.
+
+## License
+
+MIT, see `LICENSE`.

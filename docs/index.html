@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flue configurator</title>
+  <meta name="description" content="Rule-based chimney system configurator with a catalog data-quality check. Demo with synthetic data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <h1>Flue configurator</h1>
+        <p>Tell it what you are connecting. It returns the systems that fit, why, and a parts list.</p>
+      </div>
+      <div class="top-controls">
+        <div class="seg" role="radiogroup" aria-label="Catalog data">
+          <span class="seg-label" id="cat-label">Catalog</span>
+          <label><input type="radio" name="catalog" value="clean" checked> <span>Clean</span></label>
+          <label><input type="radio" name="catalog" value="dirty"> <span>With 13 defects</span></label>
+        </div>
+        <nav class="tabs" role="tablist" aria-label="Views">
+          <button role="tab" id="tab-config" aria-selected="true" aria-controls="view-config">Configurator</button>
+          <button role="tab" id="tab-qa" aria-selected="false" aria-controls="view-qa" tabindex="-1">Catalog check <span class="count" id="qa-count"></span></button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-config" role="tabpanel" aria-labelledby="tab-config" class="view-config">
+      <form id="form" class="panel form" autocomplete="off" aria-label="Your installation"></form>
+
+      <figure class="panel drawing" id="drawing" aria-label="Elevation drawing of the selected kit"></figure>
+
+      <div class="results" id="results" aria-live="polite"></div>
+    </section>
+
+    <section id="view-qa" role="tabpanel" aria-labelledby="tab-qa" class="view-qa" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <p>Demo with a fictional brand and generated products. Technical values are simplified and partly based on public standards, not for real installation decisions.</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="validate.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

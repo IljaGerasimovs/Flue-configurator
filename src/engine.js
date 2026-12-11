@@ -1,0 +1,352 @@
+/*
+ * Flue configurator engine.
+ * Plain JS, no dependencies. Runs in Node (CommonJS) and in the browser (window.FlueEngine).
+ *
+ * Data in, recommendation out:
+ *   createEngine({ systems, rules, catalog }).recommend(input)
+ *
+ * Rule parameters and explanation texts live in data/rules.json.
+ * Rule kinds (the checks themselves) live here.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.FlueEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  function fill(template, vars) {
+    return String(template || '').replace(/\{(\w+)\}/g, function (m, key) {
+      return vars && vars[key] !== undefined ? vars[key] : m;
+    });
+  }
+
+  function money(x) { return Math.round(x * 100) / 100; }
+
+  /**
+   * Choose pipe pieces so the run is at least `required` mm tall.
+   * Pieces cannot be cut, so we look for the fewest pieces within `tol` mm above the target.
+   * If nothing lands inside the window, take the smallest reachable height above it.
+   * options: [{ eff }]  effective length of each piece (length minus joint overlap)
+   * returns { counts: number[], covered: number } or null
+   */
+  function pickPipes(required, options, tol) {
+    if (required <= 0) return { counts: options.map(function () { return 0; }), covered: 0 };
+    var maxEff = Math.max.apply(null, options.map(function (o) { return o.eff; }));
+    var maxT = required + 2 * maxEff + tol;
+    var best = new Array(maxT + 1).fill(Infinity);
+    var from = new Array(maxT + 1).fill(-1);
+    best[0] = 0;
+    var t, k;
+    for (t = 1; t <= maxT; t++) {
+      for (k = 0; k < options.length; k++) {
+        var p = t - options[k].eff;
+        if (p >= 0 && best[p] + 1 < best[t]) { best[t] = best[p] + 1; from[t] = k; }
+      }
+    }
+    var pick = -1;
+    for (t = required; t <= required + tol && t <= maxT; t++) {
+      if (best[t] < Infinity && (pick < 0 || best[t] < best[pick])) pick = t;
+    }
+    if (pick < 0) {
+      for (t = required + tol + 1; t <= maxT; t++) {
+        if (best[t] < Infinity) { pick = t; break; }
+      }
+    }
+    if (pick < 0) return null;
+    var counts = options.map(function () { return 0; });
+    for (t = pick; t > 0; t -= options[from[t]].eff) counts[from[t]]++;
+    return { counts: counts, covered: pick };
+  }
+
+  function createEngine(data) {
+    var systems = data.systems.systems;
+    var rules = data.rules;
+    var params = rules.params;
+    var byId = function (list, id) { return list.filter(function (x) { return x.id === id; })[0]; };
+
+    // index catalog: system -> part type -> items
+    var idx = {};
+    data.catalog.items.forEach(function (it) {
+      var s = idx[it.system_id] || (idx[it.system_id] = {});
+      (s[it.part_type] || (s[it.part_type] = [])).push(it);
+    });
+    // A system can be a mode of another system's parts (the liner has a natural-draught and a condensing mode).
+    function findParts(sys, type, diameter) {
+      var key = sys.catalog_system || sys.id;
+      return ((idx[key] || {})[type] || []).filter(function (i) { return i.diameter_mm === diameter; });
+    }
+    var lv = rules.lv || {};
+
+    /** Cleaning access (LBN 231-15 point 53): solid fuel, and not a short straight flue. Judged on the finished height. */
+    function needsInspection(solid, achievedMm, offsetPairs) {
+      if (!solid) return false;
+      return achievedMm > (lv.cleaning_hatch_exempt_max_height_mm || 7000) || offsetPairs > 0;
+    }
+
+    /** Bill of materials for one system at one diameter and height. */
+    function buildKit(sys, diameter, heightMm, opts) {
+      var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false }, opts);
+      var missing = [];
+      var one = function (type) {
+        var found = findParts(sys, type, diameter)[0];
+        if (!found) missing.push(type);
+        return found;
+      };
+
+      var start = one('START');
+      var cap = one('CAP');
+      var base = one('BASE');
+      var flash = o.location === 'inside' ? one('FLASH') : null;
+      var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
+      var drain = o.condensing ? one('DRAIN') : null;
+      var bracketSpacing = sys.bracket_spacing_mm ? sys.bracket_spacing_mm[o.location] : null;
+      var bracket = bracketSpacing ? one('BRACKET') : null;
+
+      var pipeItems = sys.pipe_lengths_mm.map(function (len) {
+        var it = findParts(sys, 'PIPE', diameter).filter(function (i) { return i.length_mm === len; })[0];
+        if (!it) missing.push('PIPE ' + len + ' mm');
+        return it;
+      });
+      if (missing.length) return { ok: false, missing: missing };
+
+      var required = heightMm - start.length_mm - cap.length_mm;
+      var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
+      var pick = pickPipes(required, options, params.height_tolerance_mm);
+      if (!pick) return { ok: false, missing: ['pipe combination for ' + heightMm + ' mm'] };
+
+      // Decisions that depend on the finished height are taken here, after the pipes are chosen.
+      var achieved = start.length_mm + cap.length_mm + pick.covered;
+      var inspect = needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null;
+      var lowerSupport = null, lowerWhy = '';
+      if (sys.lower_support_above_mm) {
+        var tallLiner = achieved > sys.lower_support_above_mm;
+        var teeAtBase = o.condensing || !!inspect; // a condensate drain or an inspection tee stands on the base
+        if (tallLiner || teeAtBase) {
+          lowerSupport = one('SUPPORT');
+          lowerWhy = tallLiner ? 'the liner is taller than ' + sys.lower_support_above_mm + ' mm' : 'a tee stands at the base';
+        }
+      }
+      if (missing.length) return { ok: false, missing: missing };
+
+      var lines = [];
+      var add = function (it, qty, note) {
+        lines.push({
+          sku: it.sku, name: it.name, part_type: it.part_type, qty: qty,
+          unit_price: it.price_eur, line_total: money(it.price_eur * qty),
+          weight_kg: money(it.weight_kg * qty), length_mm: it.length_mm, note: note || ''
+        });
+      };
+      add(start, 1);
+      pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
+      if (elbow) add(elbow, 2 * o.offset_pairs, 'Offset: ' + o.offset_pairs + ' pair(s)');
+      if (drain) add(drain, 1, 'Condensate drain for the condensing boiler');
+      add(base, 1);
+      if (lowerSupport) add(lowerSupport, 1, 'Lower support bracket, because ' + lowerWhy);
+      if (inspect) add(inspect, 1, 'Cleaning access (LBN 231-15 point 53). It takes the place of one pipe section; both are counted here');
+      var support = null;
+      if (bracketSpacing) {
+        // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
+        var top = sys.max_unsupported_top_mm || 0;
+        var n = achieved > top ? Math.ceil((achieved - top) / bracketSpacing) : 0;
+        var positions = [];
+        for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved - top) * i) / n));
+        support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions };
+        if (n > 0) add(bracket, n, 'At most ' + bracketSpacing + ' mm between supports, ' + top + ' mm free at the top');
+      }
+      if (flash) add(flash, 1);
+      add(cap, 1);
+
+      var notes = [];
+      if (achieved > heightMm) {
+        notes.push('The parts reach ' + achieved + ' mm, which is ' + (achieved - heightMm) +
+          ' mm above your ' + heightMm + ' mm. Pipes cannot be cut.');
+      }
+      if (o.offset_pairs > 0) {
+        notes.push('Elbows add a sideways offset. The vertical height is not recalculated for them.');
+      }
+      return {
+        ok: true,
+        lines: lines,
+        total: money(lines.reduce(function (s, l) { return s + l.line_total; }, 0)),
+        weight_kg: money(lines.reduce(function (s, l) { return s + l.weight_kg; }, 0)),
+        achieved_mm: achieved,
+        delta_mm: achieved - heightMm,
+        pieces: lines.reduce(function (s, l) { return s + l.qty; }, 0),
+        support: support,
+        notes: notes
+      };
+    }
+
+    // --- rule kinds -------------------------------------------------------
+    // Each returns { ok, vars } or { na: true } when the rule does not apply to this case.
+    var KINDS = {
+      task: function (c) {
+        return { ok: c.sys.tasks.indexOf(c.input.task) >= 0, vars: { task: byId(rules.tasks, c.input.task).short } };
+      },
+      location: function (c) {
+        return { ok: c.sys.locations.indexOf(c.input.location) >= 0, vars: { location: byId(rules.locations, c.input.location).short } };
+      },
+      fuel: function (c) {
+        return { ok: c.sys.fuels.indexOf(c.app.fuel) >= 0, vars: { fuel: c.app.fuel_label, fuels: c.sys.fuels.join(', ') } };
+      },
+      wet_operation: function (c) {
+        if (!c.app.condensing) return { na: true };
+        return { ok: c.sys.condensing_ok, vars: {} };
+      },
+      positive_pressure: function (c) {
+        if (!c.app.positive_pressure) return { na: true };
+        return { ok: c.sys.positive_pressure_ok, vars: {} };
+      },
+      temperature: function (c) {
+        var need = c.app.required_temp_class_c;
+        return { ok: c.sys.max_flue_temp_c >= need, vars: { rated: c.sys.max_flue_temp_c, need: need, appliance: cap(c.app.short) } };
+      },
+      soot_fire: function (c) {
+        if (!c.app.soot_fire_required) return { na: true };
+        return { ok: c.sys.soot_fire_resistant, vars: { appliance: c.app.short } };
+      },
+      diameter: function (c) {
+        var outlet = c.input.outlet_mm;
+        var minimum = Math.max(outlet, c.app.min_flue_diameter_mm || 0); // never narrower than the outlet or the legal minimum
+        var max = Math.max(minimum, outlet + params.max_step_up_mm);
+        var sizes = c.sys.diameters_mm.slice().sort(function (a, b) { return a - b; });
+        var fits = sizes.filter(function (d) { return d >= minimum && d <= max; });
+        var above = sizes.filter(function (d) { return d >= minimum; });
+        if (fits.length) c.diameter = fits[0];
+        return {
+          ok: fits.length > 0,
+          vars: {
+            diameter: fits[0], outlet: outlet, lower: minimum, max: max,
+            minimum: c.app.min_flue_diameter_mm || outlet,
+            nearest: above.length ? 'Ø' + above[0] + ' mm' : 'none'
+          }
+        };
+      },
+      shaft_fit: function (c) {
+        if (c.input.task !== 'retrofit_liner' || !c.diameter) return { na: true };
+        var need = c.diameter + c.sys.outer_extra_mm + params.shaft_clearance_mm;
+        return {
+          ok: need <= c.input.shaft_mm,
+          vars: { shaft: c.input.shaft_mm, need: need, diameter: c.diameter, extra: c.sys.outer_extra_mm, clearance: params.shaft_clearance_mm }
+        };
+      },
+      offsets: function (c) {
+        if (!c.input.offset_pairs) return { na: true };
+        return { ok: c.input.offset_pairs <= c.sys.max_offset_pairs, vars: { pairs: c.input.offset_pairs, max: c.sys.max_offset_pairs } };
+      },
+      height_max: function (c) {
+        return { ok: c.input.height_mm <= c.sys.max_height_mm, vars: { max_h: c.sys.max_height_mm, height: c.input.height_mm } };
+      },
+      lv_clearance: function (c) {
+        var ref = lv.clearance_reference_mm || {};
+        if (c.input.task !== 'new_build' || c.sys.clearance_mm === null || c.sys.clearance_mm === undefined) return { na: true };
+        return {
+          ok: c.sys.clearance_mm >= ref.chimney,
+          vars: { declared: c.sys.clearance_mm, kw: ref.applies_up_to_kw, chimney: ref.chimney, pipe: ref.flue_pipe }
+        };
+      },
+      lv_flue_size: function (c) {
+        if (!c.app.lv_min_flue_diameter_mm || !c.diameter) return { na: true };
+        return { ok: c.diameter >= c.app.lv_min_flue_diameter_mm, vars: { lv_min: c.app.lv_min_flue_diameter_mm, diameter: c.diameter } };
+      },
+      height_max_kit: function (c) {
+        if (!c.kit || !c.kit.ok) return { na: true };
+        return { ok: c.kit.achieved_mm <= c.sys.max_height_mm, vars: { achieved: c.kit.achieved_mm, max_h: c.sys.max_height_mm, height: c.input.height_mm } };
+      },
+      catalog_coverage: function (c) {
+        if (c.failed > 0 || !c.diameter) return { na: true };
+        c.kit = buildKit(c.sys, c.diameter, c.input.height_mm, {
+          location: c.input.location, offset_pairs: c.input.offset_pairs, condensing: c.app.condensing,
+          solid: c.app.fuel === 'solid'
+        });
+        return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.join(', ') : '' } };
+      }
+    };
+
+    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+    function normalize(raw) {
+      var inp = Object.assign({ offset_pairs: 0, shaft_mm: 200, priority: 'budget' }, raw);
+      ['outlet_mm', 'height_mm', 'offset_pairs', 'shaft_mm'].forEach(function (k) { inp[k] = Math.round(Number(inp[k])); });
+      if (!byId(rules.appliances, inp.appliance)) throw new Error('Unknown appliance: ' + inp.appliance);
+      if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);
+      if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
+      if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
+      if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
+      if (!(inp.height_mm > 0)) throw new Error('Height must be a positive number');
+      return inp;
+    }
+
+    function evaluate(sys, input, app) {
+      var ctx = { sys: sys, input: input, app: app, diameter: null, kit: null, failed: 0 };
+      var passed = [], failed = [], warnings = [];
+      rules.rules.forEach(function (rule) {
+        var res = KINDS[rule.kind](ctx);
+        if (res.na) return;
+        var text = fill(res.ok ? rule.pass : rule.fail, res.vars);
+        if (!res.ok && rule.level) { warnings.push({ id: rule.id, label: rule.label, text: text, level: rule.level, status: rule.status }); return; }
+        if (res.ok) { if (text) passed.push({ id: rule.id, label: rule.label, text: text }); }
+        else { ctx.failed++; failed.push({ id: rule.id, label: rule.label, text: text }); }
+      });
+      return { system: sys, ok: failed.length === 0, passed: passed, failed: failed, warnings: warnings, diameter: ctx.diameter, kit: ctx.kit };
+    }
+
+    function recommend(raw) {
+      var input = normalize(raw);
+      var app = byId(rules.appliances, input.appliance);
+      var results = systems.map(function (s) { return evaluate(s, input, app); });
+
+      var compatible = results.filter(function (r) { return r.ok; });
+      var rejected = results.filter(function (r) { return !r.ok; }).map(function (r) {
+        return { system: r.system, reasons: r.failed };
+      });
+
+      var input_issues = [];
+      if (input.height_mm < app.min_height_mm) {
+        input_issues.push({
+          field: 'height_mm',
+          message: 'For ' + app.short + ', the flue should be at least ' + app.min_height_mm +
+            ' mm tall to draw properly. The results below are for information only.'
+        });
+      }
+
+      var cheapest = compatible.length ? Math.min.apply(null, compatible.map(function (r) { return r.kit.total; })) : 0;
+      compatible.forEach(function (r) {
+        var s = r.system;
+        var budget = cheapest / r.kit.total;
+        var primary = { budget: budget, durability: s.durability / 5, design: s.design / 5 }[input.priority];
+        r.score = Math.round(100 * (input.priority === 'budget' ? budget : 0.85 * primary + 0.15 * budget));
+        r.priority_note = input.priority === 'budget'
+          ? (r.kit.total === cheapest ? 'Lowest price of the compatible options.' : '€' + money(r.kit.total - cheapest).toFixed(2) + ' more than the cheapest option.')
+          : input.priority === 'durability'
+            ? 'Durability ' + s.durability + ' of 5.'
+            : 'Looks ' + s.design + ' of 5. Finish: ' + s.finish.toLowerCase() + '.';
+      });
+      compatible.sort(function (a, b) { return b.score - a.score || a.kit.total - b.kit.total; });
+
+      return {
+        input: input,
+        appliance: app,
+        input_issues: input_issues,
+        notices: rules.notices || [],
+        compatible: compatible.map(function (r, i) {
+          return {
+            rank: i + 1, system: r.system, diameter: r.diameter, kit: r.kit, score: r.score,
+            why: r.passed, warnings: r.warnings, priority_note: r.priority_note
+          };
+        }),
+        rejected: rejected
+      };
+    }
+
+    return {
+      recommend: recommend,
+      buildKit: buildKit,
+      systems: systems,
+      rules: rules,
+      appliances: rules.appliances
+    };
+  }
+
+  return { createEngine: createEngine, pickPipes: pickPipes, fill: fill };
+});
