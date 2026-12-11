@@ -2,7 +2,7 @@
 
 A small rule-based configurator that picks a chimney (flue) system for a given appliance, explains why each option fits or does not, and produces a parts list with a price. It comes with a catalog data-quality check that catches the mistakes that would otherwise turn into wrong kits.
 
-**Live demo:** enable GitHub Pages for the `/docs` folder and put the link here.
+**Live demo:** https://iljagerasimovs.github.io/Flue-configurator/
 
 The brand ("Fluewise") and the products are fictional and generated. The technical rules follow public standards and manufacturer documents where I found a source, and are marked as assumptions where I did not. See [Where the values come from](#where-the-values-come-from) and the [Disclaimer](#disclaimer).
 
