@@ -7,9 +7,6 @@
     "lang_label": "Language",
     "reset": "Reset to defaults",
     "reset_hint": "Puts every answer back to the starting values and switches to the clean catalog.",
-    "catalog_label": "Catalog",
-    "catalog_clean": "Clean",
-    "catalog_dirty": "With 13 defects",
     "tab_config": "Configurator",
     "tab_qa": "Catalog check",
     "intro_title": "How this works",
@@ -169,7 +166,7 @@
     "svg_title": "{name}",
     "svg_sub": "Ø{d} mm, {n} parts",
     "qa_title": "Catalog check",
-    "qa_intro": "The configurator trusts the catalog. A missing cap, a wrong rating or a bad price turns into a wrong kit. This check runs 13 rules over every row before the data goes live. Switch the catalog at the top to \"With 13 defects\" to see what it catches, and what the configurator does with that data.",
+    "qa_intro": "The configurator trusts the catalog. A missing cap, a wrong rating or a bad price turns into a wrong kit. This check runs 13 rules over every row before the data goes live. Below, switch to the test catalog with 13 planted defects to see what the check catches. The configurator then uses that catalog too, so you can see what bad data does to a kit.",
     "qa_items": "items",
     "qa_systems": "systems",
     "qa_errors": "errors",
@@ -182,7 +179,11 @@
     "sev_warning": "warning",
     "qa_checks": "The 13 checks",
     "footer": "Demo with a fictional brand and generated products. Technical values are simplified and partly based on public standards, not for real installation decisions.",
-    "error_generic": "Something went wrong: {message}"
+    "error_generic": "Something went wrong: {message}",
+    "qa_switch_label": "Catalog to check",
+    "qa_switch_clean": "Clean catalog",
+    "qa_switch_dirty": "Test catalog with 13 defects",
+    "dirty_banner": "You are using the test catalog with 13 defects, so the prices and parts below can be wrong on purpose. Switch back in the Catalog check tab, or press Reset."
   },
   "appliances": {
     "wood_stove": {

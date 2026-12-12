@@ -85,9 +85,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = T(el.getAttribute('data-t')); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-t-title]'), function (el) { el.setAttribute('title', T(el.getAttribute('data-t-title'))); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name="lang"]'), function (r) { r.checked = r.value === state.lang; });
-    Array.prototype.forEach.call(document.querySelectorAll('input[name="catalog"]'), function (r) { r.checked = r.value === state.catalog; });
     $('#lang-group').setAttribute('aria-label', T('lang_label'));
-    $('#catalog-group').setAttribute('aria-label', T('catalog_label'));
     $('#form').setAttribute('aria-label', T('form_title'));
     $('#drawing').setAttribute('aria-label', T('drawing_title'));
   }
@@ -558,6 +556,7 @@
   function renderResults(rec) {
     var box = $('#results');
     box.textContent = '';
+    if (state.catalog === 'dirty') box.appendChild(h('p', { class: 'alert', role: 'status' }, T('dirty_banner')));
     rec.input_issues.forEach(function (i) { box.appendChild(h('p', { class: 'alert', role: 'status' }, i.message)); });
     (rec.notices || []).forEach(function (nt) { box.appendChild(h('p', { class: 'info-note' }, h('b', null, nt.label + '. '), nt.text)); });
 
@@ -595,9 +594,15 @@
     var hit = {};
     res.issues.forEach(function (i) { hit[i.code] = (hit[i.code] || 0) + 1; });
 
+    var seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': T('qa_switch_label') },
+      h('span', { class: 'seg-label' }, T('qa_switch_label')),
+      [['clean', 'qa_switch_clean'], ['dirty', 'qa_switch_dirty']].map(function (o) {
+        return h('label', null, h('input', { type: 'radio', name: 'catalog', value: o[0], checked: state.catalog === o[0] }), h('span', null, T(o[1])));
+      }));
     view.appendChild(h('div', { class: 'panel qa-intro' },
       h('h2', null, T('qa_title')),
       h('p', null, T('qa_intro')),
+      seg,
       h('div', { class: 'stats' },
         h('div', { class: 'stat' }, h('strong', null, num(res.stats.items)), T('qa_items')),
         h('div', { class: 'stat' }, h('strong', null, res.stats.systems), T('qa_systems')),
@@ -708,13 +713,12 @@
       }
     });
 
-    Array.prototype.forEach.call(document.querySelectorAll('input[name="catalog"]'), function (r) {
-      r.addEventListener('change', function () {
-        state.catalog = r.value;
-        rebuildEngine();
-        renderQa();
-        update();
-      });
+    $('#view-qa').addEventListener('change', function (ev) {
+      if (ev.target.name !== 'catalog') return;
+      state.catalog = ev.target.value;
+      rebuildEngine();
+      renderQa();
+      update();
     });
     Array.prototype.forEach.call(document.querySelectorAll('input[name="lang"]'), function (r) {
       r.addEventListener('change', function () { setLang(r.value); });
