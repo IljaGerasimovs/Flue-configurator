@@ -14,6 +14,9 @@
     "build": "node scripts/build-web.js",
     "test": "node --test test/*.test.js",
     "all": "npm run generate && npm run check && npm run validate && npm test && npm run build",
-    "check": "node scripts/check-charset.js"
+    "check": "node scripts/check-charset.js",
+    "db": "node --no-warnings scripts/db.js",
+    "db:dirty": "node --no-warnings scripts/db.js --dirty",
+    "db:export": "node --no-warnings scripts/db.js --export dist/catalog.from-sql.json"
   }
 }

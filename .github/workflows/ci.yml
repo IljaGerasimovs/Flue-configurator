@@ -10,6 +10,11 @@ jobs:
           node-version: 22
       - name: Regenerate, check, test and rebuild
         run: npm run all
+      - name: SQL checks (SQLite), including the export of the clean view
+        run: |
+          npm run db
+          npm run db:export
+          node -e "const a=require('./dist/catalog.from-sql.json').items, b=require('./data/catalog.json').items; if (JSON.stringify(a)!==JSON.stringify(b)) { console.error('The clean view does not return the committed catalog'); process.exit(1); }"
       - name: The defective catalog must give exactly 10 errors and 3 warnings
         run: |
           # The CLI exits with 1 on errors, and also on a crash. Read the JSON report instead of the exit code.

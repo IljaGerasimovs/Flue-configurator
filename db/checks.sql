@@ -1,0 +1,247 @@
+-- The 13 catalog checks as queries over part_staging, and the clean view built from them.
+-- Every check is a view that returns findings with the same columns:
+--   code, severity, row_id, sku, system_id, key, vars
+-- "key" names the message template and "vars" holds its values as JSON, so a page can show
+-- the finding in any language. The same keys are used by src/validate.js.
+
+-- ---------------------------------------------------------------- helpers
+
+CREATE VIEW v_own_system AS
+  SELECT * FROM system WHERE catalog_system IS NULL;
+
+-- Which part types each system needs for every diameter it offers.
+-- "location" is NULL when the part is needed wherever the system is installed.
+-- A system and the modes that share its parts decide together whether a drain is needed.
+CREATE VIEW v_required_part AS
+  SELECT id AS system_id, 'START' AS part_type, NULL AS location FROM v_own_system
+  UNION ALL SELECT id, 'PIPE',  NULL FROM v_own_system
+  UNION ALL SELECT id, 'BASE',  NULL FROM v_own_system
+  UNION ALL SELECT id, 'CAP',   NULL FROM v_own_system
+  UNION ALL SELECT l.system_id, 'FLASH', 'inside'
+              FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE l.location = 'inside'
+  UNION ALL SELECT l.system_id, 'BRACKET', l.location
+              FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE l.bracket_spacing_mm IS NOT NULL
+  UNION ALL SELECT id, 'ELBOW45', NULL FROM v_own_system WHERE max_offset_pairs > 0
+  UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
+              WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)
+  UNION ALL SELECT id, 'SUPPORT', NULL FROM v_own_system WHERE lower_support_above_mm IS NOT NULL
+  UNION ALL SELECT s.id, 'INSPECT', NULL FROM v_own_system s
+              WHERE EXISTS (SELECT 1 FROM system_fuel f WHERE f.system_id = s.id AND f.fuel = 'solid');
+
+-- Every field of every row, one line each, so that field checks are written once.
+CREATE VIEW v_field_value AS
+            SELECT row_id, 'sku' AS field, sku AS value FROM part_staging
+  UNION ALL SELECT row_id, 'ean',         ean         FROM part_staging
+  UNION ALL SELECT row_id, 'system_id',   system_id   FROM part_staging
+  UNION ALL SELECT row_id, 'part_type',   part_type   FROM part_staging
+  UNION ALL SELECT row_id, 'name',        name        FROM part_staging
+  UNION ALL SELECT row_id, 'diameter_mm', diameter_mm FROM part_staging
+  UNION ALL SELECT row_id, 'price_eur',   price_eur   FROM part_staging
+  UNION ALL SELECT row_id, 'max_temp_c',  max_temp_c  FROM part_staging
+  UNION ALL SELECT row_id, 'weight_kg',   weight_kg   FROM part_staging
+  UNION ALL SELECT row_id, 'material',    material    FROM part_staging;
+
+-- EAN-13: 13 digits, and the check digit is (10 - (sum of digits 1..12 weighted 1,3,1,3,...) mod 10) mod 10.
+CREATE VIEW v_ean_status AS
+  SELECT row_id, ean,
+    CASE
+      WHEN typeof(ean) <> 'text' OR length(ean) <> 13 OR ean GLOB '*[^0-9]*' THEN 0
+      ELSE (10 - ((
+              CAST(substr(ean, 1, 1) AS INTEGER)  + 3 * CAST(substr(ean, 2, 1) AS INTEGER)
+            + CAST(substr(ean, 3, 1) AS INTEGER)  + 3 * CAST(substr(ean, 4, 1) AS INTEGER)
+            + CAST(substr(ean, 5, 1) AS INTEGER)  + 3 * CAST(substr(ean, 6, 1) AS INTEGER)
+            + CAST(substr(ean, 7, 1) AS INTEGER)  + 3 * CAST(substr(ean, 8, 1) AS INTEGER)
+            + CAST(substr(ean, 9, 1) AS INTEGER)  + 3 * CAST(substr(ean, 10, 1) AS INTEGER)
+            + CAST(substr(ean, 11, 1) AS INTEGER) + 3 * CAST(substr(ean, 12, 1) AS INTEGER)) % 10)) % 10
+           = CAST(substr(ean, 13, 1) AS INTEGER)
+    END AS ok
+  FROM part_staging;
+
+-- Every part a system needs, per diameter: one "slot" each. A pipe needs one slot per length it comes in.
+CREATE VIEW v_required_slot AS
+  SELECT s.id AS system_id, s.name AS system_name, d.diameter_mm, r.part_type, NULL AS length_mm
+  FROM v_own_system s
+  JOIN system_diameter d ON d.system_id = s.id
+  JOIN (SELECT DISTINCT system_id, part_type FROM v_required_part WHERE part_type <> 'PIPE') r ON r.system_id = s.id
+  UNION ALL
+  SELECT s.id, s.name, d.diameter_mm, 'PIPE', l.length_mm
+  FROM v_own_system s
+  JOIN system_diameter d ON d.system_id = s.id
+  JOIN system_pipe_length l ON l.system_id = s.id
+  WHERE EXISTS (SELECT 1 FROM v_required_part r WHERE r.system_id = s.id AND r.part_type = 'PIPE');
+
+-- Coverage gaps: slots that no row fills. This is check E08.
+CREATE VIEW v_coverage_gap AS
+  SELECT x.* FROM v_required_slot x
+  WHERE NOT EXISTS (SELECT 1 FROM part_staging p
+                    WHERE p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
+                      AND (x.length_mm IS NULL OR p.length_mm = x.length_mm));
+
+-- ---------------------------------------------------------------- the checks
+-- blank = NULL, or text that is empty after trimming spaces, tabs and line breaks
+
+CREATE VIEW f_e01 AS
+  SELECT 'E01' AS code, 'error' AS severity, p.row_id, 'empty_field' AS key, json_object('field', v.field) AS vars
+  FROM v_field_value v
+  JOIN part_staging p ON p.row_id = v.row_id
+  WHERE v.field IN (SELECT field FROM required_field)
+    AND (v.value IS NULL OR (typeof(v.value) = 'text' AND trim(v.value, ' ' || char(9, 10, 13)) = ''))
+  UNION ALL
+  SELECT 'E01', 'error', p.row_id, 'empty_length', json_object('type', p.part_type)
+  FROM part_staging p
+  WHERE p.part_type IN (SELECT part_type FROM length_required_type)
+    AND (p.length_mm IS NULL OR (typeof(p.length_mm) = 'text' AND trim(p.length_mm, ' ' || char(9, 10, 13)) = ''));
+
+-- every later row with a SKU that an earlier row already has
+CREATE VIEW f_e02 AS
+  SELECT 'E02' AS code, 'error' AS severity, p.row_id, 'dup_sku' AS key, '{}' AS vars
+  FROM part_staging p
+  WHERE p.sku IS NOT NULL AND trim(p.sku, ' ' || char(9, 10, 13)) <> ''
+    AND EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id);
+
+CREATE VIEW f_e03 AS
+  SELECT 'E03' AS code, 'error' AS severity, p.row_id, 'bad_ean' AS key, json_object('ean', p.ean) AS vars
+  FROM part_staging p JOIN v_ean_status e ON e.row_id = p.row_id
+  WHERE p.ean IS NOT NULL AND trim(p.ean, ' ' || char(9, 10, 13)) <> '' AND e.ok = 0;
+
+-- the first row that has an EAN owns it; a later row with another SKU is the duplicate
+CREATE VIEW f_e10 AS
+  SELECT 'E10' AS code, 'error' AS severity, p.row_id, 'dup_ean' AS key, json_object('ean', p.ean, 'other', f.sku) AS vars
+  FROM part_staging p
+  JOIN part_staging f ON f.row_id = (SELECT MIN(q.row_id) FROM part_staging q WHERE q.ean = p.ean)
+  WHERE p.ean IS NOT NULL AND trim(p.ean, ' ' || char(9, 10, 13)) <> ''
+    AND f.row_id < p.row_id AND f.sku IS NOT p.sku;
+
+CREATE VIEW f_e04 AS
+  SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_price' AS key, json_object('price', p.price_eur) AS vars
+  FROM part_staging p
+  WHERE p.price_eur IS NOT NULL AND trim(p.price_eur, ' ' || char(9, 10, 13)) <> ''
+    AND NOT (CAST(p.price_eur AS REAL) > 0);
+
+CREATE VIEW f_e05 AS
+  SELECT 'E05' AS code, 'error' AS severity, p.row_id,
+         CASE WHEN m.id IS NOT NULL THEN 'system_is_mode' ELSE 'no_system' END AS key,
+         CASE WHEN m.id IS NOT NULL THEN json_object('system', p.system_id, 'owner', m.catalog_system)
+              ELSE json_object('system', p.system_id) END AS vars
+  FROM part_staging p
+  LEFT JOIN v_own_system s ON s.id = p.system_id
+  LEFT JOIN system m ON m.id = p.system_id AND m.catalog_system IS NOT NULL
+  WHERE p.system_id IS NOT NULL AND trim(p.system_id, ' ' || char(9, 10, 13)) <> '' AND s.id IS NULL;
+
+CREATE VIEW f_e06 AS
+  SELECT 'E06' AS code, 'error' AS severity, p.row_id, 'bad_diameter' AS key, json_object('d', p.diameter_mm, 'system', s.name) AS vars
+  FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
+  WHERE p.diameter_mm IS NOT NULL AND trim(p.diameter_mm, ' ' || char(9, 10, 13)) <> ''
+    AND NOT EXISTS (SELECT 1 FROM system_diameter d WHERE d.system_id = s.id AND d.diameter_mm = p.diameter_mm);
+
+CREATE VIEW f_e07 AS
+  SELECT 'E07' AS code, 'error' AS severity, p.row_id, 'bad_temp' AS key, json_object('item', p.max_temp_c, 'rated', s.max_flue_temp_c) AS vars
+  FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
+  WHERE p.max_temp_c IS NOT NULL AND trim(p.max_temp_c, ' ' || char(9, 10, 13)) <> ''
+    AND p.max_temp_c IS NOT s.max_flue_temp_c;
+
+CREATE VIEW f_e08 AS
+  SELECT 'E08' AS code, 'error' AS severity, NULL AS row_id,
+         CASE WHEN part_type = 'PIPE' THEN 'gap_pipe' ELSE 'gap_part' END AS key,
+         CASE WHEN part_type = 'PIPE' THEN json_object('system', system_name, 'd', diameter_mm, 'len', length_mm)
+              ELSE json_object('system', system_name, 'd', diameter_mm, 'type', part_type) END AS vars,
+         system_id
+  FROM v_coverage_gap;
+
+CREATE VIEW f_e09 AS
+  SELECT 'E09' AS code, 'error' AS severity, p.row_id, 'bad_length' AS key,
+         json_object('len', p.length_mm,
+                     'min', (SELECT value FROM check_param WHERE name = 'length_min_mm'),
+                     'max', (SELECT value FROM check_param WHERE name = 'length_max_mm')) AS vars
+  FROM part_staging p
+  WHERE p.length_mm IS NOT NULL AND trim(p.length_mm, ' ' || char(9, 10, 13)) <> ''
+    AND (p.length_mm < (SELECT value FROM check_param WHERE name = 'length_min_mm')
+      OR p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'));
+
+-- W01: in one system and diameter, a longer pipe must not cost less than the next shorter one
+CREATE VIEW f_w01 AS
+  SELECT 'W01' AS code, 'warning' AS severity, row_id, 'pipe_price' AS key,
+         json_object('len', length_mm, 'price', price_eur, 'prevlen', prev_len, 'prevprice', prev_price) AS vars
+  FROM (
+    SELECT p.row_id, p.length_mm, p.price_eur,
+           LAG(p.length_mm) OVER w AS prev_len, LAG(p.price_eur) OVER w AS prev_price
+    FROM part_staging p
+    JOIN v_own_system s ON s.id = p.system_id
+    JOIN system_diameter d ON d.system_id = s.id AND d.diameter_mm = p.diameter_mm
+    WHERE p.part_type = 'PIPE' AND CAST(p.price_eur AS REAL) > 0
+      AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')
+    WINDOW w AS (PARTITION BY p.system_id, p.diameter_mm ORDER BY p.length_mm, p.row_id)
+  )
+  WHERE prev_price IS NOT NULL AND price_eur < prev_price;
+
+-- W02: for the same part (and length), a larger diameter must not cost less than the next smaller one
+CREATE VIEW f_w02 AS
+  SELECT 'W02' AS code, 'warning' AS severity, row_id, 'diameter_price' AS key,
+         json_object('d', diameter_mm, 'price', price_eur, 'prevd', prev_d, 'prevprice', prev_price) AS vars
+  FROM (
+    SELECT p.row_id, p.diameter_mm, p.price_eur,
+           LAG(p.diameter_mm) OVER w AS prev_d, LAG(p.price_eur) OVER w AS prev_price
+    FROM part_staging p
+    JOIN v_own_system s ON s.id = p.system_id
+    WHERE CAST(p.price_eur AS REAL) > 0
+      AND NOT COALESCE(p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'), 0)
+    WINDOW w AS (PARTITION BY p.system_id, p.part_type, COALESCE(p.length_mm, '') ORDER BY p.diameter_mm, p.row_id)
+  )
+  WHERE prev_d IS NOT NULL AND diameter_mm > prev_d AND price_eur < prev_price;
+
+CREATE VIEW f_w03 AS
+  SELECT 'W03' AS code, 'warning' AS severity, v.row_id, 'spaces' AS key, json_object('field', v.field) AS vars
+  FROM v_field_value v
+  WHERE v.field IN ('sku', 'name', 'material') AND typeof(v.value) = 'text'
+    AND (v.value <> trim(v.value, ' ' || char(9, 10, 13)) OR instr(v.value, '  ') > 0);
+
+-- ---------------------------------------------------------------- all findings together
+
+CREATE VIEW v_finding AS
+  SELECT f.code, f.severity, f.row_id, COALESCE(p.sku, '') AS sku, COALESCE(p.system_id, '') AS system_id, f.key, f.vars
+  FROM (
+              SELECT code, severity, row_id, key, vars FROM f_e01
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e02
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e03
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e04
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e05
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e06
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e07
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e09
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e10
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_w01
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_w02
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_w03
+  ) f
+  LEFT JOIN part_staging p ON p.row_id = f.row_id
+  UNION ALL
+  SELECT code, severity, NULL, '', system_id, key, vars FROM f_e08;
+
+-- ---------------------------------------------------------------- the clean catalog
+-- A row is kept when no error points at it. A system and diameter is then kept only if the rows that
+-- survive still fill every slot, so a bad bracket price cannot leave a kit without brackets.
+-- Warnings do not remove a row. This is the view the configurator should read.
+
+CREATE VIEW v_row_ok AS
+  SELECT * FROM part_staging
+  WHERE row_id NOT IN (SELECT row_id FROM v_finding WHERE severity = 'error' AND row_id IS NOT NULL);
+
+CREATE VIEW v_clean_gap AS
+  SELECT x.* FROM v_required_slot x
+  WHERE NOT EXISTS (SELECT 1 FROM v_row_ok p
+                    WHERE p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
+                      AND (x.length_mm IS NULL OR p.length_mm = x.length_mm));
+
+CREATE VIEW v_clean_catalog AS
+  SELECT p.row_id,
+         p.sku, p.ean, p.system_id, p.part_type, p.name, p.diameter_mm, p.length_mm,
+         p.material, p.max_temp_c, p.weight_kg, p.price_eur
+  FROM v_row_ok p
+  WHERE NOT EXISTS (SELECT 1 FROM v_clean_gap g WHERE g.system_id = p.system_id AND g.diameter_mm = p.diameter_mm);
+
+-- A short summary for people: how many findings per check.
+CREATE VIEW v_check_summary AS
+  SELECT c.code, c.severity, c.description, COUNT(f.code) AS findings
+  FROM check_def c LEFT JOIN v_finding f ON f.code = c.code
+  GROUP BY c.code, c.severity, c.description
+  ORDER BY c.code;

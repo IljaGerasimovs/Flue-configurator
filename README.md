@@ -97,9 +97,21 @@ npm run validate         # clean catalog, exit code 0
 npm run validate:dirty   # 10 errors and 3 warnings, exit code 1 (usable in CI)
 ```
 
+### The database
+
+`db/schema.sql` and `db/checks.sql` hold the same catalog check in SQL, for SQLite.
+
+- The product model (systems, fuels, diameters, pipe lengths, places) is a set of normal tables, with keys and constraints.
+- The catalog goes into `part_staging` exactly as delivered. That table has no types and no constraints on purpose: a constraint would refuse a bad row at load time, and then no check could report it. The checks are queries.
+- Each of the 13 checks is a view. `v_finding` puts them together, with a template key and the values as JSON, the same keys the JavaScript validator uses.
+- `v_clean_catalog` is the view the configurator should read. It leaves out every row that an error points at, and holds back a whole system and diameter when the surviving rows no longer fill every part it needs. A wrong bracket price therefore cannot leave a kit without brackets. Warnings do not remove a row.
+- `v_required_part` says which part types a system needs, and where: a flashing only inside, wall brackets for the places where the system uses them. It is derived from the product model, so there is no second list to keep in step.
+
+The tests check that SQL and JavaScript give the same findings (code, severity, SKU, template and values) on the clean and on the defective catalog. They also plant single defects with one `UPDATE` or `DELETE` on a fresh database and check that exactly the right check fires. This is where the defects live now; the page offers the defective catalog only as an optional demo.
+
 ## Run it
 
-You need Node 18 or newer for the page, the engine and the tests. There are no packages to install.
+You need Node 18 or newer for the page, the engine and the tests. The SQL part uses `node:sqlite` and needs Node 22.13 or newer. Without it, the SQL tests are skipped and everything else still runs. There are no packages to install.
 
 ```
 npm run all     # regenerate the catalog, check the files, run the tests, rebuild docs/
@@ -113,7 +125,9 @@ Individual steps:
 
 ```
 npm run generate   # data/catalog.json and data/catalog.dirty.json
-npm test           # 40 tests (node:test)
+npm test           # 48 tests (node:test); the 8 SQL tests need Node 22.13+
+npm run db         # build dist/flue.sqlite from data/ and run the 13 checks in SQL
+npm run db:export  # also write the rows of the clean view to dist/catalog.from-sql.json
 npm run check      # fails on invisible characters and lookalike letters pasted into the files
 npm run build      # docs/data.js, docs/engine.js, docs/validate.js, docs/localize.js
 ```
@@ -165,7 +179,8 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 
 ## What I would do next
 
-- Move the catalog and the rules into a SQLite database. The catalog checks become SQL queries (coverage gaps as an anti-join, duplicate EANs, price order), the configurator reads one clean view, and the defective catalog stays as a second seed file. Checks must be queries, not table constraints, or the bad rows could not be loaded to demonstrate them.
+- Let the configurator read `v_clean_catalog` directly (for example through SQLite compiled to WebAssembly in the browser). Today the page reads the exported JSON, and CI checks that the export equals the committed catalog.
+- Move the rules and the appliances into the database as well. Only the product model and the catalog are tables for now.
 - Make the parts a matrix of variants (roof pitch for flashing, distance from the wall for brackets), so that a gap can exist for one pitch only.
 - Check the element type in R13 by recording the standard (EN 1856-1 or EN 1856-2) for each product.
 - Add Latvian. The architecture is ready (one more overlay file), but a translation I cannot check myself should be reviewed by a native speaker.

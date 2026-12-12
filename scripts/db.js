@@ -1,0 +1,87 @@
+'use strict';
+/*
+ * Builds the SQLite database from data/ and runs the catalog checks in SQL.
+ * Needs Node 22.13 or newer (node:sqlite). The rest of the project runs on Node 18.
+ *
+ *   node scripts/db.js                 build dist/flue.sqlite from data/catalog.json and print the findings
+ *   node scripts/db.js --dirty         the same, from data/catalog.dirty.json
+ *   node scripts/db.js --export FILE   also write the rows of v_clean_catalog to FILE as JSON
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const readJson = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+const readSql = (f) => fs.readFileSync(path.join(ROOT, 'db', f), 'utf8');
+const COLUMNS = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'length_mm', 'material', 'max_temp_c', 'weight_kg', 'price_eur'];
+
+function open(file) {
+  const { DatabaseSync } = require('node:sqlite');
+  return new DatabaseSync(file || ':memory:');
+}
+
+/** Creates the tables and the views, and loads the product model from data/systems.json. */
+function create(db, systemsFile) {
+  db.exec(readSql('schema.sql'));
+  const put = {
+    system: db.prepare('INSERT INTO system (id, catalog_system, name, max_flue_temp_c, max_offset_pairs, lower_support_above_mm, condensing_ok) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    fuel: db.prepare('INSERT INTO system_fuel (system_id, fuel) VALUES (?, ?)'),
+    location: db.prepare('INSERT INTO system_location (system_id, location, bracket_spacing_mm) VALUES (?, ?, ?)'),
+    diameter: db.prepare('INSERT INTO system_diameter (system_id, diameter_mm) VALUES (?, ?)'),
+    length: db.prepare('INSERT INTO system_pipe_length (system_id, length_mm) VALUES (?, ?)')
+  };
+  const systems = systemsFile.systems;
+  // owners first, so that a mode can point at its owner
+  const ordered = systems.filter((s) => !s.catalog_system).concat(systems.filter((s) => s.catalog_system));
+  ordered.forEach((s) => {
+    put.system.run(s.id, s.catalog_system || null, s.name, s.max_flue_temp_c, s.max_offset_pairs || 0, s.lower_support_above_mm || null, s.condensing_ok ? 1 : 0);
+    s.fuels.forEach((f) => put.fuel.run(s.id, f));
+    s.locations.forEach((loc) => put.location.run(s.id, loc, s.bracket_spacing_mm && s.bracket_spacing_mm[loc] ? s.bracket_spacing_mm[loc] : null));
+    if (!s.catalog_system) {
+      s.diameters_mm.forEach((d) => put.diameter.run(s.id, d));
+      s.pipe_lengths_mm.forEach((l) => put.length.run(s.id, l));
+    }
+  });
+  db.exec(readSql('checks.sql'));
+}
+
+/** Loads catalog rows into part_staging exactly as they are. */
+function load(db, catalog) {
+  const ins = db.prepare('INSERT INTO part_staging (row_id, ' + COLUMNS.join(', ') + ') VALUES (?, ' + COLUMNS.map(() => '?').join(', ') + ')');
+  db.exec('BEGIN');
+  catalog.items.forEach((it, i) => ins.run(i + 1, ...COLUMNS.map((c) => (it[c] === undefined ? null : it[c]))));
+  db.exec('COMMIT');
+}
+
+function findings(db) {
+  return db.prepare('SELECT code, severity, row_id, sku, system_id, key, vars FROM v_finding ORDER BY code, COALESCE(row_id, 0), system_id').all()
+    .map((r) => Object.assign({}, r, { vars: JSON.parse(r.vars) }));
+}
+
+function cleanRows(db) {
+  return db.prepare('SELECT ' + COLUMNS.join(', ') + ' FROM v_clean_catalog ORDER BY row_id').all().map((r) => Object.assign({}, r));
+}
+
+module.exports = { open, create, load, findings, cleanRows, readJson, COLUMNS };
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const dirty = args.includes('--dirty');
+  const exportAt = args.indexOf('--export');
+  const exportFile = exportAt >= 0 ? args[exportAt + 1] : null;
+  const catalog = readJson(dirty ? 'data/catalog.dirty.json' : 'data/catalog.json');
+  fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
+  const file = path.join(ROOT, 'dist', 'flue.sqlite');
+  if (fs.existsSync(file)) fs.unlinkSync(file);
+  const db = open(file);
+  create(db, readJson('data/systems.json'));
+  load(db, catalog);
+  const found = findings(db);
+  const errors = found.filter((f) => f.severity === 'error').length;
+  console.log(path.relative(process.cwd(), file) + ': ' + catalog.items.length + ' rows, ' + errors + ' errors, ' + (found.length - errors) + ' warnings');
+  db.prepare('SELECT code, severity, findings FROM v_check_summary WHERE findings > 0').all().forEach((r) => console.log('  ' + r.code + ' ' + r.severity.padEnd(7) + ' ' + r.findings));
+  const clean = cleanRows(db);
+  console.log('v_clean_catalog: ' + clean.length + ' of ' + catalog.items.length + ' rows');
+  if (exportFile) { fs.writeFileSync(exportFile, JSON.stringify({ items: clean }, null, 2) + '\n'); console.log('exported to ' + exportFile); }
+  db.close();
+}

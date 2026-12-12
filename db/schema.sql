@@ -1,0 +1,84 @@
+-- Flue configurator: database schema (SQLite).
+--
+-- Two kinds of tables:
+--   * the product model (system, system_fuel, ...): small, hand-checked, so it has normal constraints;
+--   * part_staging: the catalog exactly as delivered. It has NO types and NO constraints on purpose.
+--     A constraint would refuse a bad row at load time, and then the checks in checks.sql could never
+--     see it. The checks are queries, they report what is wrong, and v_clean_catalog keeps the rest.
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE system (
+  id                     TEXT PRIMARY KEY,
+  catalog_system         TEXT REFERENCES system (id),   -- a mode shares the parts of another system
+  name                   TEXT NOT NULL,
+  max_flue_temp_c        INTEGER NOT NULL,
+  max_offset_pairs       INTEGER NOT NULL CHECK (max_offset_pairs >= 0),
+  lower_support_above_mm INTEGER,                       -- NULL: no lower support bracket needed
+  condensing_ok          INTEGER NOT NULL CHECK (condensing_ok IN (0, 1))
+);
+
+CREATE TABLE system_fuel (
+  system_id TEXT NOT NULL REFERENCES system (id),
+  fuel      TEXT NOT NULL CHECK (fuel IN ('solid', 'gas', 'oil')),
+  PRIMARY KEY (system_id, fuel)
+);
+
+CREATE TABLE system_location (
+  system_id          TEXT NOT NULL REFERENCES system (id),
+  location           TEXT NOT NULL CHECK (location IN ('inside', 'outside')),
+  bracket_spacing_mm INTEGER,                           -- NULL: this system uses no wall brackets here
+  PRIMARY KEY (system_id, location)
+);
+
+CREATE TABLE system_diameter (
+  system_id   TEXT NOT NULL REFERENCES system (id),
+  diameter_mm INTEGER NOT NULL,
+  PRIMARY KEY (system_id, diameter_mm)
+);
+
+CREATE TABLE system_pipe_length (
+  system_id TEXT NOT NULL REFERENCES system (id),
+  length_mm INTEGER NOT NULL,
+  PRIMARY KEY (system_id, length_mm)
+);
+
+-- Values the checks use. They are data, so a domain expert can read and change them.
+CREATE TABLE check_param (
+  name  TEXT PRIMARY KEY,
+  value INTEGER NOT NULL
+);
+INSERT INTO check_param VALUES ('length_min_mm', 50), ('length_max_mm', 3000);
+
+CREATE TABLE required_field (field TEXT PRIMARY KEY);
+INSERT INTO required_field VALUES
+  ('sku'), ('ean'), ('system_id'), ('part_type'), ('name'), ('diameter_mm'), ('price_eur'), ('max_temp_c'), ('weight_kg');
+
+CREATE TABLE length_required_type (part_type TEXT PRIMARY KEY);
+INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP');
+
+CREATE TABLE check_def (
+  code        TEXT PRIMARY KEY,
+  severity    TEXT NOT NULL CHECK (severity IN ('error', 'warning')),
+  description TEXT NOT NULL
+);
+INSERT INTO check_def VALUES
+  ('E01', 'error',   'Required field is empty or missing'),
+  ('E02', 'error',   'Duplicate SKU'),
+  ('E03', 'error',   'EAN-13 is malformed or has a wrong check digit'),
+  ('E04', 'error',   'Price is missing, zero or negative'),
+  ('E05', 'error',   'Item points to a system that does not exist, or to a mode that has no parts of its own'),
+  ('E06', 'error',   'Diameter is not offered by the item''s system'),
+  ('E07', 'error',   'Item temperature rating disagrees with its system'),
+  ('E08', 'error',   'Coverage gap: a part the system needs for a diameter does not exist'),
+  ('E09', 'error',   'Length is outside the plausible range'),
+  ('E10', 'error',   'Same EAN on different SKUs'),
+  ('W01', 'warning', 'A longer pipe costs less than a shorter one'),
+  ('W02', 'warning', 'A larger diameter costs less than a smaller one'),
+  ('W03', 'warning', 'Extra spaces in a text field');
+
+-- The catalog as delivered. No types, no constraints, no keys beyond the load order.
+CREATE TABLE part_staging (
+  row_id INTEGER PRIMARY KEY,
+  sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur
+);
