@@ -27,6 +27,29 @@
     W03: 'Stray whitespace in a text field'
   };
 
+  /** Finding texts. Each issue carries its template key and values, so a page can show it in another language. */
+  var FINDINGS = {
+    empty_field: 'Field "{field}" is empty.',
+    empty_length: 'Field "length_mm" is empty for a {type}.',
+    dup_sku: 'SKU appears more than once.',
+    bad_ean: 'EAN "{ean}" fails the EAN-13 check.',
+    dup_ean: 'EAN {ean} is already used by {other}.',
+    bad_price: 'Price is {price}.',
+    system_is_mode: 'System "{system}" is a mode that shares the parts of "{owner}". Use "{owner}".',
+    no_system: 'System "{system}" does not exist.',
+    bad_diameter: 'Ø{d} mm is not offered by {system}.',
+    bad_temp: 'Item says {item} °C, the system is rated {rated} °C.',
+    bad_length: 'Length {len} mm is outside {min}–{max} mm.',
+    spaces: 'Field "{field}" has leading, trailing or double spaces.',
+    gap_pipe: '{system} Ø{d}: pipe {len} mm is missing.',
+    gap_part: '{system} Ø{d}: {type} is missing.',
+    pipe_price: '{len} mm costs {price}, less than the {prevlen} mm pipe ({prevprice}).',
+    diameter_price: 'Ø{d} costs {price}, less than Ø{prevd} ({prevprice}).'
+  };
+  function fillText(t, vars) {
+    return t.replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] !== undefined ? vars[k] : m; });
+  }
+
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
   var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP'];
   var LENGTH_RANGE = [50, 3000];
@@ -64,57 +87,57 @@
     var systems = {}, modes = {};
     systemsFile.systems.forEach(function (s) { if (s.catalog_system) modes[s.id] = s.catalog_system; else systems[s.id] = s; });
     var issues = [];
-    var add = function (code, severity, item, message) {
-      issues.push({ severity: severity, code: code, sku: item ? item.sku || '(no SKU)' : '', system_id: item ? item.system_id || '' : '', message: message });
+    var add = function (code, severity, item, key, vars) {
+      issues.push({ severity: severity, code: code, sku: item ? item.sku || '(no SKU)' : '', system_id: item ? item.system_id || '' : '',
+        key: key, vars: vars || {}, message: fillText(FINDINGS[key], vars) });
     };
 
     var seenSku = {}, seenEan = {};
     items.forEach(function (it) {
       // E01 required fields
       REQUIRED.forEach(function (f) {
-        if (isBlank(it[f])) add('E01', 'error', it, 'Field "' + f + '" is empty.');
+        if (isBlank(it[f])) add('E01', 'error', it, 'empty_field', { field: f });
       });
       if (LENGTH_REQUIRED.indexOf(it.part_type) >= 0 && isBlank(it.length_mm)) {
-        add('E01', 'error', it, 'Field "length_mm" is empty for a ' + it.part_type + '.');
+        add('E01', 'error', it, 'empty_length', { type: it.part_type });
       }
       // E02 duplicate SKU
       if (!isBlank(it.sku)) {
-        if (seenSku[it.sku]) add('E02', 'error', it, 'SKU appears more than once.');
+        if (seenSku[it.sku]) add('E02', 'error', it, 'dup_sku');
         seenSku[it.sku] = true;
       }
       // E03 EAN
-      if (!isBlank(it.ean) && !eanOk(it.ean)) add('E03', 'error', it, 'EAN "' + it.ean + '" fails the EAN-13 check.');
+      if (!isBlank(it.ean) && !eanOk(it.ean)) add('E03', 'error', it, 'bad_ean', { ean: it.ean });
       // E10 duplicate EAN
       if (!isBlank(it.ean)) {
         if (seenEan[it.ean] && seenEan[it.ean] !== it.sku) {
-          add('E10', 'error', it, 'EAN ' + it.ean + ' is already used by ' + seenEan[it.ean] + '.');
+          add('E10', 'error', it, 'dup_ean', { ean: it.ean, other: seenEan[it.ean] });
         }
         if (!seenEan[it.ean]) seenEan[it.ean] = it.sku;
       }
       // E04 price
-      if (!isBlank(it.price_eur) && !(Number(it.price_eur) > 0)) add('E04', 'error', it, 'Price is ' + it.price_eur + '.');
+      if (!isBlank(it.price_eur) && !(Number(it.price_eur) > 0)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
       // E05 / E06 / E07 system checks
       var sys = systems[it.system_id];
       if (!isBlank(it.system_id) && !sys) {
-        add('E05', 'error', it, modes[it.system_id]
-          ? 'System "' + it.system_id + '" is a mode that shares the parts of "' + modes[it.system_id] + '". Use "' + modes[it.system_id] + '".'
-          : 'System "' + it.system_id + '" does not exist.');
+        if (modes[it.system_id]) add('E05', 'error', it, 'system_is_mode', { system: it.system_id, owner: modes[it.system_id] });
+        else add('E05', 'error', it, 'no_system', { system: it.system_id });
       } else if (sys) {
         if (!isBlank(it.diameter_mm) && sys.diameters_mm.indexOf(it.diameter_mm) < 0) {
-          add('E06', 'error', it, 'Ø' + it.diameter_mm + ' mm is not offered by ' + sys.name + '.');
+          add('E06', 'error', it, 'bad_diameter', { d: it.diameter_mm, system: sys.name });
         }
         if (!isBlank(it.max_temp_c) && it.max_temp_c !== sys.max_flue_temp_c) {
-          add('E07', 'error', it, 'Item says ' + it.max_temp_c + ' °C, the system is rated ' + sys.max_flue_temp_c + ' °C.');
+          add('E07', 'error', it, 'bad_temp', { item: it.max_temp_c, rated: sys.max_flue_temp_c });
         }
       }
       // E09 length
       if (!isBlank(it.length_mm) && (it.length_mm < LENGTH_RANGE[0] || it.length_mm > LENGTH_RANGE[1])) {
-        add('E09', 'error', it, 'Length ' + it.length_mm + ' mm is outside ' + LENGTH_RANGE[0] + '–' + LENGTH_RANGE[1] + ' mm.');
+        add('E09', 'error', it, 'bad_length', { len: it.length_mm, min: LENGTH_RANGE[0], max: LENGTH_RANGE[1] });
       }
       // W03 whitespace
       ['sku', 'name', 'material'].forEach(function (f) {
         if (typeof it[f] === 'string' && (it[f] !== it[f].trim() || /\s{2,}/.test(it[f]))) {
-          add('W03', 'warning', it, 'Field "' + f + '" has leading, trailing or double spaces.');
+          add('W03', 'warning', it, 'spaces', { field: f });
         }
       });
     });
@@ -128,11 +151,11 @@
           if (type === 'PIPE') {
             sys.pipe_lengths_mm.forEach(function (len) {
               if (!have.some(function (i) { return i.part_type === 'PIPE' && i.length_mm === len; })) {
-                add('E08', 'error', { sku: '', system_id: sys.id }, sys.name + ' Ø' + d + ': pipe ' + len + ' mm is missing.');
+                add('E08', 'error', { sku: '', system_id: sys.id }, 'gap_pipe', { system: sys.name, d: d, len: len });
               }
             });
           } else if (!have.some(function (i) { return i.part_type === type; })) {
-            add('E08', 'error', { sku: '', system_id: sys.id }, sys.name + ' Ø' + d + ': ' + type + ' is missing.');
+            add('E08', 'error', { sku: '', system_id: sys.id }, 'gap_part', { system: sys.name, d: d, type: type });
           }
         });
       });
@@ -146,7 +169,7 @@
         }).sort(function (a, b) { return a.length_mm - b.length_mm; });
         for (var k = 1; k < pipes.length; k++) {
           if (pipes[k].price_eur < pipes[k - 1].price_eur) {
-            add('W01', 'warning', pipes[k], pipes[k].length_mm + ' mm costs ' + pipes[k].price_eur + ', less than the ' + pipes[k - 1].length_mm + ' mm pipe (' + pipes[k - 1].price_eur + ').');
+            add('W01', 'warning', pipes[k], 'pipe_price', { len: pipes[k].length_mm, price: pipes[k].price_eur, prevlen: pipes[k - 1].length_mm, prevprice: pipes[k - 1].price_eur });
           }
         }
       });
@@ -159,7 +182,7 @@
         var g = groups[key].sort(function (a, b) { return a.diameter_mm - b.diameter_mm; });
         for (var k = 1; k < g.length; k++) {
           if (g[k].diameter_mm > g[k - 1].diameter_mm && g[k].price_eur < g[k - 1].price_eur) {
-            add('W02', 'warning', g[k], 'Ø' + g[k].diameter_mm + ' costs ' + g[k].price_eur + ', less than Ø' + g[k - 1].diameter_mm + ' (' + g[k - 1].price_eur + ').');
+            add('W02', 'warning', g[k], 'diameter_price', { d: g[k].diameter_mm, price: g[k].price_eur, prevd: g[k - 1].diameter_mm, prevprice: g[k - 1].price_eur });
           }
         }
       });
@@ -172,5 +195,5 @@
     };
   }
 
-  return { validate: validate, eanOk: eanOk, requiredTypes: requiredTypes, CHECKS: CHECKS };
+  return { validate: validate, eanOk: eanOk, requiredTypes: requiredTypes, CHECKS: CHECKS, FINDINGS: FINDINGS, fillText: fillText };
 });

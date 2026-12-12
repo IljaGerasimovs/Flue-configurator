@@ -156,7 +156,7 @@ test('a catalog gap rejects the system and names the missing part (the validator
   const r = e.recommend(base);
   assert.ok(!ids(r).includes('twin-316'));
   const reason = r.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R12');
-  assert.match(reason.text, /CAP/);
+  assert.match(reason.text, /rain cap/);
 });
 
 test('bad input throws a readable error', () => {

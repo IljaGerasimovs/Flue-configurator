@@ -19,11 +19,12 @@ This project asks the same question, *which flue system fits?*, as a data proble
 
 ## What it does
 
-1. You describe the job: appliance, outlet diameter, new flue or liner for an existing chimney, inside or on the facade, height, offsets, and what matters most.
+1. You describe the job: appliance, outlet diameter, new flue or liner for an existing chimney, inside or on the facade, height in metres, offsets, and what matters most. Every question has a short explanation, so it also works for someone who has never seen a chimney. A glossary and a decoder for the product code (what `T600 N1 D V3 L50050 G75` means) are on the page.
 2. Fifteen rules run against every system. Thirteen of them accept or reject: a system that passes all of those is a match, and a system that fails shows the rules that stopped it, in plain words. Two Latvian rules only warn, so a match can carry a "check before you rely on this" note.
 3. For each match, the engine builds a parts list from the catalog: adapter, pipes, elbows, wall brackets, roof flashing, rain cap, a condensate drain for a condensing boiler, a lower support bracket for a liner taller than 15 m, and an inspection tee for solid-fuel flues taller than 7 m or with offsets.
-4. Matches are ranked by your priority (lowest price, longest life, looks). The first one is drawn to scale next to the form.
+4. Matches are ranked by your priority (lowest price, longest life, looks). The first one is drawn next to the form as a numbered section drawing in the style of a manufacturer's installation scheme: floor, wall, roof, brackets, flashing, cap and the base fittings, with a legend that says what each numbered part is and how many are needed. Small parts are drawn larger than their real size, and the drawing says so.
 5. You can download the parts list as CSV, or the whole request as JSON.
+6. The page is in English and Russian (switch at the top; the choice is remembered). A button resets every answer to the starting values.
 
 ## How it works
 
@@ -31,10 +32,12 @@ This project asks the same question, *which flue system fits?*, as a data proble
 data/systems.json   what each system can do (fuels, temperature, diameters, limits)
 data/rules.json     appliances, thresholds and the text of every rule
 data/catalog.json   240 generated parts with SKU, EAN-13, price, weight
+data/i18n/          interface texts and translations (en.json, ru.json)
         │
         ▼
 src/engine.js       rules → matching systems → parts list → ranking
 src/validate.js     13 checks over the catalog
+src/localize.js     applies a translation to the rule and system texts
         │
         ▼
 docs/               the web page (plain HTML, CSS and JS, no framework)
@@ -102,18 +105,22 @@ npm run all     # regenerate the catalog, check the files, run the tests, rebuil
 
 `.github/workflows/ci.yml` runs the same steps on every push, and fails if a generated file differs from the committed one, which shows that the build is reproducible.
 
-Then open `docs/index.html` in a browser. It works straight from the file system. To publish, set GitHub Pages to serve the `/docs` folder of the main branch.
+Then open `docs/index.html` in a browser. It works straight from the file system. The same folder is what GitHub Pages serves (main branch, `/docs`).
 
 Individual steps:
 
 ```
 npm run generate   # data/catalog.json and data/catalog.dirty.json
-npm test           # 30 tests (node:test)
+npm test           # 40 tests (node:test)
 npm run check      # fails on invisible characters and lookalike letters pasted into the files
-npm run build      # docs/data.js, docs/engine.js, docs/validate.js
+npm run build      # docs/data.js, docs/engine.js, docs/validate.js, docs/localize.js
 ```
 
-`docs/data.js`, `docs/engine.js` and `docs/validate.js` are generated. Edit the sources in `data/` and `src/`.
+`docs/data.js`, `docs/engine.js`, `docs/validate.js` and `docs/localize.js` are generated. Edit the sources in `data/` and `src/`.
+
+### Languages
+
+The base data is English. A translation is an overlay (`data/i18n/ru.json`) keyed by id, so it can only change texts, never a decision. Tests check that the Russian engine gives the same result as the English one for every combination in a grid of inputs, that every English text has a Russian counterpart, and that Russian texts use no placeholder the English text does not have. Brand names stay as they are. To add a language, copy `ru.json`, translate it, and list the code in `docs/app.js`.
 
 ## Where the values come from
 
@@ -159,7 +166,7 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 - Move the catalog and the rules into a SQLite database. The catalog checks become SQL queries (coverage gaps as an anti-join, duplicate EANs, price order), the configurator reads one clean view, and the defective catalog stays as a second seed file. Checks must be queries, not table constraints, or the bad rows could not be loaded to demonstrate them.
 - Make the parts a matrix of variants (roof pitch for flashing, distance from the wall for brackets), so that a gap can exist for one pitch only.
 - Check the element type in R13 by recording the standard (EN 1856-1 or EN 1856-2) for each product.
-- Add a second language to the interface and to the rule texts. The texts are already data.
+- Add Latvian. The architecture is ready (one more overlay file), but a translation I cannot check myself should be reviewed by a native speaker.
 - Replace the single height number with a short route (floors, roof pitch) and derive the height.
 
 ## Disclaimer

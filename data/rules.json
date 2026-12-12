@@ -342,5 +342,42 @@
       "status": "sourced",
       "source": "LBN 231-15 points 61 and 62"
     }
-  ]
+  ],
+  "fuel_labels": {
+    "solid": "solid fuel",
+    "gas": "gas",
+    "oil": "oil"
+  },
+  "messages": {
+    "offset_note": "Offset: {pairs} pair(s) of elbows",
+    "drain_note": "Condensate drain for the condensing boiler",
+    "lower_support_note": "Lower support bracket, because {why}",
+    "lower_why_tall": "the liner is taller than {mm} mm",
+    "lower_why_tee": "a tee stands at the base",
+    "inspect_note": "Cleaning access (LBN 231-15 point 53). It takes the place of one pipe section; both are counted here",
+    "bracket_note": "At most {spacing} mm between supports, {top} mm free at the top",
+    "reach_note": "The parts reach {achieved} mm, which is {over} mm above your {height} mm. Pipes cannot be cut.",
+    "elbow_note": "Elbows add a sideways offset. The vertical height is not recalculated for them.",
+    "min_height": "For {short}, the flue should be at least {min} mm tall to draw properly. The results below are for information only.",
+    "price_lowest": "Lowest price of the compatible options.",
+    "price_more": "€{amount} more than the cheapest option.",
+    "durability": "Durability {n} of 5.",
+    "design": "Looks {n} of 5. Finish: {finish}.",
+    "size": "Ø{d} mm",
+    "none": "none",
+    "missing_pipe": "pipe {len} mm",
+    "missing_combo": "a pipe combination for {height} mm"
+  },
+  "part_types": {
+    "START": "appliance adapter",
+    "PIPE": "pipe",
+    "ELBOW45": "45° elbow",
+    "BASE": "base support",
+    "BRACKET": "wall bracket",
+    "FLASH": "roof flashing",
+    "CAP": "rain cap",
+    "DRAIN": "condensate drain tee",
+    "SUPPORT": "lower support bracket",
+    "INSPECT": "inspection tee with cap"
+  }
 }

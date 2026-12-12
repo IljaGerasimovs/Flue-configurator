@@ -76,6 +76,13 @@
       return ((idx[key] || {})[type] || []).filter(function (i) { return i.diameter_mm === diameter; });
     }
     var lv = rules.lv || {};
+    var M = rules.messages;
+    function msg(key, vars) { return fill(M[key], vars); }
+    function describeMissing(m) {
+      if (m.combo) return msg('missing_combo', { height: m.height });
+      if (m.len) return msg('missing_pipe', { len: m.len });
+      return (rules.part_types || {})[m.type] || m.type;
+    }
 
     /** Cleaning access (LBN 231-15 point 53): solid fuel, and not a short straight flue. Judged on the finished height. */
     function needsInspection(solid, achievedMm, offsetPairs) {
@@ -89,7 +96,7 @@
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
-        if (!found) missing.push(type);
+        if (!found) missing.push({ type: type });
         return found;
       };
 
@@ -104,7 +111,7 @@
 
       var pipeItems = sys.pipe_lengths_mm.map(function (len) {
         var it = findParts(sys, 'PIPE', diameter).filter(function (i) { return i.length_mm === len; })[0];
-        if (!it) missing.push('PIPE ' + len + ' mm');
+        if (!it) missing.push({ type: 'PIPE', len: len });
         return it;
       });
       if (missing.length) return { ok: false, missing: missing };
@@ -112,7 +119,7 @@
       var required = heightMm - start.length_mm - cap.length_mm;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
-      if (!pick) return { ok: false, missing: ['pipe combination for ' + heightMm + ' mm'] };
+      if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
@@ -123,7 +130,7 @@
         var teeAtBase = o.condensing || !!inspect; // a condensate drain or an inspection tee stands on the base
         if (tallLiner || teeAtBase) {
           lowerSupport = one('SUPPORT');
-          lowerWhy = tallLiner ? 'the liner is taller than ' + sys.lower_support_above_mm + ' mm' : 'a tee stands at the base';
+          lowerWhy = tallLiner ? msg('lower_why_tall', { mm: sys.lower_support_above_mm }) : msg('lower_why_tee', {});
         }
       }
       if (missing.length) return { ok: false, missing: missing };
@@ -138,11 +145,11 @@
       };
       add(start, 1);
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
-      if (elbow) add(elbow, 2 * o.offset_pairs, 'Offset: ' + o.offset_pairs + ' pair(s)');
-      if (drain) add(drain, 1, 'Condensate drain for the condensing boiler');
+      if (elbow) add(elbow, 2 * o.offset_pairs, msg('offset_note', { pairs: o.offset_pairs }));
+      if (drain) add(drain, 1, msg('drain_note', {}));
       add(base, 1);
-      if (lowerSupport) add(lowerSupport, 1, 'Lower support bracket, because ' + lowerWhy);
-      if (inspect) add(inspect, 1, 'Cleaning access (LBN 231-15 point 53). It takes the place of one pipe section; both are counted here');
+      if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
+      if (inspect) add(inspect, 1, msg('inspect_note', {}));
       var support = null;
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
@@ -151,18 +158,17 @@
         var positions = [];
         for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved - top) * i) / n));
         support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions };
-        if (n > 0) add(bracket, n, 'At most ' + bracketSpacing + ' mm between supports, ' + top + ' mm free at the top');
+        if (n > 0) add(bracket, n, msg('bracket_note', { spacing: bracketSpacing, top: top }));
       }
       if (flash) add(flash, 1);
       add(cap, 1);
 
       var notes = [];
       if (achieved > heightMm) {
-        notes.push('The parts reach ' + achieved + ' mm, which is ' + (achieved - heightMm) +
-          ' mm above your ' + heightMm + ' mm. Pipes cannot be cut.');
+        notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
       }
       if (o.offset_pairs > 0) {
-        notes.push('Elbows add a sideways offset. The vertical height is not recalculated for them.');
+        notes.push(msg('elbow_note', {}));
       }
       return {
         ok: true,
@@ -187,7 +193,7 @@
         return { ok: c.sys.locations.indexOf(c.input.location) >= 0, vars: { location: byId(rules.locations, c.input.location).short } };
       },
       fuel: function (c) {
-        return { ok: c.sys.fuels.indexOf(c.app.fuel) >= 0, vars: { fuel: c.app.fuel_label, fuels: c.sys.fuels.join(', ') } };
+        return { ok: c.sys.fuels.indexOf(c.app.fuel) >= 0, vars: { fuel: c.app.fuel_label, fuels: c.sys.fuels.map(function (f) { return (rules.fuel_labels || {})[f] || f; }).join(', ') } };
       },
       wet_operation: function (c) {
         if (!c.app.condensing) return { na: true };
@@ -218,7 +224,7 @@
           vars: {
             diameter: fits[0], outlet: outlet, lower: minimum, max: max,
             minimum: c.app.min_flue_diameter_mm || outlet,
-            nearest: above.length ? 'Ø' + above[0] + ' mm' : 'none'
+            nearest: above.length ? msg('size', { d: above[0] }) : msg('none', {})
           }
         };
       },
@@ -259,7 +265,7 @@
           location: c.input.location, offset_pairs: c.input.offset_pairs, condensing: c.app.condensing,
           solid: c.app.fuel === 'solid'
         });
-        return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.join(', ') : '' } };
+        return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }
     };
 
@@ -305,8 +311,7 @@
       if (input.height_mm < app.min_height_mm) {
         input_issues.push({
           field: 'height_mm',
-          message: 'For ' + app.short + ', the flue should be at least ' + app.min_height_mm +
-            ' mm tall to draw properly. The results below are for information only.'
+          message: msg('min_height', { short: app.short, min: app.min_height_mm })
         });
       }
 
@@ -317,10 +322,10 @@
         var primary = { budget: budget, durability: s.durability / 5, design: s.design / 5 }[input.priority];
         r.score = Math.round(100 * (input.priority === 'budget' ? budget : 0.85 * primary + 0.15 * budget));
         r.priority_note = input.priority === 'budget'
-          ? (r.kit.total === cheapest ? 'Lowest price of the compatible options.' : '€' + money(r.kit.total - cheapest).toFixed(2) + ' more than the cheapest option.')
+          ? (r.kit.total === cheapest ? msg('price_lowest', {}) : msg('price_more', { amount: money(r.kit.total - cheapest).toFixed(2) }))
           : input.priority === 'durability'
-            ? 'Durability ' + s.durability + ' of 5.'
-            : 'Looks ' + s.design + ' of 5. Finish: ' + s.finish.toLowerCase() + '.';
+            ? msg('durability', { n: s.durability })
+            : msg('design', { n: s.design, finish: s.finish.toLowerCase() });
       });
       compatible.sort(function (a, b) { return b.score - a.score || a.kit.total - b.kit.total; });
 

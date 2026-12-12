@@ -4,6 +4,7 @@
   "systems": [
     {
       "id": "twin-316",
+      "draw": "double_wall",
       "sku_prefix": "TT",
       "name": "Fluewise Twin 316L",
       "family": "Insulated twin-wall stainless steel",
@@ -38,6 +39,7 @@
     },
     {
       "id": "twin-black",
+      "draw": "double_wall",
       "sku_prefix": "TB",
       "name": "Fluewise Twin Black",
       "family": "Insulated twin-wall, matte black finish",
@@ -72,6 +74,7 @@
     },
     {
       "id": "liner-316",
+      "draw": "liner",
       "sku_prefix": "LN",
       "name": "Fluewise Liner 316L, natural draught",
       "family": "Flexible stainless liner for masonry",
@@ -106,6 +109,7 @@
     },
     {
       "id": "liner-316-p1",
+      "draw": "liner",
       "catalog_system": "liner-316",
       "sku_prefix": "LN",
       "name": "Fluewise Liner 316L, condensing",
@@ -142,6 +146,7 @@
     },
     {
       "id": "pp-condens",
+      "draw": "single_wall",
       "sku_prefix": "PP",
       "name": "Fluewise PP Condens",
       "family": "Polypropylene flue for condensing boilers",
@@ -175,6 +180,7 @@
     },
     {
       "id": "ceramic",
+      "draw": "ceramic",
       "sku_prefix": "CR",
       "name": "Fluewise Ceramic Block",
       "family": "Ceramic liner in lightweight concrete casing",

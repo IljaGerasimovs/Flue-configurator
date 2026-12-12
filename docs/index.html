@@ -14,40 +14,47 @@
   <header class="top">
     <div class="top-inner">
       <div class="brand">
-        <h1>Flue configurator</h1>
-        <p>Tell it what you are connecting. It returns the systems that fit, why, and a parts list.</p>
+        <h1 data-t="page_title">Flue configurator</h1>
+        <p data-t="tagline">Never seen a chimney before? Answer a few questions.</p>
       </div>
       <div class="top-controls">
-        <div class="seg" role="radiogroup" aria-label="Catalog data">
-          <span class="seg-label" id="cat-label">Catalog</span>
-          <label><input type="radio" name="catalog" value="clean" checked> <span>Clean</span></label>
-          <label><input type="radio" name="catalog" value="dirty"> <span>With 13 defects</span></label>
+        <div class="seg" role="radiogroup" id="lang-group">
+          <span class="seg-label" data-t="lang_label">Language</span>
+          <label><input type="radio" name="lang" value="en"> <span>EN</span></label>
+          <label><input type="radio" name="lang" value="ru"> <span>RU</span></label>
         </div>
-        <nav class="tabs" role="tablist" aria-label="Views">
-          <button role="tab" id="tab-config" aria-selected="true" aria-controls="view-config">Configurator</button>
-          <button role="tab" id="tab-qa" aria-selected="false" aria-controls="view-qa" tabindex="-1">Catalog check <span class="count" id="qa-count"></span></button>
-        </nav>
+        <div class="seg" role="radiogroup" id="catalog-group">
+          <span class="seg-label" data-t="catalog_label">Catalog</span>
+          <label><input type="radio" name="catalog" value="clean" checked> <span data-t="catalog_clean">Clean</span></label>
+          <label><input type="radio" name="catalog" value="dirty"> <span data-t="catalog_dirty">With 13 defects</span></label>
+        </div>
+        <button type="button" class="btn reset" id="reset" data-t="reset" data-t-title="reset_hint">Reset to defaults</button>
       </div>
     </div>
+    <nav class="tabs top-inner" role="tablist">
+      <button role="tab" id="tab-config" aria-selected="true" aria-controls="view-config"><span data-t="tab_config">Configurator</span></button>
+      <button role="tab" id="tab-qa" aria-selected="false" aria-controls="view-qa" tabindex="-1"><span data-t="tab_qa">Catalog check</span> <span class="count" id="qa-count"></span></button>
+    </nav>
   </header>
 
   <main>
-    <section id="view-config" role="tabpanel" aria-labelledby="tab-config" class="view-config">
-      <form id="form" class="panel form" autocomplete="off" aria-label="Your installation"></form>
-
-      <figure class="panel drawing" id="drawing" aria-label="Elevation drawing of the selected kit"></figure>
-
-      <div class="results" id="results" aria-live="polite"></div>
+    <section id="view-config" role="tabpanel" aria-labelledby="tab-config">
+      <details class="intro" id="intro" open></details>
+      <div class="view-config">
+        <form id="form" class="panel form" autocomplete="off"></form>
+        <div class="results" id="results" aria-live="polite"></div>
+        <figure class="panel drawing" id="drawing"></figure>
+      </div>
+      <details class="panel glossary" id="glossary"></details>
     </section>
 
     <section id="view-qa" role="tabpanel" aria-labelledby="tab-qa" class="view-qa" hidden></section>
   </main>
 
-  <footer class="foot">
-    <p>Demo with a fictional brand and generated products. Technical values are simplified and partly based on public standards, not for real installation decisions.</p>
-  </footer>
+  <footer class="foot"><p data-t="footer">Demo with a fictional brand and generated products.</p></footer>
 
   <script src="data.js"></script>
+  <script src="localize.js"></script>
   <script src="engine.js"></script>
   <script src="validate.js"></script>
   <script src="app.js"></script>

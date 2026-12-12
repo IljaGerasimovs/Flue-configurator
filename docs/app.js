@@ -3,15 +3,52 @@
   'use strict';
 
   var D = window.FLUE_DATA;
-  var rules = D.rules;
-  var state = {
-    catalog: 'clean',
-    tab: 'config',
-    selected: null,
-    input: { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' }
-  };
+  var LANGS = ['en', 'ru'];
+  var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT) };
+  var LZ = null;          // localized data for the current language
   var engine = null;
+  var last = null;
   var $ = function (sel) { return document.querySelector(sel); };
+
+  // --- storage that may be missing (private windows, file://) ---------------------
+  function store(key, value) {
+    try { if (value === undefined) return window.localStorage.getItem(key); window.localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  // --- language -----------------------------------------------------------------
+  function T(key, vars) {
+    var t = LZ.ui[key];
+    if (t === undefined) t = D.i18n.en.ui[key];
+    if (t === undefined) return key;
+    return FlueLocalize.fill(t, vars);
+  }
+  function tList(key) { return LZ.ui[key] || D.i18n.en.ui[key] || []; }
+  var rules = function () { return LZ.rules; };
+  var locale = function () { return state.lang === 'ru' ? 'ru-RU' : 'en-GB'; };
+  var eur = function (x) {
+    var n = x.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return state.lang === 'ru' ? n + ' €' : '€' + n;
+  };
+  var num = function (x) { return x.toLocaleString(locale()); };
+  var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+
+  function pickLang() {
+    var q = /[?&]lang=(\w+)/.exec(window.location.search || '');
+    if (q && LANGS.indexOf(q[1]) >= 0) return q[1];
+    var saved = store('flue-lang');
+    if (saved && LANGS.indexOf(saved) >= 0) return saved;
+    return /^ru/i.test(navigator.language || '') ? 'ru' : 'en';
+  }
+
+  function buildLocalized() {
+    LZ = FlueLocalize.localize({ rules: D.rules, systems: D.systems }, D.i18n[state.lang]);
+  }
+  function rebuildEngine() {
+    var catalog = state.catalog === 'dirty' ? D.catalogDirty : D.catalog;
+    engine = FlueEngine.createEngine({ systems: LZ.systems, rules: LZ.rules, catalog: catalog });
+  }
 
   // --- tiny DOM helpers -------------------------------------------------
   function h(tag, attrs) {
@@ -34,177 +71,408 @@
   var SVGNS = 'http://www.w3.org/2000/svg';
   function s(tag, attrs) {
     var el = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] !== null && attrs[k] !== undefined) el.setAttribute(k, attrs[k]); });
     for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
     return el;
   }
-  var eur = function (x) { return '€' + x.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-  var num = function (x) { return x.toLocaleString('en-GB'); };
 
-  function rebuildEngine() {
-    var catalog = state.catalog === 'dirty' ? D.catalogDirty : D.catalog;
-    engine = FlueEngine.createEngine({ systems: D.systems, rules: D.rules, catalog: catalog });
+  // --- static texts ---------------------------------------------------------
+  function applyStatic() {
+    document.documentElement.lang = state.lang;
+    document.title = T('page_title');
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', T('page_description'));
+    Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = T(el.getAttribute('data-t')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-t-title]'), function (el) { el.setAttribute('title', T(el.getAttribute('data-t-title'))); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="lang"]'), function (r) { r.checked = r.value === state.lang; });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="catalog"]'), function (r) { r.checked = r.value === state.catalog; });
+    $('#lang-group').setAttribute('aria-label', T('lang_label'));
+    $('#catalog-group').setAttribute('aria-label', T('catalog_label'));
+    $('#form').setAttribute('aria-label', T('form_title'));
+    $('#drawing').setAttribute('aria-label', T('drawing_title'));
+  }
+
+  function renderIntro() {
+    var box = $('#intro');
+    var saved = store('flue-intro');
+    var wasOpen = box.hasAttribute('data-ready') ? box.open : saved ? saved !== 'closed' : window.innerWidth >= 860;
+    box.textContent = '';
+    box.setAttribute('data-ready', '1');
+    box.open = wasOpen;
+    box.appendChild(h('summary', null, T('intro_title')));
+    box.appendChild(h('ol', { class: 'intro-steps' }, [1, 2, 3].map(function (n) {
+      return h('li', null, h('span', { class: 'n' }, n), h('div', null, h('b', null, T('intro_' + n + '_t')), h('span', { class: 'd' }, T('intro_' + n + '_d'))));
+    })));
+  }
+
+  function renderGlossary() {
+    var box = $('#glossary');
+    var wasOpen = box.open;
+    box.textContent = '';
+    box.appendChild(h('summary', null, T('glossary_title')));
+    box.appendChild(h('div', { class: 'inner' }, h('p', null, T('glossary_intro')),
+      h('dl', null, tList('glossary').map(function (g) { return h('div', null, h('dt', null, g.t), h('dd', null, g.d)); }))));
+    box.open = wasOpen;
   }
 
   // --- form ---------------------------------------------------------------
-  function appliance() { return rules.appliances.filter(function (a) { return a.id === state.input.appliance; })[0]; }
+  function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+  function appliance() { return byId(rules().appliances, state.input.appliance); }
 
-  function choice(name, options, value, cls, disabledIds) {
-    return h('div', { class: 'choice ' + (cls || '') }, options.map(function (o) {
+  /** Radio cards: a label and a short explanation under it. */
+  function choice(name, options, value, disabledIds) {
+    return h('div', { class: 'choice' }, options.map(function (o) {
       var disabled = disabledIds && disabledIds.indexOf(o.id) >= 0;
       return h('label', null,
         h('input', { type: 'radio', name: name, value: o.id, checked: o.id === value, disabled: disabled }),
-        h('span', null, o.label));
+        h('span', null, o.label),
+        o.hint ? h('small', null, o.hint) : null);
     }));
   }
+  function stepTitle(n, text) { return [h('span', { class: 'step', 'aria-label': T('step', { n: n }) }, n), h('span', null, text)]; }
 
   function renderForm() {
-    var inp = state.input, app = appliance(), retro = inp.task === 'retrofit_liner';
+    var inp = state.input, app = appliance(), retro = inp.task === 'retrofit_liner', R = rules();
     if (app.typical_outlets_mm.indexOf(inp.outlet_mm) < 0) inp.outlet_mm = app.typical_outlets_mm[Math.min(1, app.typical_outlets_mm.length - 1)];
     var form = $('#form');
     var focusId = document.activeElement && document.activeElement.id;
     form.textContent = '';
+    form.appendChild(h('h2', null, T('form_title')));
 
     form.appendChild(h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'f-app' }, 'What are you connecting?'),
-      h('select', { id: 'f-app', name: 'appliance' }, rules.appliances.map(function (a) {
-        return h('option', { value: a.id, selected: a.id === inp.appliance }, a.label);
-      }))));
+      h('label', { class: 'lbl', for: 'f-app' }, stepTitle(1, T('q_appliance'))),
+      h('select', { id: 'f-app', name: 'appliance' }, R.appliances.map(function (a) { return h('option', { value: a.id, selected: a.id === inp.appliance }, a.label); })),
+      h('p', { class: 'hint' }, app.hint || T('q_appliance_hint'))));
 
     form.appendChild(h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'f-outlet' }, 'Appliance outlet diameter'),
-      h('select', { id: 'f-outlet', name: 'outlet_mm' }, app.typical_outlets_mm.map(function (d) {
-        return h('option', { value: d, selected: d === inp.outlet_mm }, 'Ø' + d + ' mm');
-      }))));
+      h('label', { class: 'lbl', for: 'f-outlet' }, stepTitle(2, T('q_outlet'))),
+      h('select', { id: 'f-outlet', name: 'outlet_mm' }, app.typical_outlets_mm.map(function (d) { return h('option', { value: d, selected: d === inp.outlet_mm }, 'Ø' + d + ' ' + T('unit_mm')); })),
+      h('p', { class: 'hint' }, T('q_outlet_hint'))));
 
     form.appendChild(h('fieldset', { class: 'field' },
-      h('legend', null, 'Job'),
-      choice('task', rules.tasks, inp.task)));
+      h('legend', null, stepTitle(3, T('q_task'))),
+      choice('task', R.tasks, inp.task)));
 
     form.appendChild(h('fieldset', { class: 'field' },
-      h('legend', null, 'Where does the flue run?'),
-      choice('location', rules.locations, retro ? 'inside' : inp.location, '', retro ? ['outside'] : null),
-      retro ? h('p', { class: 'hint' }, 'A liner always sits inside the existing chimney.') : null));
+      h('legend', null, stepTitle(4, T('q_location'))),
+      choice('location', R.locations, retro ? 'inside' : inp.location, retro ? ['outside'] : null),
+      retro ? h('p', { class: 'hint' }, T('q_location_retro')) : null));
 
     if (retro) {
       form.appendChild(h('div', { class: 'field' },
-        h('label', { class: 'lbl', for: 'f-shaft' }, 'Existing chimney, inner size'),
-        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-shaft', name: 'shaft_mm', type: 'number', min: 80, max: 600, step: 5, value: inp.shaft_mm }), h('span', null, 'mm')),
-        h('p', { class: 'hint' }, 'Smallest inside width of the shaft.')));
+        h('label', { class: 'lbl', for: 'f-shaft' }, stepTitle(5, T('q_shaft'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-shaft', name: 'shaft_mm', type: 'number', min: 80, max: 600, step: 5, value: inp.shaft_mm }), h('span', null, T('unit_mm'))),
+        h('p', { class: 'hint' }, T('q_shaft_hint'))));
     }
 
+    var n = retro ? 6 : 5;
     form.appendChild(h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'f-height' }, 'Flue height'),
-      h('div', { class: 'unit-wrap' }, h('input', { id: 'f-height', name: 'height_mm', type: 'number', min: 1000, max: 20000, step: 50, value: inp.height_mm }), h('span', null, 'mm')),
-      h('p', { class: 'hint' }, 'From the appliance outlet to the top of the cap.')));
+      h('label', { class: 'lbl', for: 'f-height' }, stepTitle(n, T('q_height'))),
+      h('div', { class: 'unit-wrap' }, h('input', { id: 'f-height', name: 'height_m', type: 'number', min: 1, max: 20, step: 0.1, value: String(inp.height_mm / 1000), inputmode: 'decimal' }), h('span', null, T('unit_m'))),
+      h('p', { class: 'hint' }, T('q_height_hint')),
+      h('p', { class: 'hint' }, T('q_height_help'))));
 
     form.appendChild(h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'f-off' }, 'Sideways offsets'),
-      h('select', { id: 'f-off', name: 'offset_pairs' }, [0, 1, 2].map(function (n) {
-        return h('option', { value: n, selected: n === inp.offset_pairs }, n === 0 ? 'None, straight run' : n + (n === 1 ? ' offset (2 elbows)' : ' offsets (4 elbows)'));
-      }))));
+      h('label', { class: 'lbl', for: 'f-off' }, stepTitle(n + 1, T('q_offsets'))),
+      h('select', { id: 'f-off', name: 'offset_pairs' }, [0, 1, 2].map(function (k) { return h('option', { value: k, selected: k === inp.offset_pairs }, T('offsets_' + k)); })),
+      h('p', { class: 'hint' }, T('q_offsets_hint'))));
 
     form.appendChild(h('fieldset', { class: 'field' },
-      h('legend', null, 'What matters most?'),
-      choice('priority', rules.priorities, inp.priority, 'row')));
+      h('legend', null, stepTitle(n + 2, T('q_priority'))),
+      choice('priority', R.priorities, inp.priority)));
 
     if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); }
   }
 
   function readForm(ev) {
     var t = ev.target, inp = state.input;
-    if (!t.name) return;
+    if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
     if (t.type === 'number' && (t.value === '' || isNaN(Number(t.value)))) return;
-    var numeric = ['outlet_mm', 'height_mm', 'shaft_mm', 'offset_pairs'];
-    inp[t.name] = numeric.indexOf(t.name) >= 0 ? Number(t.value) : t.value;
+    if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
+    else if (['outlet_mm', 'shaft_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
+    else inp[t.name] = t.value;
     if (t.name === 'appliance' || t.name === 'task') renderForm();
     state.selected = null;
     update();
   }
 
-  // --- drawing --------------------------------------------------------------
+  // --- part names --------------------------------------------------------------
+  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'FLASH', 'CAP'];
+  function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
+  function lineName(l, sys, d) {
+    if (state.lang === 'en') return l.name;
+    if (l.part_type === 'PIPE') return cap(sys.pipe_label) + ' Ø' + d + ' × ' + l.length_mm + ' ' + T('unit_mm');
+    return partTitle(l.part_type, sys) + ' Ø' + d;
+  }
+
+  // --- drawing ---------------------------------------------------------------
+  function wrapText(text, max) {
+    var words = text.split(' '), lines = [''];
+    words.forEach(function (w) {
+      var cur = lines[lines.length - 1];
+      if (cur && (cur + ' ' + w).length > max) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+    });
+    return lines.slice(0, 3);
+  }
+
+  /** Spreads labels so that no two are closer than gap, keeping them inside [lo, hi]. */
+  function spread(items, gap, lo, hi) {
+    items.sort(function (a, b) { return a.ay - b.ay; });
+    var prev = lo - gap;
+    items.forEach(function (it) { it.ly = Math.max(it.ay, prev + gap); prev = it.ly; });
+    var next = hi + gap;
+    for (var i = items.length - 1; i >= 0; i--) { items[i].ly = Math.min(items[i].ly, next - gap); next = items[i].ly; }
+  }
+
   function renderDrawing(rec, sel) {
     var box = $('#drawing');
     box.textContent = '';
-    if (!sel) {
-      box.appendChild(h('div', { class: 'empty' }, 'No kit to draw yet. Change the inputs, or read why nothing fits.'));
-      return;
-    }
+    box.appendChild(h('h2', { class: 'drawing-title' }, T('drawing_title')));
+    if (!sel) { box.appendChild(h('div', { class: 'empty' }, T('drawing_empty'))); return; }
+
     var sys = sel.system, kit = sel.kit, d = sel.diameter, H = rec.input.height_mm;
-    var W = 250, Hh = 560, y0 = 500, top = 56;
-    var scale = (y0 - top) / Math.max(kit.achieved_mm, H);
     var inside = rec.input.location === 'inside';
-    var w = 30 + d * 0.14;
-    var cx = inside ? 128 : 58 + 12 + w / 2;
-    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': sys.name + ' kit, Ø' + d + ' mm, ' + kit.achieved_mm + ' mm tall' });
+    var style = sys.draw || 'double_wall';
+    var hasWall = style === 'double_wall' || style === 'single_wall';
+    var black = sys.id === 'twin-black';
+    var W = 440, HH = 640, y0 = 556, floorY = y0 + 48, topLimit = 64;
+    var lines = kit.lines, byType = {};
+    lines.forEach(function (l) { (byType[l.part_type] = byType[l.part_type] || []).push(l); });
+    var scale = (y0 - topLimit) / Math.max(kit.achieved_mm, H);
 
-    var defs = s('defs', null,
-      s('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
-        s('line', { x1: 0, y1: 0, x2: 0, y2: 6, style: 'stroke:var(--steel-2);stroke-width:1.5' })));
-    svg.appendChild(defs);
+    // sizes (px)
+    var ow = style === 'liner' ? 76 + d * 0.2 : style === 'ceramic' ? 44 + d * 0.28 : style === 'single_wall' ? 16 + d * 0.12 : 24 + d * 0.15;
+    var wallL = inside ? 44 : 128, wallR = wallL + 36;
+    var cx = hasWall ? wallR + 48 + ow / 2 : 176;
+    var startPx = Math.max(14, byType.START[0].length_mm * scale);
+    var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
+    var pipes = [];
+    (byType.PIPE || []).slice().sort(function (a, b) { return b.length_mm - a.length_mm; }).forEach(function (l) {
+      for (var i = 0; i < l.qty; i++) pipes.push(Math.max(1.5, (l.length_mm - sys.joint_overlap_mm) * scale));
+    });
+    var pipesPx = pipes.reduce(function (a, b) { return a + b; }, 0);
+    var sY = y0 - startPx;
+    var topY = sY - pipesPx - capPx;
+    var crownY = topY + capPx;
 
-    var topY = y0 - kit.achieved_mm * scale;
-    // wall
-    var wallTop = inside ? top - 10 : topY + 300 * scale;
-    svg.appendChild(s('rect', { x: 20, y: wallTop, width: 38, height: 530 - wallTop, fill: 'url(#hatch)', style: 'stroke:var(--steel-2)' }));
-    // roof
-    var roofY = null;
-    if (inside) {
-      roofY = topY + Math.min(1000 * scale, 0.4 * (y0 - topY));
-      svg.appendChild(s('rect', { x: 58, y: roofY, width: 170, height: 7, fill: 'url(#hatch)', style: 'stroke:var(--steel-2)' }));
-    }
-    // appliance
-    svg.appendChild(s('rect', { x: cx - 64, y: y0, width: 128, height: 30, rx: 3, style: 'fill:var(--ink);opacity:0.88' }));
-    svg.appendChild(s('text', { x: cx, y: y0 + 19, 'text-anchor': 'middle', class: 'svg-text', style: 'fill:var(--panel);font-size:10.5px' }, rec.appliance.label));
-
-    // brackets, at the positions the engine calculated
-    if (kit.support) {
-      kit.support.positions_mm.forEach(function (mm) {
-        var by = y0 - mm * scale;
-        svg.appendChild(s('rect', { x: 58, y: by - 2.5, width: cx - w / 2 - 58, height: 5, style: 'fill:var(--ink);opacity:0.75' }));
-      });
-    }
-
-    // pipe stack, bottom to top
-    var y = y0;
-    var seg = function (mm, fill, label) {
-      var hpx = Math.max(1.5, mm * scale);
-      y -= hpx;
-      svg.appendChild(s('rect', { x: cx - w / 2, y: y, width: w, height: hpx, style: 'fill:' + fill + ';stroke:var(--ink);stroke-width:0.8;stroke-opacity:0.45' }));
-      return label;
+    // offsets: sideways jogs
+    var JH = 15, jogs = [];
+    if (rec.input.offset_pairs >= 1) jogs.push({ y: y0 - 0.42 * (y0 - topY), dx: 34 });
+    if (rec.input.offset_pairs >= 2) jogs.push({ y: y0 - 0.70 * (y0 - topY), dx: -34 });
+    var shiftAt = function (y) {
+      var t = 0;
+      jogs.forEach(function (j) { if (y <= j.y - JH) t += j.dx; else if (y < j.y + JH) t += j.dx * (j.y + JH - y) / (2 * JH); });
+      return t;
     };
-    var start = kit.lines.filter(function (l) { return l.part_type === 'START'; })[0];
-    var cap = kit.lines.filter(function (l) { return l.part_type === 'CAP'; })[0];
-    var flip = 0;
-    seg(start.length_mm, 'var(--ink)');
-    kit.lines.filter(function (l) { return l.part_type === 'PIPE'; })
-      .sort(function (a, b2) { return b2.length_mm - a.length_mm; })
-      .forEach(function (l) {
-        for (var i = 0; i < l.qty; i++) { seg(l.length_mm - sys.joint_overlap_mm, flip++ % 2 ? 'var(--steel-1)' : 'var(--steel-2)'); }
-      });
-    // cap: a wider hat
-    var capH = Math.max(6, cap.length_mm * scale);
-    y -= capH;
-    svg.appendChild(s('path', { d: 'M' + (cx - w / 2 - 5) + ',' + (y + capH) + ' L' + (cx - w / 2 + 3) + ',' + y + ' L' + (cx + w / 2 - 3) + ',' + y + ' L' + (cx + w / 2 + 5) + ',' + (y + capH) + ' Z', style: 'fill:var(--ink);opacity:0.88' }));
 
-    // flashing
-    if (inside && roofY !== null) {
-      svg.appendChild(s('path', { d: 'M' + (cx - w / 2 - 12) + ',' + (roofY + 2) + ' L' + (cx - w / 2) + ',' + (roofY - 7) + ' L' + (cx + w / 2) + ',' + (roofY - 7) + ' L' + (cx + w / 2 + 12) + ',' + (roofY + 2) + ' Z', style: 'fill:var(--accent);opacity:0.9' }));
+    // roof (inside) and wall height
+    var roofAtCx = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));
+    var slope = 0.2;
+    var roofY = function (x) { return roofAtCx - (x - cx) * slope; };
+    var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
+
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + HH, role: 'img', 'aria-label': T('svg_aria', { name: sys.name, d: d, mm: kit.achieved_mm }) });
+    svg.appendChild(s('defs', null,
+      s('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('line', { x1: 0, y1: 0, x2: 0, y2: 6, style: 'stroke:var(--steel-2);stroke-width:1.4' })),
+      s('pattern', { id: 'brick', width: 8, height: 6, patternUnits: 'userSpaceOnUse' },
+        s('rect', { width: 8, height: 6, style: 'fill:var(--steel-1);opacity:0.55' }),
+        s('path', { d: 'M0,0H8M0,3H8M4,0V3M0,3V6', style: 'stroke:var(--steel-2);stroke-width:0.8;fill:none' })),
+      s('pattern', { id: 'ribs', width: 4, height: 4, patternUnits: 'userSpaceOnUse' }, s('path', { d: 'M0,0.5H4', style: 'stroke:var(--ink);stroke-width:0.7;opacity:0.45' }))));
+
+    var stroke = 'stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8';
+    var textLabel = function (x, y, t, anchor, rot) {
+      return s('text', { x: x, y: y, 'text-anchor': anchor || 'start', class: 'svg-text', transform: rot ? 'rotate(' + rot + ' ' + x + ' ' + y + ')' : null }, t);
+    };
+
+    // building: floor, wall, roof
+    svg.appendChild(s('rect', { x: 20, y: floorY, width: 300, height: 14, fill: 'url(#hatch)', style: stroke }));
+    svg.appendChild(textLabel(24, floorY + 27, T('svg_floor')));
+    svg.appendChild(s('rect', { x: wallL, y: wallTop, width: 36, height: floorY - wallTop, fill: 'url(#hatch)', style: stroke }));
+    svg.appendChild(textLabel(wallL + 22, floorY - 12, T('svg_wall'), 'start', -90));
+    if (inside) {
+      var rx1 = wallL, rx2 = 330, th = 9;
+      svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke }));
+      svg.appendChild(textLabel(rx2, roofY(rx2) + 15, T('svg_roof'), 'end'));
+    } else {
+      svg.appendChild(s('path', { d: 'M' + (wallL - 34) + ',' + (wallTop + 8) + ' L' + (wallR + 6) + ',' + (wallTop - 8) + ' L' + (wallR + 6) + ',' + (wallTop - 1) + ' L' + (wallL - 34) + ',' + (wallTop + 16) + ' Z', fill: 'url(#hatch)', style: stroke }));
     }
 
-    // dimension line (reaches)
-    var dx = 238;
-    svg.appendChild(s('line', { x1: dx, y1: y0, x2: dx, y2: y, style: 'stroke:var(--muted);stroke-width:1' }));
-    [y0, y].forEach(function (yy) { svg.appendChild(s('line', { x1: dx - 4, y1: yy, x2: dx + 4, y2: yy, style: 'stroke:var(--muted);stroke-width:1' })); });
-    var mid = (y0 + y) / 2;
-    svg.appendChild(s('text', { x: dx - 6, y: mid, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 6) + ' ' + mid + ')', class: 'svg-text strong' }, num(kit.achieved_mm) + ' mm'));
+    // appliance
+    var appLabel = cap(rec.appliance.short.replace(/^(a|an) /, ''));
+    var ax1 = inside ? cx - 60 : 16, ax2 = inside ? cx + 60 : wallL;
+    svg.appendChild(s('rect', { x: ax1, y: y0 + 10, width: ax2 - ax1, height: 38, rx: 3, style: 'fill:var(--ink);opacity:0.88' }));
+    var lns = wrapText(appLabel, Math.floor((ax2 - ax1) / 7.4));
+    lns.forEach(function (t, i) {
+      svg.appendChild(s('text', { x: (ax1 + ax2) / 2, y: y0 + 29 - (lns.length - 1) * 6 + i * 12.5, 'text-anchor': 'middle', class: 'svg-text', style: 'fill:var(--panel);font-size:10.5px' }, t));
+    });
+    // neck and, outside, the connector through the wall
+    svg.appendChild(s('rect', { x: cx - ow / 2 * 0.5, y: y0, width: ow * 0.5, height: inside ? 10 : 24, style: 'fill:var(--steel-2);' + stroke }));
+    if (!inside) svg.appendChild(s('rect', { x: ax2, y: y0 + 10, width: cx + ow * 0.25 - ax2, height: 14, style: 'fill:var(--steel-2);' + stroke }));
+
+    // masonry shaft for a liner is drawn once, under the tube
+    if (style === 'liner') {
+      svg.appendChild(s('rect', { x: cx - ow / 2, y: crownY, width: ow, height: y0 - crownY, fill: 'url(#brick)', style: stroke }));
+      svg.appendChild(s('rect', { x: cx - ow / 2 + 14, y: crownY, width: ow - 28, height: y0 - crownY, style: 'fill:var(--bg)' }));
+      svg.appendChild(s('text', { x: cx - ow / 2 + 10.5, y: y0 - 30, class: 'svg-text', style: 'font-size:9.5px', transform: 'rotate(-90 ' + (cx - ow / 2 + 10.5) + ' ' + (y0 - 30) + ')' }, T('svg_masonry')));
+    }
+
+    // the pipe stack, drawn once per straight region so that a jog can shift what is above it
+    function drawStack(g) {
+      var fw = 8 + d * 0.1;
+      // start piece
+      if (style === 'ceramic') {
+        g.appendChild(s('rect', { x: cx - ow / 2, y: sY, width: ow, height: startPx, style: 'fill:var(--steel-1);' + stroke }));
+        g.appendChild(s('rect', { x: cx - 7, y: sY + startPx * 0.35, width: 14, height: startPx * 0.5, rx: 2, style: 'fill:var(--ink);opacity:0.75' }));
+      } else if (style === 'liner') {
+        g.appendChild(s('rect', { x: cx - fw / 2 - 2, y: sY, width: fw + 4, height: startPx, style: 'fill:var(--steel-2);' + stroke }));
+      } else {
+        var sw = style === 'single_wall' ? ow : ow * 0.9;
+        g.appendChild(s('rect', { x: cx - sw / 2, y: sY, width: sw, height: startPx, style: 'fill:var(--steel-2);' + stroke }));
+      }
+      var y = sY;
+      pipes.forEach(function (ph, i) {
+        y -= ph;
+        if (style === 'double_wall') {
+          g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:' + (black ? '#2a2d37' : 'var(--steel-1)') + ';stroke:' + (black ? 'var(--steel-2)' : 'var(--ink)') + ';stroke-opacity:0.6;stroke-width:0.8' }));
+          g.appendChild(s('rect', { x: cx - ow / 2 + 3.5, y: y, width: ow - 7, height: ph, style: 'fill:var(--insul)' }));
+          g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-2);' + stroke }));
+        } else if (style === 'liner') {
+          g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-1);' + stroke }));
+          g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, fill: 'url(#ribs)' }));
+        } else if (style === 'ceramic') {
+          g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:var(--steel-1);' + stroke }));
+          g.appendChild(s('rect', { x: cx - ow / 2 + 11, y: y, width: ow - 22, height: ph, style: 'fill:var(--insul);' + stroke }));
+          g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--bg);' + stroke }));
+        } else {
+          g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:var(--panel);' + stroke }));
+          g.appendChild(s('rect', { x: cx - ow / 2 - 1.5, y: y - 1.5, width: ow + 3, height: 3, style: 'fill:var(--steel-2)' }));
+        }
+        if (i > 0 && style !== 'single_wall') g.appendChild(s('line', { x1: cx - ow / 2, y1: y + ph, x2: cx + ow / 2, y2: y + ph, style: 'stroke:var(--ink);stroke-opacity:0.35;stroke-width:0.8' }));
+      });
+      // cap: a wider hat
+      g.appendChild(s('path', { d: 'M' + (cx - ow / 2 - 6) + ',' + (y) + ' L' + (cx - ow / 2 + 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 - 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' }));
+    }
+    // regions
+    var sorted = jogs.slice().sort(function (a, b) { return b.y - a.y; });
+    var regions = [], bottom = HH, shift = 0;
+    sorted.forEach(function (j) {
+      regions.push({ yTop: j.y + JH, yBot: bottom, shift: shift });
+      bottom = j.y - JH; shift += j.dx;
+    });
+    regions.push({ yTop: -20, yBot: bottom, shift: shift });
+    regions.forEach(function (r, i) {
+      var id = 'clip' + i;
+      svg.appendChild(s('clipPath', { id: id }, s('rect', { x: 0, y: r.yTop, width: W, height: r.yBot - r.yTop })));
+      var g = s('g', { 'clip-path': 'url(#' + id + ')' });
+      var inner = s('g', { transform: r.shift ? 'translate(' + r.shift + ' 0)' : null });
+      drawStack(inner); g.appendChild(inner); svg.appendChild(g);
+    });
+    // the sloped part of each jog
+    sorted.forEach(function (j, i) {
+      var low = shiftAt(j.y + JH + 0.5), high = low + j.dx;
+      var half = function (k) { return ow / 2 * k; };
+      var poly = function (k, fill, extra) {
+        return s('path', { d: 'M' + (cx - half(k) + low) + ',' + (j.y + JH) + ' L' + (cx + half(k) + low) + ',' + (j.y + JH) + ' L' + (cx + half(k) + high) + ',' + (j.y - JH) + ' L' + (cx - half(k) + high) + ',' + (j.y - JH) + ' Z', style: 'fill:' + fill + ';' + (extra || '') });
+      };
+      if (style === 'double_wall') { svg.appendChild(poly(1, black ? '#2a2d37' : 'var(--steel-1)', stroke)); svg.appendChild(poly(0.8, 'var(--insul)')); svg.appendChild(poly(0.4, 'var(--steel-2)', stroke)); }
+      else svg.appendChild(poly(style === 'ceramic' ? 1 : 0.5, 'var(--steel-1)', stroke));
+      j.index = i;
+    });
+
+    // base cluster (pixel positions, not to scale)
+    var right = cx + ow / 2;
+    var anchors = [];
+    var has = function (t) { return !!byType[t]; };
+    if (has('BASE')) {
+      var bx1 = hasWall ? wallR : cx - ow / 2 - 12, by = style === 'ceramic' ? y0 - 2 : sY - 3;
+      svg.appendChild(s('rect', { x: bx1, y: by, width: cx + ow / 2 + 10 - bx1, height: 6, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'BASE', ax: cx + ow / 2 + 10, ay: by + 3, side: 'r' });
+    }
+    if (has('DRAIN')) {
+      svg.appendChild(s('rect', { x: right, y: sY - 24, width: 18, height: 9, style: 'fill:var(--steel-2);' + stroke }));
+      svg.appendChild(s('rect', { x: right + 10, y: sY - 15, width: 6, height: 16, style: 'fill:var(--steel-2);' + stroke }));
+      anchors.push({ type: 'DRAIN', ax: right + 18, ay: sY - 19, side: 'r' });
+    }
+    if (has('SUPPORT')) {
+      svg.appendChild(s('rect', { x: cx - ow / 2 - 6, y: sY - 40, width: ow + 12, height: 5, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'SUPPORT', ax: right + 6, ay: sY - 37, side: 'r' });
+    }
+    if (has('INSPECT')) {
+      svg.appendChild(s('rect', { x: right, y: sY - 72, width: 16, height: 12, style: 'fill:var(--steel-2);' + stroke }));
+      svg.appendChild(s('rect', { x: right + 16, y: sY - 74, width: 4, height: 16, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'INSPECT', ax: right + 20, ay: sY - 66, side: 'r' });
+    }
+    anchors.push({ type: 'START', ax: style === 'liner' ? cx + 8 : right, ay: sY + startPx / 2, side: 'r' });
+
+    // wall brackets, at the positions the engine calculated
+    if (kit.support && hasWall) {
+      var pos = kit.support.positions_mm;
+      pos.forEach(function (mm) {
+        var by2 = y0 - mm * scale, sh = shiftAt(by2);
+        svg.appendChild(s('rect', { x: wallR, y: by2 - 2.5, width: cx + sh - ow / 2 - wallR, height: 5, style: 'fill:var(--ink);opacity:0.8' }));
+        svg.appendChild(s('rect', { x: cx + sh - ow / 2 - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8' }));
+      });
+      if (pos.length) {
+        var mid = pos[Math.floor(pos.length / 2)], my = y0 - mid * scale;
+        anchors.push({ type: 'BRACKET', ax: wallL + 8, ay: my, side: 'l' });
+      }
+    }
+
+    // flashing where the flue leaves the roof
+    var flashY = roofAtCx;
+    if (inside && has('FLASH')) {
+      var fx = cx + shiftAt(flashY), fwid = ow / 2 + 14;
+      svg.appendChild(s('path', { d: 'M' + (fx - fwid) + ',' + (flashY + 1) + ' L' + (fx - ow / 2) + ',' + (flashY - 14) + ' L' + (fx + ow / 2) + ',' + (flashY - 14) + ' L' + (fx + fwid) + ',' + (flashY + 1) + ' Z', style: 'fill:var(--accent);opacity:0.9' }));
+      anchors.push({ type: 'FLASH', ax: fx + fwid - 3, ay: flashY - 4, side: 'r' });
+    }
+    if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
+    if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + ow / 2, ay: py, side: 'r' }); }
+    if (has('ELBOW45') && jogs.length) anchors.push({ type: 'ELBOW45', ax: cx + shiftAt(jogs[0].y) + ow / 2 + 2, ay: jogs[0].y, side: 'r' });
+
+    // numbers follow the legend order
+    var present = ORDER.filter(function (t) { return has(t); });
+    var numberOf = {};
+    present.forEach(function (t, i) { numberOf[t] = i + 1; });
+    var items = anchors.filter(function (a) { return numberOf[a.type]; });
+    var R = items.filter(function (a) { return a.side === 'r'; }), Lf = items.filter(function (a) { return a.side === 'l'; });
+    spread(R, 27, 58, y0 + 44); spread(Lf, 27, 58, y0 + 44);
+    items.forEach(function (it) {
+      var lx = it.side === 'r' ? 362 : 20;
+      var ex = it.side === 'r' ? lx - 11 : lx + 11;
+      svg.appendChild(s('path', { d: 'M' + it.ax + ',' + it.ay + ' L' + ex + ',' + it.ly, style: 'stroke:var(--accent);stroke-width:1;fill:none' }));
+      svg.appendChild(s('circle', { cx: it.ax, cy: it.ay, r: 2.4, style: 'fill:var(--accent)' }));
+    });
+    items.forEach(function (it) {
+      var lx = it.side === 'r' ? 362 : 20;
+      svg.appendChild(s('circle', { cx: lx, cy: it.ly, r: 11, style: 'fill:var(--accent)' }));
+      svg.appendChild(s('text', { x: lx, y: it.ly + 4.5, 'text-anchor': 'middle', class: 'svg-num' }, String(numberOf[it.type])));
+    });
+
+    // total reach
+    var dx = 418;
+    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + y0 + ' H' + (dx + 5) + ' M' + dx + ',' + y0 + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
+    var midY = (y0 + topY) / 2;
+    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T('dim_reach', { n: num(kit.achieved_mm) })));
 
     // header
-    svg.appendChild(s('text', { x: 20, y: 18, class: 'svg-text strong' }, sys.name));
-    svg.appendChild(s('text', { x: 20, y: 33, class: 'svg-text' }, 'Ø' + d + ' mm, ' + kit.pieces + ' parts'));
+    svg.appendChild(s('text', { x: 20, y: 20, class: 'svg-text strong' }, T('svg_title', { name: sys.name })));
+    svg.appendChild(s('text', { x: 20, y: 36, class: 'svg-text' }, T('svg_sub', { d: d, n: kit.pieces })));
 
-    box.appendChild(svg);
-    box.appendChild(h('figcaption', null, inside ? 'Section through wall and roof' : 'Side view, mounted on the facade'));
+    // legend
+    var legend = h('div', null,
+      h('div', { class: 'legend-head' }, h('h3', null, T('legend_title')), h('p', { class: 'hint' }, T('legend_hint'))),
+      h('ol', { class: 'legend-list' }, present.map(function (t) {
+        var ls = byType[t], qty = ls.reduce(function (a, l) { return a + l.qty; }, 0);
+        var detail = t === 'PIPE' ? ls.slice().sort(function (a, b) { return b.length_mm - a.length_mm; }).map(function (l) { return l.length_mm + ' ' + T('unit_mm') + ' × ' + l.qty; }).join(', ') : null;
+        var note = t === 'PIPE' ? null : ls[0].note;
+        return h('li', null,
+          h('span', { class: 'n' }, numberOf[t]),
+          h('span', null, h('b', null, partTitle(t, sys)), ' ', h('span', { class: 'q' }, T('legend_qty', { n: qty }))),
+          h('span', { class: 'd' }, (LZ.ui.part_plain && LZ.ui.part_plain[t]) || D.i18n.en.ui.part_plain[t]),
+          detail || note ? h('span', { class: 'x' }, detail || note) : null);
+      })));
+
+    box.appendChild(h('div', { class: 'drawing-body' }, h('div', null, svg, h('figcaption', null, T(inside ? 'drawing_caption_inside' : 'drawing_caption_outside'))), legend));
   }
 
   // --- results --------------------------------------------------------------
@@ -216,57 +484,75 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
   function kitCsv(c) {
-    var rows = [['sku', 'name', 'qty', 'unit_price_eur', 'line_total_eur']].concat(c.kit.lines.map(function (l) {
-      return [l.sku, l.name, l.qty, l.unit_price.toFixed(2), l.line_total.toFixed(2)];
+    var rows = [[T('col_sku'), T('col_part'), T('col_qty'), T('col_unit') + ' EUR', T('col_total') + ' EUR']].concat(c.kit.lines.map(function (l) {
+      return [l.sku, lineName(l, c.system, c.diameter), l.qty, l.unit_price.toFixed(2), l.line_total.toFixed(2)];
     }));
-    rows.push(['', 'Total', '', '', c.kit.total.toFixed(2)]);
-    return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
+    rows.push(['', T('csv_total'), '', '', c.kit.total.toFixed(2)]);
+    return String.fromCharCode(0xFEFF) + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
   }
 
   function installNotes(sys, kit) {
     var n = [];
-    if (sys.clearance_mm === 0) n.push('The manufacturer declares no clearance to combustible material.');
-    else if (sys.clearance_mm) n.push('The manufacturer declares ' + sys.clearance_mm + ' mm clearance to combustible material.');
-    if (kit.support) {
-      n.push('Support the flue at least every ' + num(kit.support.spacing_mm) + ' mm. At most ' + num(kit.support.top_unsupported_mm) + ' mm may stand free at the top.');
-    } else if (sys.support_note) {
-      n.push(sys.support_note);
-    }
+    if (sys.clearance_mm === 0) n.push(T('clear_none'));
+    else if (sys.clearance_mm) n.push(T('clear_mm', { n: sys.clearance_mm }));
+    if (kit.support) n.push(T('support_every', { n: num(kit.support.spacing_mm), top: num(kit.support.top_unsupported_mm) }));
+    else if (sys.support_note) n.push(sys.support_note);
     return n;
+  }
+
+  /** Turns "T600 N1 D V3 L50050 G75" into one plain line per code. */
+  function decodeDesignation(code) {
+    return code.split(' ').map(function (tok) {
+      var m;
+      if ((m = /^T(\d+)$/.exec(tok))) return [tok, T('dec_T', { n: m[1] })];
+      if ((m = /^N\d$/.exec(tok))) return [tok, T('dec_N', { code: tok })];
+      if ((m = /^[PH]\d$/.exec(tok))) return [tok, T('dec_P', { code: tok })];
+      if ((m = /^W\d?$/.exec(tok))) return [tok, T('dec_W', { code: tok })];
+      if (tok === 'D') return [tok, T('dec_D', { code: tok })];
+      if ((m = /^V(\d|m)$/.exec(tok))) return [tok, T('dec_V', { code: tok })];
+      if ((m = /^L(\d{2})(\d{3})$/.exec(tok))) return [tok, T('dec_L', { code: tok, a: m[1], t: (Number(m[2]) / 100).toFixed(2) })];
+      if ((m = /^G(\d+)?$/.exec(tok))) return [tok, m[1] ? T('dec_G_mm', { code: tok, n: m[1] }) : T('dec_G')];
+      if ((m = /^O(\d+)?$/.exec(tok))) return [tok, m[1] ? T('dec_O_mm', { code: tok, n: m[1] }) : T('dec_O')];
+      return [tok, T('dec_unknown', { code: tok })];
+    });
   }
 
   function renderCard(c, rec, isSel) {
     var sys = c.system, kit = c.kit;
-    var scoreBar = h('div', { class: 'score' }, h('span', null, 'Match'), h('div', { class: 'bar', role: 'presentation' }, h('i', { style: 'width:' + c.score + '%' })), h('span', null, c.score + ' of 100'));
+    var scoreBar = h('div', { class: 'score' }, h('span', null, T('match')), h('div', { class: 'bar', role: 'presentation' }, h('i', { style: 'width:' + c.score + '%' })), h('span', null, T('of_100', { n: c.score })));
     var table = h('div', { class: 'table-wrap' }, h('table', null,
-      h('thead', null, h('tr', null, h('th', null, 'SKU'), h('th', null, 'Part'), h('th', { class: 'num' }, 'Qty'), h('th', { class: 'num' }, 'Unit'), h('th', { class: 'num' }, 'Total'))),
+      h('thead', null, h('tr', null, h('th', null, T('col_sku')), h('th', null, T('col_part')), h('th', { class: 'num' }, T('col_qty')), h('th', { class: 'num' }, T('col_unit')), h('th', { class: 'num' }, T('col_total')))),
       h('tbody', null, kit.lines.map(function (l) {
-        return h('tr', null, h('td', { class: 'sku' }, l.sku), h('td', null, l.name, l.note ? h('div', { class: 'hint' }, l.note) : null), h('td', { class: 'num' }, l.qty), h('td', { class: 'num' }, eur(l.unit_price)), h('td', { class: 'num' }, eur(l.line_total)));
+        return h('tr', null, h('td', { class: 'sku' }, l.sku), h('td', null, lineName(l, sys, c.diameter), l.note ? h('div', { class: 'hint' }, l.note) : null), h('td', { class: 'num' }, l.qty), h('td', { class: 'num' }, eur(l.unit_price)), h('td', { class: 'num' }, eur(l.line_total)));
       })),
-      h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, 'Kit total, ' + kit.weight_kg.toFixed(1) + ' kg'), h('td', { class: 'num' }, eur(kit.total))))));
+      h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, T('kit_total', { kg: kit.weight_kg.toFixed(1) })), h('td', { class: 'num' }, eur(kit.total))))));
 
     return h('article', { class: 'card' + (isSel ? ' selected' : ''), 'data-id': sys.id },
       h('div', { class: 'card-head' },
         h('div', null, h('h3', null, sys.name), h('div', { class: 'family' }, sys.family + ', ' + sys.designation)),
-        h('div', { class: 'price' }, h('strong', null, eur(kit.total)), h('span', null, 'Ø' + c.diameter + ' mm, ' + kit.pieces + ' parts'))),
+        h('div', { class: 'price' }, h('strong', null, eur(kit.total)), h('span', null, T('diam_parts', { d: c.diameter, n: kit.pieces })))),
       h('div', { class: 'badges' },
-        c.rank === 1 ? h('span', { class: 'badge best' }, 'Best match') : null,
+        c.rank === 1 ? h('span', { class: 'badge best' }, T('best')) : null,
         h('span', { class: 'badge' }, c.priority_note),
-        h('span', { class: 'badge' }, 'Reaches ' + num(kit.achieved_mm) + ' mm')),
+        h('span', { class: 'badge' }, T('reaches', { n: num(kit.achieved_mm) }))),
       scoreBar,
       h('div', { class: 'card-body' },
-        h('div', null, h('h4', null, 'Why it fits'),
+        sys.plain ? h('p', { class: 'plain' }, sys.plain) : null,
+        h('div', null, h('h4', null, T('why_fits')),
           h('ul', { class: 'why' }, c.why.map(function (w) { return h('li', null, w.text); }))),
-        c.warnings && c.warnings.length ? h('div', { class: 'checks' }, h('h4', null, 'Check before you rely on this'),
+        c.warnings && c.warnings.length ? h('div', null, h('h4', null, T('check_before')),
           h('ul', { class: 'cons warn-list' }, c.warnings.map(function (w) { return h('li', null, h('b', null, w.label + '. '), w.text); }))) : null,
         kit.notes.map(function (n) { return h('p', { class: 'note-line' }, n); }),
-        h('div', null, h('h4', null, 'Installation'), h('ul', { class: 'cons' }, installNotes(sys, kit).map(function (t) { return h('li', null, t); }))),
-        h('div', null, h('h4', null, 'Trade-offs'), h('ul', { class: 'cons' }, sys.cons.map(function (t) { return h('li', null, t); }))),
+        h('div', null, h('h4', null, T('install')), h('ul', { class: 'cons' }, installNotes(sys, kit).map(function (t) { return h('li', null, t); }))),
+        h('div', null, h('h4', null, T('trade_offs')), h('ul', { class: 'cons' }, sys.cons.map(function (t) { return h('li', null, t); }))),
         h('div', { class: 'actions' },
-          h('button', { type: 'button', class: 'btn', 'aria-pressed': isSel ? 'true' : 'false', 'data-act': 'show', 'data-id': sys.id }, isSel ? 'Shown in the drawing' : 'Show in the drawing'),
-          h('button', { type: 'button', class: 'btn', 'data-act': 'csv', 'data-id': sys.id }, 'Download parts list (CSV)'),
-          h('button', { type: 'button', class: 'btn', 'data-act': 'json', 'data-id': sys.id }, 'Download request (JSON)'))),
-      h('details', null, h('summary', null, 'Parts list'), h('div', { class: 'inner' }, table)));
+          h('button', { type: 'button', class: 'btn', 'aria-pressed': isSel ? 'true' : 'false', 'data-act': 'show', 'data-id': sys.id }, isSel ? T('shown_drawing') : T('show_drawing')),
+          h('button', { type: 'button', class: 'btn', 'data-act': 'csv', 'data-id': sys.id }, T('dl_csv')),
+          h('button', { type: 'button', class: 'btn', 'data-act': 'json', 'data-id': sys.id }, T('dl_json')))),
+      h('details', null, h('summary', null, T('decode_title', { code: sys.designation })),
+        h('div', { class: 'inner' }, h('p', { class: 'decode-intro' }, T('decode_intro')),
+          h('ul', { class: 'decode' }, decodeDesignation(sys.designation).map(function (p) { return h('li', null, h('code', null, p[0]), h('span', null, p[1])); })))),
+      h('details', null, h('summary', null, T('parts_list')), h('div', { class: 'inner' }, table)));
   }
 
   function renderResults(rec) {
@@ -276,21 +562,20 @@
     (rec.notices || []).forEach(function (nt) { box.appendChild(h('p', { class: 'info-note' }, h('b', null, nt.label + '. '), nt.text)); });
 
     var n = rec.compatible.length;
+    var prio = byId(rules().priorities, rec.input.priority).label.toLowerCase();
     box.appendChild(h('p', { class: 'summary' },
-      h('b', null, n === 0 ? 'No system fits.' : n + (n === 1 ? ' system fits' : ' systems fit')),
-      ' ' + (n === 0 ? 'The reasons are listed below.' : 'for ' + rec.appliance.short + ', sorted by "' + rules.priorities.filter(function (p) { return p.id === rec.input.priority; })[0].label.toLowerCase() + '". ' + rec.rejected.length + ' ruled out.')));
+      h('b', null, n === 0 ? T('summary_none') : n === 1 ? T('summary_one') : T('summary_many', { n: n })),
+      ' ' + (n === 0 ? T('summary_none_d') : T('summary_tail', { short: rec.appliance.short, priority: prio, out: rec.rejected.length }))));
 
     if (n === 0) {
-      box.appendChild(h('div', { class: 'panel empty-state' },
-        h('h3', null, 'Nothing in the catalog fits these inputs'),
-        h('p', null, 'Try a different outlet size, job type or place. Each ruled-out system below shows the rule that stopped it.')));
+      box.appendChild(h('div', { class: 'panel empty-state' }, h('h3', null, T('empty_title')), h('p', null, T('empty_text'))));
     }
     rec.compatible.forEach(function (c) { box.appendChild(renderCard(c, rec, state.selected === c.system.id)); });
 
     if (rec.rejected.length) {
       box.appendChild(h('details', { class: 'rejected', open: n === 0 },
-        h('summary', null, 'Ruled out (' + rec.rejected.length + ')'),
-        h('div', null, rec.rejected.map(function (r) {
+        h('summary', null, T('ruled_out', { n: rec.rejected.length })),
+        h('div', null, h('p', { class: 'sub' }, T('ruled_out_hint')), rec.rejected.map(function (r) {
           return h('div', { class: 'rej' }, h('h4', null, r.system.name),
             h('ul', null, r.reasons.map(function (q) { return h('li', null, h('span', null, q.text)); })));
         }))));
@@ -300,47 +585,48 @@
   // --- catalog check -----------------------------------------------------------
   function renderQa() {
     var catalog = state.catalog === 'dirty' ? D.catalogDirty : D.catalog;
-    var res = FlueValidate.validate(catalog, D.systems);
+    var res = FlueValidate.validate(catalog, LZ.systems);
     var view = $('#view-qa');
     view.textContent = '';
     $('#qa-count').textContent = res.stats.errors + res.stats.warnings ? String(res.stats.errors + res.stats.warnings) : '';
+    var finding = function (i) { return LZ.findings[i.key] ? FlueLocalize.fill(LZ.findings[i.key], i.vars) : i.message; };
+    var checkText = function (code) { return LZ.checks[code] || FlueValidate.CHECKS[code]; };
 
     var hit = {};
     res.issues.forEach(function (i) { hit[i.code] = (hit[i.code] || 0) + 1; });
 
     view.appendChild(h('div', { class: 'panel qa-intro' },
-      h('h2', null, 'Catalog check'),
-      h('p', null, 'The configurator trusts the catalog. A missing cap, a wrong rating or a bad price turns into a wrong kit. This check runs 13 rules over every row before the data goes live. Switch the catalog at the top to "With 13 defects" to see what it catches, and what the configurator does with that data.'),
+      h('h2', null, T('qa_title')),
+      h('p', null, T('qa_intro')),
       h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('strong', null, num(res.stats.items)), 'items'),
-        h('div', { class: 'stat' }, h('strong', null, res.stats.systems), 'systems'),
-        h('div', { class: 'stat ' + (res.stats.errors ? 'err' : 'okay') }, h('strong', null, res.stats.errors), 'errors'),
-        h('div', { class: 'stat' }, h('strong', null, res.stats.warnings), 'warnings'))));
+        h('div', { class: 'stat' }, h('strong', null, num(res.stats.items)), T('qa_items')),
+        h('div', { class: 'stat' }, h('strong', null, res.stats.systems), T('qa_systems')),
+        h('div', { class: 'stat ' + (res.stats.errors ? 'err' : '') }, h('strong', null, res.stats.errors), T('qa_errors')),
+        h('div', { class: 'stat' }, h('strong', null, res.stats.warnings), T('qa_warnings')))));
 
     var table;
     if (!res.issues.length) {
-      table = h('div', { class: 'panel clean-msg' }, 'No findings. All ' + num(res.stats.items) + ' items pass all 13 checks.');
+      table = h('div', { class: 'panel clean-msg' }, T('qa_clean', { n: num(res.stats.items) }));
     } else {
       table = h('div', { class: 'panel qa-table table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'Level'), h('th', null, 'Check'), h('th', null, 'SKU'), h('th', null, 'Finding'))),
+        h('thead', null, h('tr', null, h('th', null, T('col_level')), h('th', null, T('col_check')), h('th', null, T('col_sku')), h('th', null, T('col_finding')))),
         h('tbody', null, res.issues.slice().sort(function (a, b) { return a.code < b.code ? -1 : 1; }).map(function (i) {
-          return h('tr', null, h('td', null, h('span', { class: 'sev ' + i.severity }, i.severity)), h('td', null, i.code), h('td', { class: 'sku' }, i.sku || i.system_id || ''), h('td', null, i.message));
+          return h('tr', null, h('td', null, h('span', { class: 'sev ' + i.severity }, T('sev_' + i.severity))), h('td', null, i.code), h('td', { class: 'sku' }, (i.sku && i.sku !== '(no SKU)' ? i.sku : i.system_id) || ''), h('td', null, finding(i)));
         }))));
     }
 
-    var legend = h('aside', { class: 'panel legend' }, h('h3', null, 'The 13 checks'),
+    var legend = h('aside', { class: 'panel legend' }, h('h3', null, T('qa_checks')),
       h('dl', null, Object.keys(FlueValidate.CHECKS).map(function (code) {
-        return h('div', { class: hit[code] ? 'hit' : '' }, h('dt', null, code), h('dd', null, FlueValidate.CHECKS[code]));
+        return h('div', { class: hit[code] ? 'hit' : '' }, h('dt', null, code), h('dd', null, checkText(code)));
       })));
     view.appendChild(h('div', { class: 'qa-body' }, table, legend));
   }
 
   // --- orchestration -------------------------------------------------------------
-  var last = null;
   function update() {
     var rec;
     try { rec = engine.recommend(state.input); }
-    catch (e) { $('#results').textContent = e.message; return; }
+    catch (e) { $('#results').textContent = T('error_generic', { message: e.message }); return; }
     last = rec;
     if (!state.selected || !rec.compatible.some(function (c) { return c.system.id === state.selected; })) {
       state.selected = rec.compatible.length ? rec.compatible[0].system.id : null;
@@ -348,6 +634,33 @@
     var sel = rec.compatible.filter(function (c) { return c.system.id === state.selected; })[0] || null;
     renderResults(rec);
     renderDrawing(rec, sel);
+  }
+
+  function renderAll() {
+    applyStatic();
+    renderIntro();
+    renderGlossary();
+    renderForm();
+    renderQa();
+    update();
+  }
+
+  function setLang(lang) {
+    state.lang = lang;
+    store('flue-lang', lang);
+    buildLocalized();
+    rebuildEngine();
+    renderAll();
+  }
+
+  function reset() {
+    state.input = Object.assign({}, DEFAULT_INPUT);
+    state.catalog = 'clean';
+    state.selected = null;
+    rebuildEngine();
+    setTab('config');
+    renderAll();
+    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
   }
 
   function setTab(tab) {
@@ -362,15 +675,17 @@
   }
 
   function init() {
+    state.lang = pickLang();
+    buildLocalized();
     rebuildEngine();
-    renderForm();
-    renderQa();
-    update();
+    renderAll();
 
     var form = $('#form');
     form.addEventListener('change', readForm);
     form.addEventListener('input', function (ev) { if (ev.target.type === 'number') readForm(ev); });
     form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+
+    $('#intro').addEventListener('toggle', function () { store('flue-intro', $('#intro').open ? 'open' : 'closed'); });
 
     $('#results').addEventListener('click', function (ev) {
       var btn = ev.target.closest('button[data-act]');
@@ -384,7 +699,7 @@
         update();
         Array.prototype.forEach.call(document.querySelectorAll('#results details'), function (d, i) { d.open = open[i]; });
       } else if (act === 'csv') {
-        download('flue-parts-' + c.system.id + '.csv', kitCsv(c), 'text/csv');
+        download('flue-parts-' + c.system.id + '.csv', kitCsv(c), 'text/csv;charset=utf-8');
       } else if (act === 'json') {
         download('flue-request-' + c.system.id + '.json', JSON.stringify({
           created: new Date().toISOString(), catalog: state.catalog, input: last.input,
@@ -393,7 +708,7 @@
       }
     });
 
-    document.querySelectorAll('input[name="catalog"]').forEach(function (r) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="catalog"]'), function (r) {
       r.addEventListener('change', function () {
         state.catalog = r.value;
         rebuildEngine();
@@ -401,6 +716,10 @@
         update();
       });
     });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="lang"]'), function (r) {
+      r.addEventListener('change', function () { setLang(r.value); });
+    });
+    $('#reset').addEventListener('click', reset);
     $('#tab-config').addEventListener('click', function () { setTab('config'); });
     $('#tab-qa').addEventListener('click', function () { setTab('qa'); });
     $('.tabs').addEventListener('keydown', function (ev) {
