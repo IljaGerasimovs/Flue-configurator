@@ -254,3 +254,10 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   .price { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* optional roof block in the form */
+.roof-block { border: 1px solid var(--line); border-radius: var(--radius); }
+.roof-block > summary { padding: 10px 12px; }
+.roof-block .inner { display: grid; gap: 14px; padding: 0 12px 14px; }
+.roof-block .inner > .hint { color: var(--muted); font-size: 14px; line-height: 1.35; margin: 0; }
+.roof-block .hint[hidden] { display: none; }

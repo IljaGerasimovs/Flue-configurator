@@ -309,6 +309,16 @@
       "fail": "The parts needed reach {achieved} mm, above the maximum of {max_h} mm. Your {height} mm is within the limit, but pipes cannot be cut.",
       "status": "assumption",
       "source": "Same estimate as R11, checked on the finished kit"
+    },
+    {
+      "id": "R16",
+      "kind": "lv_roof",
+      "level": "warn",
+      "label": "Height above the roof (Latvia)",
+      "pass": "The flue top is {top} mm above the appliance outlet. The Latvian minimum for your roof is {need} mm ({rule}).",
+      "fail": "The flue top is {top} mm above the appliance outlet, but the Latvian rule LBN 231-15 asks for at least {need} mm for your roof ({rule}). Raise the flue by {short} mm or more, or ask the fire service (VUGD).",
+      "status": "sourced",
+      "source": "LBN 231-15 points 61 and 62. Heights are counted from the same zero as the flue height, the appliance outlet. The rule applies to any chimney outlet, so it is shown as a warning outside Latvia."
     }
   ],
   "params_basis": {
@@ -331,7 +341,15 @@
       "applies_up_to_kw": 120
     },
     "cleaning_hatch_exempt_max_height_mm": 7000,
-    "min_total_height_solid_mm": 5000
+    "min_total_height_solid_mm": 5000,
+    "roof": {
+      "near_ridge_mm": 1500,
+      "far_ridge_mm": 3000,
+      "above_ridge_near_mm": 500,
+      "min_above_covering_mm": 500,
+      "line_angle_deg": 10,
+      "source": "LBN 231-15 points 61 and 62: closer than 1.5 m to the ridge, 0.5 m above it; 1.5 to 3 m, not lower than the ridge; further than 3 m, not below a line drawn from the ridge at 10 degrees to the horizontal; always at least 0.5 m above the roof covering, flat roofs included."
+    }
   },
   "notices": [
     {
@@ -366,7 +384,13 @@
     "size": "Ø{d} mm",
     "none": "none",
     "missing_pipe": "pipe {len} mm",
-    "missing_combo": "a pipe combination for {height} mm"
+    "missing_combo": "a pipe combination for {height} mm",
+    "roof_rule_near": "point 61.1: closer than 1.5 m to the ridge, 0.5 m above it",
+    "roof_rule_mid": "point 61.2: 1.5 to 3 m from the ridge, not lower than the ridge",
+    "roof_rule_far": "point 61.3: further than 3 m from the ridge, not below a line drawn down from the ridge at 10°",
+    "roof_rule_cover": "point 62: at least 0.5 m above the roof covering",
+    "roof_invalid_number": "The roof heights and the distance must be numbers. The roof check was left out.",
+    "roof_invalid_order": "The roof covering at the flue cannot be higher than the ridge. The roof check was left out."
   },
   "part_types": {
     "START": "appliance adapter",

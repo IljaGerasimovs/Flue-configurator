@@ -58,6 +58,23 @@
     return { counts: counts, covered: pick };
   }
 
+  /**
+   * Lowest allowed top of a chimney above the roof, by the Latvian rule (LBN 231-15 points 61 and 62).
+   * All heights are millimetres above the same zero, the appliance outlet.
+   * roof = { kind: 'pitched', ridge_distance_mm, ridge_height_mm, surface_height_mm } or { kind: 'flat', surface_height_mm }
+   * returns { need, rule } where rule names the message that explains which point decides.
+   */
+  function roofMinimum(roof, lvRoof) {
+    var cover = roof.surface_height_mm + lvRoof.min_above_covering_mm;
+    if (roof.kind === 'flat') return { need: cover, rule: 'roof_rule_cover' };
+    var d = roof.ridge_distance_mm, ridge = roof.ridge_height_mm, byRidge, rule;
+    if (d < lvRoof.near_ridge_mm) { byRidge = ridge + lvRoof.above_ridge_near_mm; rule = 'roof_rule_near'; }
+    else if (d <= lvRoof.far_ridge_mm) { byRidge = ridge; rule = 'roof_rule_mid'; }
+    else { byRidge = ridge - d * Math.tan(lvRoof.line_angle_deg * Math.PI / 180); rule = 'roof_rule_far'; }
+    byRidge = Math.ceil(byRidge - 1e-9);
+    return byRidge >= cover ? { need: byRidge, rule: rule } : { need: cover, rule: 'roof_rule_cover' };
+  }
+
   function createEngine(data) {
     var systems = data.systems.systems;
     var rules = data.rules;
@@ -257,6 +274,12 @@
           }
         };
       },
+      lv_roof: function (c) {
+        if (!c.input.roof || !c.kit || !c.kit.ok) return { na: true };
+        var m = roofMinimum(c.input.roof, lv.roof);
+        var top = c.kit.achieved_mm;
+        return { ok: top >= m.need, vars: { top: top, need: m.need, short: Math.max(0, m.need - top), rule: msg(m.rule, {}) } };
+      },
       lv_flue_size: function (c) {
         if (!c.app.lv_min_flue_diameter_mm || !c.diameter) return { na: true };
         return { ok: c.diameter >= c.app.lv_min_flue_diameter_mm, vars: { lv_min: c.app.lv_min_flue_diameter_mm, diameter: c.diameter } };
@@ -277,6 +300,21 @@
 
     function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+    /** Returns a clean roof object, or null (and a note on the input) when the roof is absent or unusable. */
+    function normalizeRoof(roof, inp) {
+      if (!roof || (roof.kind !== 'pitched' && roof.kind !== 'flat')) return null;
+      var keys = roof.kind === 'flat' ? ['surface_height_mm'] : ['ridge_distance_mm', 'ridge_height_mm', 'surface_height_mm'];
+      var out = { kind: roof.kind };
+      for (var i = 0; i < keys.length; i++) {
+        var n = Math.round(Number(roof[keys[i]]));
+        if (roof[keys[i]] === null || roof[keys[i]] === '' || !isFinite(n) || n < 0) { inp.roof_issue = 'roof_invalid_number'; return null; }
+        out[keys[i]] = n;
+      }
+      if (out.surface_height_mm <= 0) { inp.roof_issue = 'roof_invalid_number'; return null; }
+      if (roof.kind === 'pitched' && out.ridge_height_mm < out.surface_height_mm) { inp.roof_issue = 'roof_invalid_order'; return null; }
+      return out;
+    }
+
     function normalize(raw) {
       var inp = Object.assign({ offset_pairs: 0, shaft_mm: 200, priority: 'budget' }, raw);
       ['outlet_mm', 'height_mm', 'offset_pairs', 'shaft_mm'].forEach(function (k) { inp[k] = Math.round(Number(inp[k])); });
@@ -286,6 +324,8 @@
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
       if (!(inp.height_mm > 0)) throw new Error('Height must be a positive number');
+      inp.roof_issue = null;
+      inp.roof = normalizeRoof(inp.roof, inp);
       return inp;
     }
 
@@ -321,6 +361,9 @@
         });
       }
 
+      if (input.roof_issue) input_issues.push({ field: 'roof', message: msg(input.roof_issue, {}) });
+      var roofMin = input.roof ? roofMinimum(input.roof, lv.roof) : null;
+
       var cheapest = compatible.length ? Math.min.apply(null, compatible.map(function (r) { return r.kit.total; })) : 0;
       compatible.forEach(function (r) {
         var s = r.system;
@@ -339,7 +382,8 @@
         input: input,
         appliance: app,
         input_issues: input_issues,
-        notices: rules.notices || [],
+        notices: input.roof ? [] : (rules.notices || []),
+        roof_minimum: roofMin,
         compatible: compatible.map(function (r, i) {
           return {
             rank: i + 1, system: r.system, diameter: r.diameter, kit: r.kit, score: r.score,
@@ -359,5 +403,5 @@
     };
   }
 
-  return { createEngine: createEngine, pickPipes: pickPipes, fill: fill };
+  return { createEngine: createEngine, pickPipes: pickPipes, roofMinimum: roofMinimum, fill: fill };
 });

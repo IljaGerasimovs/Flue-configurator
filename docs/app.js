@@ -5,7 +5,8 @@
   var D = window.FLUE_DATA;
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' };
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT) };
+  var EMPTY_ROOF = { kind: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -179,12 +180,61 @@
       h('legend', null, stepTitle(n + 2, T('q_priority'))),
       choice('priority', R.priorities, inp.priority)));
 
+    form.appendChild(roofSection());
+
     if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); }
+  }
+
+  /** The optional roof block: a collapsed section, so the form stays short for people who skip it. */
+  function roofSection() {
+    var r = state.roof;
+    function num(id, name, label, hint, value) {
+      return h('div', { class: 'field' },
+        h('label', { class: 'lbl', for: id }, h('span', null, label)),
+        h('div', { class: 'unit-wrap' }, h('input', { id: id, name: name, type: 'number', min: 0, max: 30, step: 0.01, value: value, inputmode: 'decimal' }), h('span', null, T('unit_m'))),
+        h('p', { class: 'hint' }, hint));
+    }
+    var kinds = [['', 'roof_none'], ['pitched', 'roof_pitched'], ['flat', 'roof_flat']];
+    var inner = [h('p', { class: 'hint' }, T('q_roof_hint')),
+      h('div', { class: 'field' },
+        h('label', { class: 'lbl', for: 'f-roof-kind' }, h('span', null, T('roof_kind'))),
+        h('select', { id: 'f-roof-kind', name: 'roof_kind' }, kinds.map(function (k) { return h('option', { value: k[0], selected: k[0] === r.kind }, T(k[1])); })))];
+    if (r.kind === 'pitched') {
+      inner.push(num('f-roof-d', 'roof_distance', T('roof_ridge_distance'), T('roof_ridge_distance_hint'), r.distance));
+      inner.push(num('f-roof-r', 'roof_ridge', T('roof_ridge_height'), T('roof_ridge_height_hint'), r.ridge));
+    }
+    if (r.kind) inner.push(num('f-roof-s', 'roof_surface', T('roof_surface'), T('roof_surface_hint'), r.surface));
+    if (r.kind) inner.push(h('p', { class: 'hint', id: 'roof-incomplete', hidden: !!roofFromDraft() }, T('roof_incomplete')));
+    var det = h('details', { class: 'roof-block', id: 'roof-block' }, h('summary', null, T('q_roof')), h('div', { class: 'inner' }, inner));
+    if (state.roofOpen || r.kind) det.open = true;
+    det.addEventListener('toggle', function () { state.roofOpen = det.open; });
+    return det;
+  }
+
+  /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
+  function roofFromDraft() {
+    var r = state.roof, out = null;
+    function mm(v) { return v === '' || isNaN(Number(v)) ? null : Math.round(Number(v) * 1000); }
+    if (r.kind === 'flat') out = { kind: 'flat', surface_height_mm: mm(r.surface) };
+    else if (r.kind === 'pitched') out = { kind: 'pitched', ridge_distance_mm: mm(r.distance), ridge_height_mm: mm(r.ridge), surface_height_mm: mm(r.surface) };
+    if (!out) return null;
+    for (var k in out) if (out[k] === null) return null;
+    return out;
   }
 
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
+    if (t.name.indexOf('roof_') === 0) {
+      var key = { roof_kind: 'kind', roof_distance: 'distance', roof_ridge: 'ridge', roof_surface: 'surface' }[t.name];
+      state.roof[key] = t.value;
+      state.input.roof = roofFromDraft();
+      if (t.name === 'roof_kind') renderForm();
+      var note = document.getElementById('roof-incomplete');
+      if (note) note.hidden = !!state.input.roof;
+      update();
+      return;
+    }
     if (t.type === 'number' && (t.value === '' || isNaN(Number(t.value)))) return;
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
@@ -660,6 +710,8 @@
 
   function reset() {
     state.input = Object.assign({}, DEFAULT_INPUT);
+    state.roof = Object.assign({}, EMPTY_ROOF);
+    state.roofOpen = false;
     state.catalog = 'clean';
     state.selected = null;
     rebuildEngine();

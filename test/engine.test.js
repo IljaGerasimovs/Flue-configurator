@@ -269,3 +269,65 @@ test('maximum height is checked on the finished kit, not only on the request', (
   assert.ok(!kit || kit.kit.achieved_mm <= 6000);
   if (!kit) assert.ok(rejectedIds(ok, 'twin-316').includes('R15'));
 });
+
+// ---- roof ridge rule (LBN 231-15 points 61 and 62) -------------------------------------
+const { roofMinimum } = require('../src/engine');
+const LVROOF = load('rules.json').lv.roof;
+const pitched = (d) => ({ kind: 'pitched', ridge_distance_mm: d, ridge_height_mm: 7000, surface_height_mm: 5000 });
+
+test('roof minimum: the three bands and their edges (ridge 7.0 m, covering 5.0 m)', () => {
+  const need = (d) => roofMinimum(pitched(d), LVROOF);
+  assert.deepEqual([need(0).need, need(1490).need, need(1499).need], [7500, 7500, 7500], 'closer than 1.5 m: 0.5 m above the ridge');
+  assert.deepEqual([need(1500).need, need(2200).need, need(3000).need], [7000, 7000, 7000], '1.5 m to 3 m inclusive: level with the ridge');
+  assert.equal(need(3010).need, 6470, 'further than 3 m: down along the 10 degree line (7000 - 3010 x tan 10)');
+  assert.equal(need(12000).need, 5500, 'far away the 0.5 m above the covering takes over');
+  assert.equal(need(12000).rule, 'roof_rule_cover');
+  assert.equal(need(1500).rule, 'roof_rule_mid');
+});
+
+test('roof minimum: flat roof is covering + 0.5 m, and the covering rule never lets a low ridge win', () => {
+  assert.deepEqual(roofMinimum({ kind: 'flat', surface_height_mm: 5000 }, LVROOF), { need: 5500, rule: 'roof_rule_cover' });
+  // ridge only 0.2 m above the covering: "level with the ridge" would be lower than covering + 0.5 m
+  const low = roofMinimum({ kind: 'pitched', ridge_distance_mm: 2000, ridge_height_mm: 5200, surface_height_mm: 5000 }, LVROOF);
+  assert.equal(low.need, 5500);
+  assert.equal(low.rule, 'roof_rule_cover');
+});
+
+test('R16 warns when the flue is too low for the roof, passes when it is high enough, and is silent without a roof', () => {
+  const e = engine();
+  const without = e.recommend({ ...base, height_mm: 6000 });
+  assert.ok(without.compatible.length > 0);
+  assert.ok(without.compatible.every((c) => !c.warnings.some((w) => w.id === 'R16') && !c.why.some((w) => w.id === 'R16')));
+  assert.ok(without.notices.some((n) => n.id === 'N01'));
+
+  const low = e.recommend({ ...base, height_mm: 6000, roof: pitched(1000) });   // needs 7500
+  assert.equal(low.roof_minimum.need, 7500);
+  assert.ok(low.compatible.length > 0, 'a warning does not remove a system');
+  low.compatible.forEach((c) => {
+    const w = c.warnings.find((x) => x.id === 'R16');
+    assert.ok(w, 'warned');
+    assert.match(w.text, /7500 mm/);
+    assert.ok(!/[{}]/.test(w.text));
+  });
+  assert.deepEqual(low.notices, [], 'the generic ridge notice is replaced by the real check');
+
+  const high = e.recommend({ ...base, height_mm: 8000, roof: pitched(1000) });
+  high.compatible.forEach((c) => assert.ok(c.why.some((x) => x.id === 'R16') && !c.warnings.some((x) => x.id === 'R16')));
+});
+
+test('a roof that cannot be right is left out, with a message, and does not break the answer', () => {
+  const e = engine();
+  const bad = [
+    { kind: 'pitched', ridge_distance_mm: 2000, ridge_height_mm: 4000, surface_height_mm: 5000 },   // ridge below covering
+    { kind: 'pitched', ridge_distance_mm: -5, ridge_height_mm: 7000, surface_height_mm: 5000 },
+    { kind: 'pitched', ridge_distance_mm: 'x', ridge_height_mm: 7000, surface_height_mm: 5000 },
+    { kind: 'flat', surface_height_mm: 0 }
+  ];
+  bad.forEach((roof) => {
+    const r = e.recommend({ ...base, height_mm: 6000, roof });
+    assert.equal(r.roof_minimum, null);
+    assert.ok(r.input_issues.some((i) => i.field === 'roof'), JSON.stringify(roof));
+    assert.ok(r.compatible.length > 0);
+  });
+  assert.equal(e.recommend({ ...base, roof: { kind: 'nonsense' } }).input_issues.length, 0, 'an unknown kind is treated as no roof');
+});

@@ -29,8 +29,17 @@ function randomInput(r) {
     height_mm: between(r, 500, 20000),
     shaft_mm: between(r, 100, 400),
     offset_pairs: between(r, 0, 3),
-    priority: pick(r, R.priorities).id
+    priority: pick(r, R.priorities).id,
+    roof: randomRoof(r)
   };
+}
+
+// about half of the requests carry a roof, some of them nonsense (a ridge below the covering, a negative distance)
+function randomRoof(r) {
+  const k = r();
+  if (k < 0.5) return null;
+  if (k < 0.65) return { kind: 'flat', surface_height_mm: between(r, 500, 15000) };
+  return { kind: 'pitched', ridge_distance_mm: between(r, -200, 15000), ridge_height_mm: between(r, 500, 16000), surface_height_mm: between(r, 300, 15000) };
 }
 
 const N = 10000;
@@ -81,6 +90,16 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         if (p.length) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
       } else {
         assert.equal(brackets, 0, 'no support plan, no brackets: ' + where);
+      }
+
+      // the roof rule is a warning that appears exactly when the parts stop below the Latvian minimum
+      const roofWarn = c.warnings.some((w) => w.id === 'R16'), roofOk = c.why.some((w) => w.id === 'R16');
+      if (res.roof_minimum) {
+        assert.equal(roofWarn, kit.achieved_mm < res.roof_minimum.need, 'R16 warns exactly below the minimum: ' + where);
+        assert.equal(roofOk, !roofWarn, 'R16 passes or warns, never both and never neither: ' + where);
+        assert.deepEqual(res.notices, [], 'the ridge notice goes away once the roof is given: ' + where);
+      } else {
+        assert.ok(!roofWarn && !roofOk, 'no roof, no R16: ' + where);
       }
 
       // every text is filled in

@@ -183,7 +183,20 @@
     "qa_switch_label": "Catalog to check",
     "qa_switch_clean": "Clean catalog",
     "qa_switch_dirty": "Test catalog with 13 defects",
-    "dirty_banner": "You are using the test catalog with 13 defects, so the prices and parts below can be wrong on purpose. Switch back in the Catalog check tab, or press Reset."
+    "dirty_banner": "You are using the test catalog with 13 defects, so the prices and parts below can be wrong on purpose. Switch back in the Catalog check tab, or press Reset.",
+    "q_roof": "Roof (optional)",
+    "q_roof_hint": "Latvian rules set a minimum height for the top of the chimney, which depends on the roof. Fill this in to have it checked.",
+    "roof_kind": "Roof type",
+    "roof_none": "Not sure, skip this check",
+    "roof_pitched": "Pitched roof",
+    "roof_flat": "Flat roof",
+    "roof_ridge_distance": "Distance from the flue to the ridge",
+    "roof_ridge_distance_hint": "Measured sideways, along the horizontal, to the top line of the roof, in metres.",
+    "roof_ridge_height": "Height of the ridge",
+    "roof_ridge_height_hint": "Measured up from the appliance outlet, the same zero as the flue height, in metres.",
+    "roof_surface": "Height of the roof covering at the flue",
+    "roof_surface_hint": "Where the flue leaves the roof, measured up from the appliance outlet, in metres.",
+    "roof_incomplete": "Fill in all the roof numbers to run the check."
   },
   "appliances": {
     "wood_stove": {
