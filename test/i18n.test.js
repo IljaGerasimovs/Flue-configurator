@@ -72,6 +72,7 @@ test('every English text has a Russian counterpart, and Russian invents no place
   base.rules.notices.forEach((x) => ['label', 'text'].forEach((f) => need('notices.' + x.id + '.' + f, x[f], overlays.ru.notices[x.id][f])));
   Object.keys(base.rules.messages).forEach((k) => need('messages.' + k, base.rules.messages[k], overlays.ru.messages[k]));
   Object.keys(base.rules.fuel_labels).forEach((k) => need('fuel_labels.' + k, base.rules.fuel_labels[k], overlays.ru.fuel_labels[k]));
+  Object.keys(base.rules.element_labels).forEach((k) => need('element_labels.' + k, base.rules.element_labels[k], overlays.ru.element_labels[k]));
   Object.keys(base.rules.part_types).forEach((k) => need('part_types.' + k, base.rules.part_types[k], overlays.ru.part_types[k]));
   // systems.json texts
   base.systems.systems.forEach((s) => {

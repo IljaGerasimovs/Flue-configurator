@@ -246,9 +246,15 @@
       lv_clearance: function (c) {
         var ref = lv.clearance_reference_mm || {};
         if (c.input.task !== 'new_build' || c.sys.clearance_mm === null || c.sys.clearance_mm === undefined) return { na: true };
+        // A liner sits inside a host chimney, so the distance to combustibles belongs to that chimney, not to the liner.
+        if (c.sys.element === 'liner') return { na: true };
+        var needed = c.sys.element === 'connecting_pipe' ? ref.flue_pipe : ref.chimney;
         return {
-          ok: c.sys.clearance_mm >= ref.chimney,
-          vars: { declared: c.sys.clearance_mm, kw: ref.applies_up_to_kw, chimney: ref.chimney, pipe: ref.flue_pipe }
+          ok: c.sys.clearance_mm >= needed,
+          vars: {
+            declared: c.sys.clearance_mm, kw: ref.applies_up_to_kw, chimney: ref.chimney, pipe: ref.flue_pipe,
+            reference: needed, element: (rules.element_labels || {})[c.sys.element || 'chimney']
+          }
         };
       },
       lv_flue_size: function (c) {

@@ -33,7 +33,7 @@
     var o = overlay || {};
     var rules = clone(data.rules), systems = clone(data.systems);
     ['appliances', 'tasks', 'locations', 'priorities', 'rules', 'notices'].forEach(function (k) { mergeList(rules[k], o[k]); });
-    ['messages', 'fuel_labels', 'part_types'].forEach(function (k) { rules[k] = mergeFields(rules[k] || {}, o[k]); });
+    ['messages', 'fuel_labels', 'part_types', 'element_labels'].forEach(function (k) { rules[k] = mergeFields(rules[k] || {}, o[k]); });
     mergeList(systems.systems, o.systems);
     return { rules: rules, systems: systems, ui: o.ui || {}, checks: o.checks || {}, findings: o.findings || {} };
   }

@@ -63,7 +63,7 @@ The engine and the validator are plain JavaScript with no dependencies. They run
 | R10 | The system supports the requested offsets (at most two, each of up to 45°) |
 | R11 | The system is rated for the requested height |
 | R12 | The catalog actually contains every part needed for this diameter |
-| R13 | Warning only: the declared clearance to combustibles is below the Latvian reference of 100 mm for a chimney (LBN 231-15, point 54) |
+| R13 | Warning only: the declared clearance to combustibles is below the Latvian reference for this kind of element: 100 mm for a chimney system, 300 mm for a connecting flue pipe (LBN 231-15, point 54). A liner takes its distance from the host chimney, so the rule skips it |
 | R14 | Warning only: a solid-fuel flue narrower than the Latvian Ø150 mm minimum (point 40), which happens with pellet stoves |
 | R15 | The parts needed reach no higher than the system's maximum, because a kit can be up to 200 mm taller than the request |
 
@@ -125,7 +125,7 @@ Individual steps:
 
 ```
 npm run generate   # data/catalog.json and data/catalog.dirty.json
-npm test           # 48 tests (node:test); the 8 SQL tests need Node 22.13+
+npm test           # 54 tests (node:test); the 8 SQL tests need Node 22.13+
 npm run db         # build dist/flue.sqlite from data/ and run the 13 checks in SQL
 npm run db:export  # also write the rows of the clean view to dist/catalog.from-sql.json
 npm run check      # fails on invisible characters and lookalike letters pasted into the files
@@ -133,6 +133,10 @@ npm run build      # docs/data.js, docs/engine.js, docs/validate.js, docs/locali
 ```
 
 `docs/data.js`, `docs/engine.js`, `docs/validate.js` and `docs/localize.js` are generated. Edit the sources in `data/` and `src/`.
+
+### Tests on generated inputs
+
+Besides the tests with a fixed answer, `test/property.test.js` generates 10,000 random requests (the seed is fixed, so a failure can be repeated) and checks what must be true for every kit: each system is either offered or ruled out, exactly once; the parts reach at least the requested height and no more than the system allows; line totals and the kit total add up; quantities are whole numbers; brackets stand where the support plan says and are not further apart than allowed; no text has an unfilled placeholder. A second test compares the pipe selection (`pickPipes`) with trying every combination of pieces on 400 small cases, which shows that the dynamic programming really finds the fewest pieces. A deliberately broken selection rule makes that test fail.
 
 ### Languages
 
@@ -169,7 +173,7 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 
 **Limits of what I found.** The Latvian rules above are quoted from the consolidated text on likumi.lv in force from 4 July 2026. A notified 2026 draft amendment would renumber point 54 as point 53, so check the official text before relying on a point number. The exception in point 48 ("unless the manufacturer states otherwise") belongs to a different table, the fire-safety distances inside masonry, so I do not treat a manufacturer's clearance as replacing the 100/300/200 mm distances of point 54. The tool shows a warning and leaves the question to the manufacturer and the fire service. Roof geometry is not modelled. The regulatory sources for heights and designations are otherwise mostly British, used here as a public reference. And a real configurator would read each product's declaration of performance instead of a generic class.
 
-**What the model does not do yet.** The clearance warning (R13) always compares with the reference for a chimney, 100 mm. A real kit can contain two kinds of element: a system chimney (EN 1856-1, declared clearance 100 mm in the Latvian manual) and a single-wall connecting pipe (EN 1856-2, declared 500 mm), for which the Latvian reference is 300 mm. The model has only system chimneys and liners. Also missing from the parts list: storm collar, rigid roof brace kit above 1500 mm free height, spacer rings in a liner, the decorative plate and insulated opening where a flue crosses a floor or the roof, and the tee on the appliance connection. Real catalogs also vary flashing by roof pitch and wall brackets by distance from the wall, so a part is a matrix of variants, not one SKU per diameter. The pipe-length series stops at 1000 mm, although 1250 mm pipes exist, and the "inside" and "outside" kits differ only by the roof flashing, with one bracket spacing for both. The gas condensing boiler is accepted with Ø60 mm although the Latvian general minimum for gas is Ø80 mm: point 44 sends gas flues to the gas rules and the manufacturer, and the model follows the appliance data. Two values are for information only: the 175 cm² fireplace exception for small openings, and the ceramic system's two access points.
+**What the model does not do yet.** Every system records its standard and its element type (`chimney`, `liner` or `connecting_pipe`), and the clearance warning (R13) picks its reference from the element type. The catalog still has only system chimneys and liners, so the connecting pipe (EN 1856-2, single wall) is covered by a test and not by a product. Also missing from the parts list: storm collar, rigid roof brace kit above 1500 mm free height, spacer rings in a liner, the decorative plate and insulated opening where a flue crosses a floor or the roof, and the tee on the appliance connection. Real catalogs also vary flashing by roof pitch and wall brackets by distance from the wall, so a part is a matrix of variants, not one SKU per diameter. The pipe-length series stops at 1000 mm, although 1250 mm pipes exist, and the "inside" and "outside" kits differ only by the roof flashing, with one bracket spacing for both. The gas condensing boiler is accepted with Ø60 mm although the Latvian general minimum for gas is Ø80 mm: point 44 sends gas flues to the gas rules and the manufacturer, and the model follows the appliance data. Two values are for information only: the 175 cm² fireplace exception for small openings, and the ceramic system's two access points.
 
 ## Data notes
 
@@ -182,7 +186,6 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 - Let the configurator read `v_clean_catalog` directly (for example through SQLite compiled to WebAssembly in the browser). Today the page reads the exported JSON, and CI checks that the export equals the committed catalog.
 - Move the rules and the appliances into the database as well. Only the product model and the catalog are tables for now.
 - Make the parts a matrix of variants (roof pitch for flashing, distance from the wall for brackets), so that a gap can exist for one pitch only.
-- Check the element type in R13 by recording the standard (EN 1856-1 or EN 1856-2) for each product.
 - Add Latvian. The architecture is ready (one more overlay file), but a translation I cannot check myself should be reviewed by a native speaker.
 - Replace the single height number with a short route (floors, roof pitch) and derive the height.
 

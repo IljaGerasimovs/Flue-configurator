@@ -287,7 +287,7 @@
       "level": "warn",
       "label": "Clearance to combustibles (Latvia)",
       "pass": "",
-      "fail": "Declared clearance is {declared} mm. For appliances up to {kw} kW, Latvian rule LBN 231-15 point 54 gives {chimney} mm from the outer surface of a brick or metal chimney, and {pipe} mm from a flue pipe. Ask the manufacturer or the fire service (VUGD) how this element is classified and whether the declared clearance applies.",
+      "fail": "Declared clearance is {declared} mm. For appliances up to {kw} kW, Latvian rule LBN 231-15 point 54 asks for {reference} mm around {element} ({chimney} mm from a chimney, {pipe} mm from a flue pipe). Ask the manufacturer or the fire service (VUGD) whether the declared clearance applies to this element.",
       "status": "interpreted",
       "source": "LBN 231-15 point 54 (kW limit and distances). Whether a manufacturer's declaration replaces these distances is not stated in point 54; the exception in point 48 covers a different table."
     },
@@ -379,5 +379,10 @@
     "DRAIN": "condensate drain tee",
     "SUPPORT": "lower support bracket",
     "INSPECT": "inspection tee with cap"
+  },
+  "element_labels": {
+    "chimney": "a chimney system",
+    "connecting_pipe": "a connecting flue pipe",
+    "liner": "a liner"
   }
 }

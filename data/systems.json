@@ -4,6 +4,8 @@
   "systems": [
     {
       "id": "twin-316",
+      "standard": "EN 1856-1",
+      "element": "chimney",
       "draw": "double_wall",
       "sku_prefix": "TT",
       "name": "Fluewise Twin 316L",
@@ -39,6 +41,8 @@
     },
     {
       "id": "twin-black",
+      "standard": "EN 1856-1",
+      "element": "chimney",
       "draw": "double_wall",
       "sku_prefix": "TB",
       "name": "Fluewise Twin Black",
@@ -74,6 +78,8 @@
     },
     {
       "id": "liner-316",
+      "standard": "EN 1856-2",
+      "element": "liner",
       "draw": "liner",
       "sku_prefix": "LN",
       "name": "Fluewise Liner 316L, natural draught",
@@ -109,6 +115,8 @@
     },
     {
       "id": "liner-316-p1",
+      "standard": "EN 1856-2",
+      "element": "liner",
       "draw": "liner",
       "catalog_system": "liner-316",
       "sku_prefix": "LN",
@@ -146,6 +154,8 @@
     },
     {
       "id": "pp-condens",
+      "standard": "EN 14471",
+      "element": "chimney",
       "draw": "single_wall",
       "sku_prefix": "PP",
       "name": "Fluewise PP Condens",
@@ -180,6 +190,8 @@
     },
     {
       "id": "ceramic",
+      "standard": "EN 1457-1",
+      "element": "chimney",
       "draw": "ceramic",
       "sku_prefix": "CR",
       "name": "Fluewise Ceramic Block",

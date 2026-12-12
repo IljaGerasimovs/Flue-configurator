@@ -224,6 +224,28 @@ test('Latvian clearance warning: shown for a new build, never for a liner, never
   assert.deepEqual(liner.warnings, []);
 });
 
+test('Latvian clearance reference depends on the element: chimney 100 mm, connecting pipe 300 mm, liner none', () => {
+  const asElement = (element, clearance) => engine((d) => {
+    const twin = d.systems.systems.find((s) => s.id === 'twin-316');
+    twin.element = element; twin.clearance_mm = clearance;
+  }).recommend(base).compatible.find((c) => c.system.id === 'twin-316');
+  // 100 mm is enough for a chimney system, but not for a connecting flue pipe
+  assert.deepEqual(asElement('chimney', 100).warnings.map((w) => w.id), []);
+  const pipe = asElement('connecting_pipe', 100);
+  assert.deepEqual(pipe.warnings.map((w) => w.id), ['R13']);
+  assert.match(pipe.warnings[0].text, /300 mm around a connecting flue pipe/);
+  assert.deepEqual(asElement('connecting_pipe', 300).warnings.map((w) => w.id), []);
+  // a liner takes its distance from the host chimney, so the rule does not apply
+  assert.deepEqual(asElement('liner', 0).warnings.map((w) => w.id), []);
+});
+
+test('every system names its standard and its element type', () => {
+  load('systems.json').systems.forEach((s) => {
+    assert.match(s.standard, /^EN \d+(-\d+)?$/, s.id);
+    assert.ok(['chimney', 'connecting_pipe', 'liner'].includes(s.element), s.id);
+  });
+});
+
 test('pellet stove: Latvian minimum flue size is a warning, not a rejection', () => {
   const r = engine().recommend({ ...base, appliance: 'pellet_stove', outlet_mm: 80, height_mm: 5000 });
   const twin = r.compatible.find((c) => c.system.id === 'twin-316');

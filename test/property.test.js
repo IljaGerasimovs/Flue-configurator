@@ -1,0 +1,153 @@
+'use strict';
+/*
+ * Tests on generated inputs. The numbers are fixed by a seed, so a failure can be repeated.
+ * They do not check one answer. They check things that must be true for every answer.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEngine, pickPipes } = require('../src/engine');
+
+const load = (f) => JSON.parse(JSON.stringify(require('../data/' + f)));
+const data = { systems: load('systems.json'), rules: load('rules.json'), catalog: load('catalog.json') };
+const engine = createEngine(data);
+
+function rng(seed) { // mulberry32
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pick = (r, list) => list[Math.floor(r() * list.length)];
+const between = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
+
+const R = data.rules;
+function randomInput(r) {
+  const app = pick(r, R.appliances);
+  return {
+    appliance: app.id,
+    task: pick(r, R.tasks).id,
+    location: pick(r, R.locations).id,
+    outlet_mm: r() < 0.8 ? pick(r, app.typical_outlets_mm) : between(r, 60, 300),
+    height_mm: between(r, 500, 20000),
+    shaft_mm: between(r, 100, 400),
+    offset_pairs: between(r, 0, 3),
+    priority: pick(r, R.priorities).id
+  };
+}
+
+const N = 10000;
+
+test(`${N} generated requests: the invariants hold for every kit`, () => {
+  const r = rng(20261213);
+  const skus = new Set(data.catalog.items.map((i) => i.sku));
+  const systemIds = data.systems.systems.map((s) => s.id).sort();
+  let kits = 0;
+  for (let n = 0; n < N; n++) {
+    const inp = randomInput(r);
+    const where = JSON.stringify(inp);
+    const res = engine.recommend(inp);
+
+    // every system is either offered or ruled out, once
+    const seen = res.compatible.map((c) => c.system.id).concat(res.rejected.map((x) => x.system.id)).sort();
+    assert.deepEqual(seen, systemIds, where);
+    res.rejected.forEach((x) => assert.ok(x.reasons.length >= 1, 'a rejection says why: ' + where));
+
+    res.compatible.forEach((c, i) => {
+      const sys = c.system, kit = c.kit;
+      kits++;
+      assert.equal(c.rank, i + 1, 'ranks follow the order: ' + where);
+      assert.ok(c.score >= 0 && c.score <= 100, 'score in range: ' + where);
+      assert.ok(sys.diameters_mm.includes(c.diameter), 'diameter belongs to the system: ' + where);
+      assert.ok(kit.achieved_mm >= inp.height_mm, `the parts reach the requested height (${kit.achieved_mm} < ${inp.height_mm}): ` + where);
+      assert.ok(kit.achieved_mm <= sys.max_height_mm, 'and not more than the system allows: ' + where);
+
+      // the arithmetic of the parts list
+      let sum = 0, pieces = 0;
+      kit.lines.forEach((l) => {
+        assert.ok(skus.has(l.sku), 'the SKU exists in the catalog: ' + l.sku);
+        assert.ok(Number.isInteger(l.qty) && l.qty > 0, 'quantity is a positive whole number: ' + where);
+        assert.ok(Number.isFinite(l.unit_price) && l.unit_price > 0, 'price is a positive number: ' + where);
+        assert.ok(Math.abs(l.line_total - l.qty * l.unit_price) < 0.006, 'line total = qty x price: ' + where);
+        sum += l.line_total; pieces += l.qty;
+      });
+      assert.ok(Math.abs(kit.total - sum) < 0.006, `kit total is the sum of the lines (${kit.total} vs ${sum}): ` + where);
+      assert.equal(kit.pieces, pieces, 'piece count: ' + where);
+      assert.ok(Number.isFinite(kit.weight_kg) && kit.weight_kg > 0, 'weight: ' + where);
+
+      // wall brackets stand where the engine says, and are not further apart than allowed
+      const brackets = kit.lines.filter((l) => l.part_type === 'BRACKET').reduce((a, l) => a + l.qty, 0);
+      if (kit.support) {
+        const p = kit.support.positions_mm;
+        assert.equal(p.length, brackets, 'one position per bracket: ' + where);
+        for (let k = 1; k < p.length; k++) assert.ok(p[k] > p[k - 1] && p[k] - p[k - 1] <= kit.support.spacing_mm, 'bracket spacing: ' + where);
+        if (p.length) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
+      } else {
+        assert.equal(brackets, 0, 'no support plan, no brackets: ' + where);
+      }
+
+      // every text is filled in
+      c.why.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));
+      c.warnings.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));
+      kit.notes.forEach((t) => assert.ok(!/[{}]/.test(t), t));
+    });
+  }
+  assert.ok(kits > N / 4, 'enough kits were generated to mean something: ' + kits);
+});
+
+test('the same request always gives the same answer', () => {
+  const r = rng(7);
+  for (let n = 0; n < 300; n++) {
+    const inp = randomInput(r);
+    assert.deepEqual(engine.recommend(inp), engine.recommend(inp), JSON.stringify(inp));
+  }
+});
+
+test('a taller flue never costs less for the same system and diameter, once the window of choice is allowed for', () => {
+  // The pipe choice may overshoot by the tolerance, so compare a request with one that is a full tolerance taller.
+  const tol = data.rules.params.height_tolerance_mm;
+  const r = rng(99);
+  let compared = 0;
+  for (let n = 0; n < 1500; n++) {
+    const inp = randomInput(r);
+    inp.height_mm = between(r, 1000, 12000);
+    const low = engine.recommend(inp), high = engine.recommend({ ...inp, height_mm: inp.height_mm + tol + 1000 });
+    low.compatible.forEach((c) => {
+      const h = high.compatible.find((x) => x.system.id === c.system.id && x.diameter === c.diameter);
+      if (!h) return;
+      compared++;
+      assert.ok(h.kit.total >= c.kit.total - 0.006, `${c.system.id} Ø${c.diameter}: ${h.kit.total} < ${c.kit.total} at ${JSON.stringify(inp)}`);
+    });
+  }
+  assert.ok(compared > 500, 'compared ' + compared);
+});
+
+// ---------------------------------------------------------------- pickPipes against brute force
+
+/** Tries every combination of pieces. Slow, but obviously right. */
+function bruteForce(required, effs, tol) {
+  const limit = required + 2 * Math.max(...effs) + tol;
+  const fewest = new Map(); // total -> fewest pieces
+  const walk = (i, total, count) => {
+    if (i === effs.length) { if (!fewest.has(total) || count < fewest.get(total)) fewest.set(total, count); return; }
+    for (let n = 0; total + n * effs[i] <= limit; n++) walk(i + 1, total + n * effs[i], count + n);
+  };
+  walk(0, 0, 0);
+  let best = null;
+  for (let t = required; t <= required + tol; t++) if (fewest.has(t) && (best === null || fewest.get(t) < fewest.get(best))) best = t;
+  if (best === null) for (let t = required + tol + 1; t <= limit; t++) if (fewest.has(t)) { best = t; break; }
+  return best === null ? null : { covered: best, pieces: fewest.get(best) };
+}
+
+test('pickPipes finds the fewest pieces, checked against trying every combination', () => {
+  const r = rng(424242);
+  for (let n = 0; n < 400; n++) {
+    const effs = Array.from({ length: between(r, 1, 3) }, () => between(r, 150, 1000));
+    const required = between(r, 1, 3000), tol = between(r, 0, 300);
+    const got = pickPipes(required, effs.map((e) => ({ eff: e })), tol);
+    const want = bruteForce(required, effs, tol);
+    const where = JSON.stringify({ effs, required, tol });
+    if (want === null) { assert.equal(got, null, where); continue; }
+    assert.ok(got, where);
+    assert.equal(got.covered, want.covered, 'same height: ' + where);
+    assert.equal(got.counts.reduce((a, b) => a + b, 0), want.pieces, 'same number of pieces: ' + where);
+    assert.equal(got.counts.reduce((s, c, i) => s + c * effs[i], 0), got.covered, 'the pieces add up to the height: ' + where);
+  }
+});
