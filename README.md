@@ -83,7 +83,7 @@ Supports follow two limits taken from manufacturer manuals: at most 2 m between 
 
 The configurator trusts the catalog, so the catalog gets checked. The validator runs 13 checks: required fields, duplicate SKUs and EANs, EAN-13 check digits, prices, unknown systems, diameters a system does not offer, temperature ratings that disagree with the system, missing parts for a diameter, implausible lengths, pipe and diameter price order, and stray whitespace.
 
-`data/catalog.dirty.json` is the clean catalog with 13 defects injected, one per check. Switch to it in the page header to see what the check finds and what happens to the configurator. For a wood stove with a 150 mm outlet and a 6000 mm flue:
+`data/catalog.dirty.json` is the clean catalog with 13 defects injected, one per check. Switch to it on the Catalog check tab to see what the check finds and what happens to the configurator. For a wood stove with a 150 mm outlet and a 6000 mm flue:
 
 - With the clean catalog, two systems fit: the insulated twin-wall at €686.90 and the ceramic block at €1,286.70.
 - With the defective catalog, the ceramic system disappears (a rain cap is missing for Ø160 mm, so rule R12 rejects it) and the twin-wall drops to €617.30, because a wall bracket was entered at price 0.
