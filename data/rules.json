@@ -5,7 +5,9 @@
   "params": {
     "max_step_up_mm": 30,
     "shaft_clearance_mm": 10,
-    "height_tolerance_mm": 200
+    "height_tolerance_mm": 200,
+    "default_roof_pitch_deg": 30,
+    "default_wall_gap_mm": 100
   },
   "tasks": [
     {
@@ -324,12 +326,16 @@
   "params_basis": {
     "max_step_up_mm": "Design choice: a flue much wider than the outlet cools the gas and weakens the draught.",
     "shaft_clearance_mm": "Assumption.",
-    "height_tolerance_mm": "Design choice: pipes cannot be cut, so a kit may be a little taller than requested."
+    "height_tolerance_mm": "Design choice: pipes cannot be cut, so a kit may be a little taller than requested.",
+    "default_roof_pitch_deg": "Assumption: a usual pitched roof, used when the person does not give the pitch.",
+    "default_wall_gap_mm": "Assumption: a usual gap between a flue and the wall behind it, used when the person does not give it."
   },
   "params_status": {
     "max_step_up_mm": "design_choice",
     "shaft_clearance_mm": "assumption",
-    "height_tolerance_mm": "design_choice"
+    "height_tolerance_mm": "design_choice",
+    "default_roof_pitch_deg": "assumption",
+    "default_wall_gap_mm": "assumption"
   },
   "lv": {
     "source": "LBN 231-15 (Cabinet Regulations Nr. 310), consolidated text in force from 04.07.2026, amended by Cabinet Regulations of 30.06.2026 Nr. 362; likumi.lv/ta/id/274815",
@@ -356,7 +362,7 @@
       "id": "N01",
       "level": "info",
       "label": "Height above the roof ridge (Latvia)",
-      "text": "The ridge check is not done, because this tool does not ask for the roof geometry. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, flat ones included, the top is at least 0.5 m above the roof covering.",
+      "text": "The ridge check is not done, because no roof was entered. Open the Roof section of the form to run it. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, flat ones included, the top is at least 0.5 m above the roof covering.",
       "status": "sourced",
       "source": "LBN 231-15 points 61 and 62"
     }
@@ -390,7 +396,15 @@
     "roof_rule_far": "point 61.3: further than 3 m from the ridge, not below a line drawn down from the ridge at 10°",
     "roof_rule_cover": "point 62: at least 0.5 m above the roof covering",
     "roof_invalid_number": "The roof heights and the distance must be numbers. The roof check was left out.",
-    "roof_invalid_order": "The roof covering at the flue cannot be higher than the ridge. The roof check was left out."
+    "roof_invalid_order": "The roof covering at the flue cannot be higher than the ridge. The roof check was left out.",
+    "variant_FLASH": "roof {min}–{max}°",
+    "variant_BRACKET": "gap {min}–{max} mm",
+    "missing_variant_FLASH": "roof flashing for a {value}° roof",
+    "missing_variant_BRACKET": "wall bracket for a {value} mm gap to the wall",
+    "assumed_FLASH": "The flashing is for a roof of {min}–{max}°, the usual case. Fill in the roof to choose another.",
+    "assumed_BRACKET": "The brackets are for a gap of {min}–{max} mm between the flue and the wall, the usual case. Fill in the wall gap to choose another.",
+    "pitch_invalid": "The roof pitch must be a number from 0 to 89 degrees. {value} was ignored and a usual roof was assumed.",
+    "gap_invalid": "The gap to the wall must be a number of millimetres. {value} was ignored and a usual gap was assumed."
   },
   "part_types": {
     "START": "appliance adapter",

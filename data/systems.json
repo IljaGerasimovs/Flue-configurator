@@ -1,6 +1,11 @@
 {
   "_comment": "Fictional brand and generated products. Each technical value follows a public standard or manufacturer document where one was found (see 'Where the values come from' in README.md). Fields listed in 'assumptions' are estimates.",
   "currency": "EUR",
+  "variant_axes_comment": "Some parts come in variants that cover a range of one measurement. steps are [from, up to, price factor]; a value belongs to the step where from <= value < up to, and the last step also takes its upper end. The default variants have factor 1.",
+  "variant_axes": {
+    "FLASH": { "param": "roof_pitch_deg", "unit": "°", "min": 0, "max": 50, "steps": [[0, 5, 1.2], [5, 20, 1.05], [20, 35, 1], [35, 50, 1.1]] },
+    "BRACKET": { "param": "wall_gap_mm", "unit": " mm", "min": 50, "max": 800, "steps": [[50, 150, 1], [150, 250, 1.15], [250, 350, 1.3], [350, 550, 1.6], [550, 800, 2]] }
+  },
   "systems": [
     {
       "id": "twin-316",

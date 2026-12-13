@@ -30,7 +30,9 @@ function randomInput(r) {
     shaft_mm: between(r, 100, 400),
     offset_pairs: between(r, 0, 3),
     priority: pick(r, R.priorities).id,
-    roof: randomRoof(r)
+    roof: randomRoof(r),
+    roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
+    wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far']))
   };
 }
 
@@ -101,6 +103,12 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       } else {
         assert.ok(!roofWarn && !roofOk, 'no roof, no R16: ' + where);
       }
+
+      // a part with variants is the one whose range holds the roof pitch or the gap to the wall
+      const inRange = (l, v) => l.variant.min <= v && (v < l.variant.max || v === l.variant.max);
+      kit.lines.filter((l) => l.part_type === 'FLASH').forEach((l) => assert.ok(inRange(l, res.input.pitch_deg), `flashing ${JSON.stringify(l.variant)} holds the pitch ${res.input.pitch_deg}: ` + where));
+      kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(inRange(l, res.input.gap_mm), 'bracket holds the gap: ' + where));
+      kit.lines.filter((l) => l.part_type !== 'FLASH' && l.part_type !== 'BRACKET').forEach((l) => assert.equal(l.variant, undefined, 'only flashings and brackets have variants: ' + where));
 
       // every text is filled in
       c.why.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));

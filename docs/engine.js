@@ -79,6 +79,7 @@
     var systems = data.systems.systems;
     var rules = data.rules;
     var params = rules.params;
+    var axes = data.systems.variant_axes || {};
     var byId = function (list, id) { return list.filter(function (x) { return x.id === id; })[0]; };
 
     // index catalog: system -> part type -> items
@@ -95,7 +96,20 @@
     var lv = rules.lv || {};
     var M = rules.messages;
     function msg(key, vars) { return fill(M[key], vars); }
+    /**
+     * The variant of a part that covers a value, or undefined. A value belongs to the step where
+     * from <= value < up to, and the last step also takes its upper end.
+     */
+    function findVariant(sys, type, diameter, value) {
+      var axis = axes[type];
+      return findParts(sys, type, diameter).filter(function (i) {
+        if (typeof i.range_min !== 'number' || typeof i.range_max !== 'number') return false;
+        return value >= i.range_min && (value < i.range_max || (value === i.range_max && value === axis.max));
+      })[0];
+    }
+
     function describeMissing(m) {
+      if (m.variant) return msg('missing_variant_' + m.type, { value: m.variant.value });
       if (m.combo) return msg('missing_combo', { height: m.height });
       if (m.len) return msg('missing_pipe', { len: m.len });
       return (rules.part_types || {})[m.type] || m.type;
@@ -109,22 +123,29 @@
 
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
-      var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false }, opts);
+      var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
         if (!found) missing.push({ type: type });
         return found;
       };
+      // parts with variants: the one whose range holds the roof pitch or the gap to the wall
+      var oneVariant = function (type, value) {
+        var found = findVariant(sys, type, diameter, value);
+        if (!found) missing.push({ type: type, variant: { value: value } });
+        return found;
+      };
 
       var start = one('START');
       var cap = one('CAP');
       var base = one('BASE');
-      var flash = o.location === 'inside' ? one('FLASH') : null;
+      var flash = o.location === 'inside' ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
       var drain = o.condensing ? one('DRAIN') : null;
       var bracketSpacing = sys.bracket_spacing_mm ? sys.bracket_spacing_mm[o.location] : null;
-      var bracket = bracketSpacing ? one('BRACKET') : null;
+      var bracket = null;
 
       var pipeItems = sys.pipe_lengths_mm.map(function (len) {
         var it = findParts(sys, 'PIPE', diameter).filter(function (i) { return i.length_mm === len; })[0];
@@ -159,6 +180,7 @@
           unit_price: it.price_eur, line_total: money(it.price_eur * qty),
           weight_kg: money(it.weight_kg * qty), length_mm: it.length_mm, note: note || ''
         });
+        if (typeof it.range_min === 'number') lines[lines.length - 1].variant = { min: it.range_min, max: it.range_max };
       };
       add(start, 1);
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
@@ -175,12 +197,19 @@
         var positions = [];
         for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved - top) * i) / n));
         support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions };
-        if (n > 0) add(bracket, n, msg('bracket_note', { spacing: bracketSpacing, top: top }));
+        if (n > 0) {
+          bracket = oneVariant('BRACKET', o.gap_mm);   // only needed when the flue is tall enough to want brackets
+          if (!bracket) return { ok: false, missing: missing };
+          add(bracket, n, msg('bracket_note', { spacing: bracketSpacing, top: top }));
+        }
       }
       if (flash) add(flash, 1);
       add(cap, 1);
 
       var notes = [];
+      // when the person did not give the roof or the wall gap, say which variant was assumed
+      if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
+      if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
       }
@@ -292,7 +321,8 @@
         if (c.failed > 0 || !c.diameter) return { na: true };
         c.kit = buildKit(c.sys, c.diameter, c.input.height_mm, {
           location: c.input.location, offset_pairs: c.input.offset_pairs, condensing: c.app.condensing,
-          solid: c.app.fuel === 'solid'
+          solid: c.app.fuel === 'solid',
+          pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }
@@ -326,6 +356,24 @@
       if (!(inp.height_mm > 0)) throw new Error('Height must be a positive number');
       inp.roof_issue = null;
       inp.roof = normalizeRoof(inp.roof, inp);
+      // roof pitch for the flashing, gap to the wall for the brackets; a usual value when not given
+      inp.variant_issues = [];
+      var pitch = inp.roof_pitch_deg;
+      if (inp.roof && inp.roof.kind === 'flat' && (pitch === undefined || pitch === null || pitch === '')) pitch = 0;
+      var gap = inp.wall_gap_mm;
+      var given = function (v) { return v !== undefined && v !== null && v !== ''; };
+      inp.pitch_assumed = !given(pitch);
+      inp.pitch_deg = params.default_roof_pitch_deg;
+      if (given(pitch)) {
+        if (isFinite(Number(pitch)) && Number(pitch) >= 0 && Number(pitch) < 90) inp.pitch_deg = Number(pitch);
+        else { inp.pitch_assumed = true; inp.variant_issues.push(msg('pitch_invalid', { value: pitch })); }
+      }
+      inp.gap_assumed = !given(gap);
+      inp.gap_mm = params.default_wall_gap_mm;
+      if (given(gap)) {
+        if (isFinite(Number(gap)) && Number(gap) >= 0) inp.gap_mm = Math.round(Number(gap));
+        else { inp.gap_assumed = true; inp.variant_issues.push(msg('gap_invalid', { value: gap })); }
+      }
       return inp;
     }
 
@@ -361,6 +409,7 @@
         });
       }
 
+      input.variant_issues.forEach(function (m) { input_issues.push({ field: 'variant', message: m }); });
       if (input.roof_issue) input_issues.push({ field: 'roof', message: msg(input.roof_issue, {}) });
       var roofMin = input.roof ? roofMinimum(input.roof, lv.roof) : null;
 

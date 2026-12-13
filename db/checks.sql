@@ -1,4 +1,4 @@
--- The 13 catalog checks as queries over part_staging, and the clean view built from them.
+-- The 15 catalog checks as queries over part_staging, and the clean view built from them.
 -- Every check is a view that returns findings with the same columns:
 --   code, severity, row_id, sku, system_id, key, vars
 -- "key" names the message template and "vars" holds its values as JSON, so a page can show
@@ -76,6 +76,23 @@ CREATE VIEW v_coverage_gap AS
   WHERE NOT EXISTS (SELECT 1 FROM part_staging p
                     WHERE p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
                       AND (x.length_mm IS NULL OR p.length_mm = x.length_mm));
+
+-- The rows of parts with variants whose range is usable, for every slot that needs them.
+-- Usable: two numbers, from < up to, inside the measurement the part covers.
+CREATE VIEW v_range_row AS
+  SELECT p.row_id, x.system_id, x.system_name, x.diameter_mm, x.part_type, a.unit,
+         a.min_value AS axis_min, a.max_value AS axis_max, p.range_min AS lo, p.range_max AS hi
+  FROM v_required_slot x
+  JOIN variant_axis a ON a.part_type = x.part_type
+  JOIN part_staging p ON p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
+  WHERE typeof(p.range_min) IN ('integer', 'real') AND typeof(p.range_max) IN ('integer', 'real')
+    AND p.range_min < p.range_max AND p.range_min >= a.min_value AND p.range_max <= a.max_value;
+
+-- the same rows in order, each with the end of the one before and the start of the one after
+CREATE VIEW v_range_edge AS
+  SELECT *, LAG(hi) OVER w AS prev_hi, LEAD(lo) OVER w AS next_lo
+  FROM v_range_row
+  WINDOW w AS (PARTITION BY system_id, diameter_mm, part_type ORDER BY lo, hi, row_id);
 
 -- ---------------------------------------------------------------- the checks
 -- blank = NULL, or text that is empty after trimming spaces, tabs and line breaks
@@ -158,6 +175,43 @@ CREATE VIEW f_e09 AS
     AND (p.length_mm < (SELECT value FROM check_param WHERE name = 'length_min_mm')
       OR p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'));
 
+-- E11: a part with variants needs a usable range
+CREATE VIEW f_e11 AS
+  SELECT 'E11' AS code, 'error' AS severity, p.row_id, 'range_missing' AS key,
+         json_object('type', p.part_type, 'param', a.param) AS vars
+  FROM part_staging p JOIN variant_axis a ON a.part_type = p.part_type
+  WHERE p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, ' ' || char(9, 10, 13)) = '')
+     OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, ' ' || char(9, 10, 13)) = '')
+  UNION ALL
+  SELECT 'E11', 'error', p.row_id, 'range_invalid',
+         json_object('min', p.range_min, 'max', p.range_max, 'unit', a.unit, 'axis_min', a.min_value, 'axis_max', a.max_value)
+  FROM part_staging p JOIN variant_axis a ON a.part_type = p.part_type
+  WHERE NOT (p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, ' ' || char(9, 10, 13)) = '')
+          OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, ' ' || char(9, 10, 13)) = ''))
+    AND NOT (typeof(p.range_min) IN ('integer', 'real') AND typeof(p.range_max) IN ('integer', 'real')
+             AND p.range_min < p.range_max AND p.range_min >= a.min_value AND p.range_max <= a.max_value);
+
+-- E12: in rows sorted by range, each one must start where the one before ends, and the first and last
+-- must reach the ends of the measurement
+CREATE VIEW f_e12 AS
+  SELECT 'E12' AS code, 'error' AS severity, NULL AS row_id,
+         CASE WHEN kind = 'overlap' THEN 'range_overlap' ELSE 'range_gap' END AS key,
+         json_object('system', system_name, 'd', diameter_mm, 'type', part_type, 'from', from_v, 'to', to_v, 'unit', unit) AS vars,
+         system_id
+  FROM (
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap' AS kind, axis_min AS from_v, lo AS to_v
+      FROM v_range_edge WHERE prev_hi IS NULL AND lo > axis_min
+    UNION ALL
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap', prev_hi, lo
+      FROM v_range_edge WHERE prev_hi IS NOT NULL AND lo > prev_hi
+    UNION ALL
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'overlap', lo, prev_hi
+      FROM v_range_edge WHERE prev_hi IS NOT NULL AND lo < prev_hi
+    UNION ALL
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap', hi, axis_max
+      FROM v_range_edge WHERE next_lo IS NULL AND hi < axis_max
+  );
+
 -- W01: in one system and diameter, a longer pipe must not cost less than the next shorter one
 CREATE VIEW f_w01 AS
   SELECT 'W01' AS code, 'warning' AS severity, row_id, 'pipe_price' AS key,
@@ -185,7 +239,7 @@ CREATE VIEW f_w02 AS
     JOIN v_own_system s ON s.id = p.system_id
     WHERE CAST(p.price_eur AS REAL) > 0
       AND NOT COALESCE(p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'), 0)
-    WINDOW w AS (PARTITION BY p.system_id, p.part_type, COALESCE(p.length_mm, '') ORDER BY p.diameter_mm, p.row_id)
+    WINDOW w AS (PARTITION BY p.system_id, p.part_type, COALESCE(p.length_mm, ''), COALESCE(p.range_min, '') ORDER BY p.diameter_mm, p.row_id)
   )
   WHERE prev_d IS NOT NULL AND diameter_mm > prev_d AND price_eur < prev_price;
 
@@ -209,17 +263,22 @@ CREATE VIEW v_finding AS
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e07
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e09
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e10
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e11
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w01
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w02
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w03
   ) f
   LEFT JOIN part_staging p ON p.row_id = f.row_id
   UNION ALL
-  SELECT code, severity, NULL, '', system_id, key, vars FROM f_e08;
+  SELECT code, severity, NULL, '', system_id, key, vars FROM f_e08
+  UNION ALL
+  SELECT code, severity, NULL, '', system_id, key, vars FROM f_e12;
 
 -- ---------------------------------------------------------------- the clean catalog
 -- A row is kept when no error points at it. A system and diameter is then kept only if the rows that
 -- survive still fill every slot, so a bad bracket price cannot leave a kit without brackets.
+-- A part with variants needs more: if one of its variants was left out, or its ranges leave a gap,
+-- the set is held back too, because some roof pitch or wall gap would no longer have a part.
 -- Warnings do not remove a row. This is the view the configurator should read.
 
 CREATE VIEW v_row_ok AS
@@ -235,9 +294,14 @@ CREATE VIEW v_clean_gap AS
 CREATE VIEW v_clean_catalog AS
   SELECT p.row_id,
          p.sku, p.ean, p.system_id, p.part_type, p.name, p.diameter_mm, p.length_mm,
-         p.material, p.max_temp_c, p.weight_kg, p.price_eur
+         p.material, p.max_temp_c, p.weight_kg, p.price_eur, p.range_min, p.range_max
   FROM v_row_ok p
-  WHERE NOT EXISTS (SELECT 1 FROM v_clean_gap g WHERE g.system_id = p.system_id AND g.diameter_mm = p.diameter_mm);
+  WHERE NOT EXISTS (SELECT 1 FROM v_clean_gap g WHERE g.system_id = p.system_id AND g.diameter_mm = p.diameter_mm)
+    AND NOT EXISTS (SELECT 1 FROM v_finding f
+                    WHERE f.code = 'E12' AND f.system_id = p.system_id AND json_extract(f.vars, '$.d') = p.diameter_mm)
+    AND NOT EXISTS (SELECT 1 FROM part_staging q JOIN variant_axis a ON a.part_type = q.part_type
+                    WHERE q.system_id = p.system_id AND q.diameter_mm = p.diameter_mm
+                      AND q.row_id NOT IN (SELECT row_id FROM v_row_ok));
 
 -- A short summary for people: how many findings per check.
 CREATE VIEW v_check_summary AS

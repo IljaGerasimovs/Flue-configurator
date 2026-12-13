@@ -101,7 +101,7 @@ The wording the user sees. Placeholders in braces are filled in by the engine.
 
 ### Notices shown with every result
 
-- [ ] **N01 Height above the roof ridge (Latvia)** (sourced, LBN 231-15 points 61 and 62): The ridge check is not done, because this tool does not ask for the roof geometry. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, flat ones included, the top is at least 0.5 m above the roof covering.
+- [ ] **N01 Height above the roof ridge (Latvia)** (sourced, LBN 231-15 points 61 and 62): The ridge check is not done, because no roof was entered. Open the Roof section of the form to run it. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, flat ones included, the top is at least 0.5 m above the roof covering.
 
 ### Latvian rule set
 

@@ -331,3 +331,71 @@ test('a roof that cannot be right is left out, with a message, and does not brea
   });
   assert.equal(e.recommend({ ...base, roof: { kind: 'nonsense' } }).input_issues.length, 0, 'an unknown kind is treated as no roof');
 });
+
+// ---- variants: roof flashing by pitch, wall bracket by gap to the wall ------------------
+const lineOf = (r, sysId, type) => r.compatible.find((c) => c.system.id === sysId).kit.lines.find((l) => l.part_type === type);
+const flashFor = (e, pitch, extra) => lineOf(e.recommend({ ...base, roof_pitch_deg: pitch, ...extra }), 'twin-316', 'FLASH');
+const bracketFor = (e, gap) => lineOf(e.recommend({ ...base, wall_gap_mm: gap }), 'twin-316', 'BRACKET');
+
+test('flashing: the variant whose range holds the roof pitch, edges included', () => {
+  const e = engine();
+  const at = (p) => flashFor(e, p).variant;
+  assert.deepEqual([at(0), at(4.9)], [{ min: 0, max: 5 }, { min: 0, max: 5 }]);
+  assert.deepEqual([at(5), at(19.9)], [{ min: 5, max: 20 }, { min: 5, max: 20 }]);
+  assert.deepEqual([at(20), at(34)], [{ min: 20, max: 35 }, { min: 20, max: 35 }]);
+  assert.deepEqual([at(35), at(50)], [{ min: 35, max: 50 }, { min: 35, max: 50 }], 'the last step takes its upper end');
+  assert.match(flashFor(e, 12).name, /roof 5–20°/);
+});
+
+test('bracket: the variant whose range holds the gap to the wall, edges included', () => {
+  const e = engine();
+  const at = (g) => bracketFor(e, g).variant;
+  assert.deepEqual([at(50), at(149)], [{ min: 50, max: 150 }, { min: 50, max: 150 }]);
+  assert.deepEqual([at(150), at(249)], [{ min: 150, max: 250 }, { min: 150, max: 250 }]);
+  assert.deepEqual(at(800), { min: 550, max: 800 });
+  assert.ok(!ids(e.recommend({ ...base, wall_gap_mm: 20 })).includes('twin-316'), 'below 50 mm no bracket exists');
+});
+
+test('no roof pitch or wall gap given: the usual variants, said so in the notes, and the price of the usual case', () => {
+  const e = engine();
+  const r = e.recommend({ ...base });
+  const twin = r.compatible.find((c) => c.system.id === 'twin-316');
+  assert.deepEqual(lineOf(r, 'twin-316', 'FLASH').variant, { min: 20, max: 35 });
+  assert.deepEqual(lineOf(r, 'twin-316', 'BRACKET').variant, { min: 50, max: 150 });
+  assert.ok(twin.kit.notes.some((n) => /usual case/.test(n)));
+  const given = e.recommend({ ...base, roof_pitch_deg: 30, wall_gap_mm: 100 }).compatible.find((c) => c.system.id === 'twin-316');
+  assert.equal(given.kit.total, twin.kit.total, 'the same kit, now chosen and not assumed');
+  assert.ok(!given.kit.notes.some((n) => /usual case/.test(n)));
+});
+
+test('a steeper roof or a wider gap costs more, and a flat roof takes the 0-5 degree flashing without a pitch', () => {
+  const e = engine();
+  assert.ok(flashFor(e, 3).unit_price > flashFor(e, 30).unit_price);
+  assert.ok(bracketFor(e, 300).unit_price > bracketFor(e, 100).unit_price);
+  const flat = e.recommend({ ...base, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  assert.deepEqual(lineOf(flat, 'twin-316', 'FLASH').variant, { min: 0, max: 5 });
+});
+
+test('a roof or a gap the catalog has no part for rules the system out and says what is missing', () => {
+  const e = engine();
+  const steep = e.recommend({ ...base, roof_pitch_deg: 60 });
+  assert.equal(steep.compatible.length, 0);
+  const usual = ids(e.recommend({ ...base }));
+  assert.ok(usual.length > 0);
+  usual.forEach((id) => assert.ok(steep.rejected.find((x) => x.system.id === id).reasons.some((q) => q.id === 'R12' && /60° roof/.test(q.text)), id));
+  // outside there is no flashing, so the same roof is no problem
+  assert.ok(e.recommend({ ...base, location: 'outside', roof_pitch_deg: 60 }).compatible.length > 0);
+  // a gap of 900 mm has no bracket, but a short flue needs none
+  assert.ok(!ids(e.recommend({ ...base, wall_gap_mm: 900 })).includes('twin-316'));
+  assert.ok(ids(e.recommend({ ...base, wall_gap_mm: 900, height_mm: 1000 })).includes('twin-316'));
+});
+
+test('a pitch or gap that cannot be right is ignored with a message', () => {
+  const e = engine();
+  [{ roof_pitch_deg: -3 }, { roof_pitch_deg: 95 }, { roof_pitch_deg: 'steep' }, { wall_gap_mm: -10 }, { wall_gap_mm: 'far' }].forEach((x) => {
+    const r = e.recommend({ ...base, ...x });
+    assert.equal(r.input_issues.length, 1, JSON.stringify(x));
+    assert.ok(r.compatible.length > 0);
+    assert.deepEqual([r.input.pitch_deg, r.input.gap_mm].length, 2);
+  });
+});

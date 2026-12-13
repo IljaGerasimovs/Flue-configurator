@@ -13,7 +13,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const readJson = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const readSql = (f) => fs.readFileSync(path.join(ROOT, 'db', f), 'utf8');
-const COLUMNS = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'length_mm', 'material', 'max_temp_c', 'weight_kg', 'price_eur'];
+const COLUMNS = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'length_mm', 'material', 'max_temp_c', 'weight_kg', 'price_eur', 'range_min', 'range_max'];
 
 function open(file) {
   const { DatabaseSync } = require('node:sqlite');
@@ -28,8 +28,13 @@ function create(db, systemsFile) {
     fuel: db.prepare('INSERT INTO system_fuel (system_id, fuel) VALUES (?, ?)'),
     location: db.prepare('INSERT INTO system_location (system_id, location, bracket_spacing_mm) VALUES (?, ?, ?)'),
     diameter: db.prepare('INSERT INTO system_diameter (system_id, diameter_mm) VALUES (?, ?)'),
-    length: db.prepare('INSERT INTO system_pipe_length (system_id, length_mm) VALUES (?, ?)')
+    length: db.prepare('INSERT INTO system_pipe_length (system_id, length_mm) VALUES (?, ?)'),
+    axis: db.prepare('INSERT INTO variant_axis (part_type, param, unit, min_value, max_value) VALUES (?, ?, ?, ?, ?)')
   };
+  Object.keys(systemsFile.variant_axes || {}).forEach((type) => {
+    const a = systemsFile.variant_axes[type];
+    put.axis.run(type, a.param, a.unit, a.min, a.max);
+  });
   const systems = systemsFile.systems;
   // owners first, so that a mode can point at its owner
   const ordered = systems.filter((s) => !s.catalog_system).concat(systems.filter((s) => s.catalog_system));
@@ -59,7 +64,12 @@ function findings(db) {
 }
 
 function cleanRows(db) {
-  return db.prepare('SELECT ' + COLUMNS.join(', ') + ' FROM v_clean_catalog ORDER BY row_id').all().map((r) => Object.assign({}, r));
+  // range_min and range_max exist only on parts with variants, as in data/catalog.json
+  return db.prepare('SELECT ' + COLUMNS.join(', ') + ' FROM v_clean_catalog ORDER BY row_id').all().map((r) => {
+    const row = Object.assign({}, r);
+    if (row.range_min === null && row.range_max === null) { delete row.range_min; delete row.range_max; }
+    return row;
+  });
 }
 
 module.exports = { open, create, load, findings, cleanRows, readJson, COLUMNS };

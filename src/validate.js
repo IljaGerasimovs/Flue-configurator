@@ -22,6 +22,8 @@
     E08: 'Coverage gap: a part the system needs is missing for a diameter',
     E09: 'Length outside the plausible range',
     E10: 'Same EAN on different SKUs',
+    E11: 'Variant range missing, empty or outside the measurement it covers',
+    E12: 'Variant ranges of a part leave a gap or overlap',
     W01: 'A longer pipe costs less than a shorter one',
     W02: 'A larger diameter costs less than a smaller one',
     W03: 'Stray whitespace in a text field'
@@ -44,6 +46,10 @@
     gap_pipe: '{system} Ø{d}: pipe {len} mm is missing.',
     gap_part: '{system} Ø{d}: {type} is missing.',
     pipe_price: '{len} mm costs {price}, less than the {prevlen} mm pipe ({prevprice}).',
+    range_missing: '{type} needs a range ("range_min" and "range_max") for {param}.',
+    range_invalid: 'Range {min}–{max}{unit} is empty or outside {axis_min}–{axis_max}{unit}.',
+    range_gap: '{system} Ø{d}: {type} has no variant for {from}–{to}{unit}.',
+    range_overlap: '{system} Ø{d}: {type} variants overlap between {from} and {to}{unit}.',
     diameter_price: 'Ø{d} costs {price}, less than Ø{prevd} ({prevprice}).'
   };
   function fillText(t, vars) {
@@ -82,8 +88,17 @@
     return systemsFile.systems.filter(function (s) { return !s.catalog_system; });
   }
 
+  /** The range of a row, or null if it is missing or unusable. Only numbers count. */
+  function rangeOf(it, axis) {
+    var lo = it.range_min, hi = it.range_max;
+    if (typeof lo !== 'number' || typeof hi !== 'number' || !isFinite(lo) || !isFinite(hi)) return null;
+    if (!(lo < hi) || lo < axis.min || hi > axis.max) return null;
+    return { lo: lo, hi: hi };
+  }
+
   function validate(catalog, systemsFile) {
     var items = catalog.items;
+    var axes = systemsFile.variant_axes || {};
     var systems = {}, modes = {};
     systemsFile.systems.forEach(function (s) { if (s.catalog_system) modes[s.id] = s.catalog_system; else systems[s.id] = s; });
     var issues = [];
@@ -134,6 +149,12 @@
       if (!isBlank(it.length_mm) && (it.length_mm < LENGTH_RANGE[0] || it.length_mm > LENGTH_RANGE[1])) {
         add('E09', 'error', it, 'bad_length', { len: it.length_mm, min: LENGTH_RANGE[0], max: LENGTH_RANGE[1] });
       }
+      // E11 variant range
+      var axis = axes[it.part_type];
+      if (axis) {
+        if (isBlank(it.range_min) || isBlank(it.range_max)) add('E11', 'error', it, 'range_missing', { type: it.part_type, param: axis.param });
+        else if (!rangeOf(it, axis)) add('E11', 'error', it, 'range_invalid', { min: it.range_min, max: it.range_max, unit: axis.unit, axis_min: axis.min, axis_max: axis.max });
+      }
       // W03 whitespace
       ['sku', 'name', 'material'].forEach(function (f) {
         if (typeof it[f] === 'string' && (it[f] !== it[f].trim() || /\s{2,}/.test(it[f]))) {
@@ -161,6 +182,30 @@
       });
     });
 
+    // E12 the variants of one part must tile its axis: no gap, no overlap
+    ownSystems(systemsFile).forEach(function (sys) {
+      var need = requiredTypes(sys, systemsFile.systems);
+      sys.diameters_mm.forEach(function (d) {
+        Object.keys(axes).forEach(function (type) {
+          if (need.indexOf(type) < 0) return;
+          var axis = axes[type];
+          var rows = items.filter(function (i) { return i.system_id === sys.id && i.diameter_mm === d && i.part_type === type && rangeOf(i, axis); })
+            .map(function (i, n) { var r = rangeOf(i, axis); return { lo: r.lo, hi: r.hi, n: n }; })
+            .sort(function (a, b) { return a.lo - b.lo || a.hi - b.hi || a.n - b.n; });
+          var report = function (key, from, to) {
+            add('E12', 'error', { sku: '', system_id: sys.id }, key, { system: sys.name, d: d, type: type, from: from, to: to, unit: axis.unit });
+          };
+          rows.forEach(function (r, k) {
+            var prev = rows[k - 1];
+            if (!prev) { if (r.lo > axis.min) report('range_gap', axis.min, r.lo); return; }
+            if (r.lo > prev.hi) report('range_gap', prev.hi, r.lo);
+            else if (r.lo < prev.hi) report('range_overlap', r.lo, prev.hi);
+          });
+          if (rows.length && rows[rows.length - 1].hi < axis.max) report('range_gap', rows[rows.length - 1].hi, axis.max);
+        });
+      });
+    });
+
     // W01 pipe price vs length, W02 price vs diameter
     ownSystems(systemsFile).forEach(function (sys) {
       sys.diameters_mm.forEach(function (d) {
@@ -175,7 +220,7 @@
       });
       var groups = {};
       items.filter(function (i) { return i.system_id === sys.id && Number(i.price_eur) > 0 && !(i.length_mm > LENGTH_RANGE[1]); }).forEach(function (i) {
-        var key = i.part_type + '|' + (i.length_mm || '');
+        var key = i.part_type + '|' + (i.length_mm || '') + '|' + (i.range_min === undefined || i.range_min === null ? '' : i.range_min);
         (groups[key] || (groups[key] = [])).push(i);
       });
       Object.keys(groups).forEach(function (key) {

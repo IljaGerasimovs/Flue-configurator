@@ -40,14 +40,14 @@ test('clean catalog: no findings, and the clean view returns every row unchanged
   db.close();
 });
 
-test('defective catalog: 10 errors, 3 warnings, and the clean view leaves out the bad rows', { skip }, () => {
+test('defective catalog: 12 errors, 3 warnings, and the clean view leaves out the bad rows', { skip }, () => {
   const catalog = dirty();
   const db = build(catalog);
   const f = D.findings(db);
-  assert.equal(f.filter((x) => x.severity === 'error').length, 10);
+  assert.equal(f.filter((x) => x.severity === 'error').length, 12);
   assert.equal(f.filter((x) => x.severity === 'warning').length, 3);
   const kept = new Set(D.cleanRows(db).map((r) => r.sku));
-  ['TT-BRACKET-150', 'LN-FLASH-100', 'TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000'].forEach((sku) => assert.ok(!kept.has(sku), sku + ' should be left out'));
+  ['TT-BRACKET-150-R50', 'LN-FLASH-100-P20', 'TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000'].forEach((sku) => assert.ok(!kept.has(sku), sku + ' should be left out'));
   // warnings alone do not remove a row
   assert.ok(kept.has('PP-CAP-100'));
   db.close();
@@ -62,8 +62,8 @@ test('a defect planted with one statement is found by exactly its check', { skip
     return { db, found };
   };
   // zero price: E04, and the row leaves the clean view
-  let r = plant("UPDATE part_staging SET price_eur = 0 WHERE sku = 'TT-BRACKET-150'", 'E04');
-  assert.ok(!D.cleanRows(r.db).some((x) => x.sku === 'TT-BRACKET-150'));
+  let r = plant("UPDATE part_staging SET price_eur = 0 WHERE sku = 'TT-BRACKET-150-R50'", 'E04');
+  assert.ok(!D.cleanRows(r.db).some((x) => x.sku === 'TT-BRACKET-150-R50'));
   // without that bracket the twin-316 Ø150 set is incomplete, so the whole set is held back
   assert.ok(!D.cleanRows(r.db).some((x) => x.system_id === 'twin-316' && x.diameter_mm === 150));
   r.db.close();
@@ -117,4 +117,51 @@ test('the check list in SQL says the same as the JavaScript one', { skip }, () =
   assert.deepEqual(rows.map((r) => r.code), Object.keys(V.CHECKS).sort());
   rows.forEach((r) => assert.equal(r.severity, r.code[0] === 'E' ? 'error' : 'warning'));
   db.close();
+});
+
+test('variant ranges: SQL and JavaScript report the same findings for every way of getting one wrong', { skip }, () => {
+  const mutate = (fn) => { const c = clean(); fn(c.items, (sku) => c.items.find((i) => i.sku === sku)); return c; };
+  const cases = [
+    (it, get) => { get('TT-FLASH-150-P20').range_min = 40; },
+    (it, get) => { get('TT-FLASH-150-P20').range_min = null; },
+    (it, get) => { get('TT-FLASH-150-P20').range_max = ' '; },
+    (it, get) => { get('TT-FLASH-150-P20').range_min = '20'; },
+    (it, get) => { get('TT-BRACKET-150-R550').range_max = 900; },
+    (it, get) => { get('TT-BRACKET-150-R550').range_min = -1; },
+    (it) => { it.splice(it.findIndex((i) => i.sku === 'TT-FLASH-130-P5'), 1); },
+    (it) => { it.splice(it.findIndex((i) => i.sku === 'TT-BRACKET-130-R50'), 1); },
+    (it) => { it.splice(it.findIndex((i) => i.sku === 'TT-FLASH-130-P35'), 1); },
+    (it, get) => { get('TT-FLASH-150-P5').range_min = 3; },
+    (it, get) => { get('TT-FLASH-150-P20').range_min = 25; },
+    (it, get) => { get('TT-FLASH-150-P20').range_min = 5; get('TT-FLASH-150-P20').range_max = 20; },
+    (it, get) => { get('TT-CAP-150').range_min = 'x'; },
+    (it) => { it.filter((i) => i.system_id === 'liner-316' && i.part_type === 'FLASH').forEach((i) => { i.range_min = null; }); }
+  ];
+  cases.forEach((fn, n) => {
+    const catalog = mutate(fn);
+    const db = build(catalog);
+    assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(catalog, systems()).issues), 'case ' + n);
+    db.close();
+  });
+});
+
+test('clean view: a variant that is left out or leaves a gap holds back the whole set, because some roof or wall would have no part', { skip }, () => {
+  const heldBack = (db, system, d) => !D.cleanRows(db).some((x) => x.system_id === system && x.diameter_mm === d);
+  // zero price on one flashing: the row goes, and the set with it, as no variant is left for those roofs
+  const db = build(clean());
+  db.exec("UPDATE part_staging SET price_eur = 0 WHERE sku = 'TT-FLASH-150-P35'");
+  assert.deepEqual([...new Set(D.findings(db).map((x) => x.code))], ['E04']);
+  assert.ok(heldBack(db, 'twin-316', 150));
+  assert.ok(!heldBack(db, 'twin-316', 130), 'other diameters are not affected');
+  db.close();
+  // a gap between two ranges: nothing is wrong with any row, the set is still held back
+  const db2 = build(clean());
+  db2.exec("UPDATE part_staging SET range_min = 25 WHERE sku = 'TT-FLASH-150-P20'");
+  assert.deepEqual([...new Set(D.findings(db2).map((x) => x.code))], ['E12']);
+  assert.ok(heldBack(db2, 'twin-316', 150));
+  db2.close();
+  // the clean catalog loses nothing
+  const db3 = build(clean());
+  assert.equal(D.cleanRows(db3).length, clean().items.length);
+  db3.close();
 });

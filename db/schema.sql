@@ -43,6 +43,16 @@ CREATE TABLE system_pipe_length (
   PRIMARY KEY (system_id, length_mm)
 );
 
+-- Parts that come in variants, each variant covering a range of one measurement (a roof pitch in degrees,
+-- a gap to the wall in millimetres). The variants of a part must cover min_value to max_value exactly.
+CREATE TABLE variant_axis (
+  part_type TEXT PRIMARY KEY,
+  param     TEXT NOT NULL,
+  unit      TEXT NOT NULL,
+  min_value REAL NOT NULL,
+  max_value REAL NOT NULL CHECK (max_value > min_value)
+);
+
 -- Values the checks use. They are data, so a domain expert can read and change them.
 CREATE TABLE check_param (
   name  TEXT PRIMARY KEY,
@@ -73,6 +83,8 @@ INSERT INTO check_def VALUES
   ('E08', 'error',   'Coverage gap: a part the system needs for a diameter does not exist'),
   ('E09', 'error',   'Length is outside the plausible range'),
   ('E10', 'error',   'Same EAN on different SKUs'),
+  ('E11', 'error',   'Variant range missing, empty or outside the measurement it covers'),
+  ('E12', 'error',   'Variant ranges of a part leave a gap or overlap'),
   ('W01', 'warning', 'A longer pipe costs less than a shorter one'),
   ('W02', 'warning', 'A larger diameter costs less than a smaller one'),
   ('W03', 'warning', 'Extra spaces in a text field');
@@ -80,5 +92,6 @@ INSERT INTO check_def VALUES
 -- The catalog as delivered. No types, no constraints, no keys beyond the load order.
 CREATE TABLE part_staging (
   row_id INTEGER PRIMARY KEY,
-  sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur
+  sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur,
+  range_min, range_max
 );

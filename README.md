@@ -4,7 +4,7 @@ A small rule-based configurator that picks a chimney (flue) system for a given a
 
 **Live demo:** https://iljagerasimovs.github.io/Flue-configurator/
 
-The page always starts on a clean, working catalog. If you are curious how the catalog check behaves, there is an optional test catalog with 13 planted defects on the *Catalog check* tab. It is off by default and only for that purpose; see [The catalog check](#the-catalog-check).
+The page always starts on a clean, working catalog. If you are curious how the catalog check behaves, there is an optional test catalog with 15 planted defects on the *Catalog check* tab. It is off by default and only for that purpose; see [The catalog check](#the-catalog-check).
 
 The brand ("Fluewise") and the products are fictional and generated. The technical rules follow public standards and manufacturer documents where I found a source, and are marked as assumptions where I did not. See [Where the values come from](#where-the-values-come-from) and the [Disclaimer](#disclaimer).
 
@@ -21,9 +21,9 @@ This project asks the same question, *which flue system fits?*, as a data proble
 
 ## What it does
 
-1. You describe the job: appliance, outlet diameter, new flue or liner for an existing chimney, inside or on the facade, height in metres, offsets, and what matters most. Every question has a short explanation, so it also works for someone who has never seen a chimney. A glossary and a decoder for the product code (what `T600 N1 D V3 L50050 G75` means) are on the page.
-2. Fifteen rules run against every system. Thirteen of them accept or reject: a system that passes all of those is a match, and a system that fails shows the rules that stopped it, in plain words. Two Latvian rules only warn, so a match can carry a "check before you rely on this" note.
-3. For each match, the engine builds a parts list from the catalog: adapter, pipes, elbows, wall brackets, roof flashing, rain cap, a condensate drain for a condensing boiler, a lower support bracket for a liner taller than 15 m, and an inspection tee for solid-fuel flues taller than 7 m or with offsets.
+1. You describe the job: appliance, outlet diameter, new flue or liner for an existing chimney, inside or on the facade, height in metres, offsets, and what matters most. Two optional sections, the roof and the wall behind the flue, choose the right flashing and wall brackets and run the Latvian roof-height rule. Every question has a short explanation, so it also works for someone who has never seen a chimney. A glossary and a decoder for the product code (what `T600 N1 D V3 L50050 G75` means) are on the page.
+2. Sixteen rules run against every system. Thirteen of them accept or reject: a system that passes all of those is a match, and a system that fails shows the rules that stopped it, in plain words. Three Latvian rules only warn (clearance to combustibles, minimum flue size for solid fuel, and height above the roof), so a match can carry a "check before you rely on this" note.
+3. For each match, the engine builds a parts list from the catalog: adapter, pipes, elbows, wall brackets (chosen by the gap to the wall), roof flashing (chosen by roof pitch), rain cap, a condensate drain for a condensing boiler, a lower support bracket for a liner taller than 15 m, and an inspection tee for solid-fuel flues taller than 7 m or with offsets.
 4. Matches are ranked by your priority (lowest price, longest life, looks). The first one is drawn next to the form as a numbered section drawing in the style of a manufacturer's installation scheme: floor, wall, roof, brackets, flashing, cap and the base fittings, with a legend that says what each numbered part is and how many are needed. Small parts are drawn larger than their real size, and the drawing says so.
 5. You can download the parts list as CSV, or the whole request as JSON.
 6. The page is in English and Russian (switch at the top; the choice is remembered). A button resets every answer to the starting values.
@@ -33,12 +33,12 @@ This project asks the same question, *which flue system fits?*, as a data proble
 ```
 data/systems.json   what each system can do (fuels, temperature, diameters, limits)
 data/rules.json     appliances, thresholds and the text of every rule
-data/catalog.json   240 generated parts with SKU, EAN-13, price, weight
+data/catalog.json   372 generated parts with SKU, EAN-13, price, weight
 data/i18n/          interface texts and translations (en.json, ru.json)
         │
         ▼
 src/engine.js       rules → matching systems → parts list → ranking
-src/validate.js     13 checks over the catalog
+src/validate.js     15 checks over the catalog
 src/localize.js     applies a translation to the rule and system texts
         │
         ▼
@@ -84,9 +84,9 @@ Supports follow two limits taken from manufacturer manuals: at most 2 m between 
 
 ### The catalog check
 
-The configurator trusts the catalog, so the catalog gets checked. The validator runs 13 checks: required fields, duplicate SKUs and EANs, EAN-13 check digits, prices, unknown systems, diameters a system does not offer, temperature ratings that disagree with the system, missing parts for a diameter, implausible lengths, pipe and diameter price order, and stray whitespace.
+The configurator trusts the catalog, so the catalog gets checked. The validator runs 15 checks: required fields, duplicate SKUs and EANs, EAN-13 check digits, prices, unknown systems, diameters a system does not offer, temperature ratings that disagree with the system, missing parts for a diameter, implausible lengths, pipe and diameter price order, and stray whitespace. Two checks are for parts that come in variants: each variant row needs a usable range (E11), and the ranges of one part must cover the whole measurement with no gap and no overlap (E12). A flashing is made for a roof pitch from 0 to 50 degrees in four steps, and a wall bracket for a gap to the wall from 50 to 800 mm in five. If the 5 to 20 degree flashing is missing for one diameter, E12 says so, even though the system has other flashings.
 
-`data/catalog.dirty.json` is the clean catalog with 13 defects injected, one per check. It is a test fixture. The tests use it to prove that every check finds what it should, and the Catalog check tab offers it as an optional demo, for anyone who wants to see the check at work. Nobody has to: the configurator uses the clean catalog unless you switch. For a wood stove with a 150 mm outlet and a 6000 mm flue:
+`data/catalog.dirty.json` is the clean catalog with 15 defects injected, one per check. It is a test fixture. The tests use it to prove that every check finds what it should, and the Catalog check tab offers it as an optional demo, for anyone who wants to see the check at work. Nobody has to: the configurator uses the clean catalog unless you switch. For a wood stove with a 150 mm outlet and a 6000 mm flue:
 
 - With the clean catalog, two systems fit: the insulated twin-wall at €686.90 and the ceramic block at €1,286.70.
 - With the defective catalog, the ceramic system disappears (a rain cap is missing for Ø160 mm, so rule R12 rejects it) and the twin-wall drops to €617.30, because a wall bracket was entered at price 0.
@@ -95,7 +95,7 @@ The second one is the dangerous kind: nothing breaks, the quote is just wrong. T
 
 ```
 npm run validate         # clean catalog, exit code 0
-npm run validate:dirty   # 10 errors and 3 warnings, exit code 1 (usable in CI)
+npm run validate:dirty   # 12 errors and 3 warnings, exit code 1 (usable in CI)
 ```
 
 ### The database
@@ -104,8 +104,9 @@ npm run validate:dirty   # 10 errors and 3 warnings, exit code 1 (usable in CI)
 
 - The product model (systems, fuels, diameters, pipe lengths, places) is a set of normal tables, with keys and constraints.
 - The catalog goes into `part_staging` exactly as delivered. That table has no types and no constraints on purpose: a constraint would refuse a bad row at load time, and then no check could report it. The checks are queries.
-- Each of the 13 checks is a view. `v_finding` puts them together, with a template key and the values as JSON, the same keys the JavaScript validator uses.
+- Each of the 15 checks is a view. `v_finding` puts them together, with a template key and the values as JSON, the same keys the JavaScript validator uses.
 - `v_clean_catalog` is the view the configurator should read. It leaves out every row that an error points at, and holds back a whole system and diameter when the surviving rows no longer fill every part it needs. A wrong bracket price therefore cannot leave a kit without brackets. Warnings do not remove a row.
+- A variant that fails a check holds the whole set back too, since some roof pitch or wall gap would be left without a part. The ranges live in `variant_axis`, filled from `data/systems.json`.
 - `v_required_part` says which part types a system needs, and where: a flashing only inside, wall brackets for the places where the system uses them. It is derived from the product model, so there is no second list to keep in step.
 
 The tests check that SQL and JavaScript give the same findings (code, severity, SKU, template and values) on the clean and on the defective catalog. They also plant single defects with one `UPDATE` or `DELETE` on a fresh database and check that exactly the right check fires. This is where the defects live now; the page offers the defective catalog only as an optional demo.
@@ -127,7 +128,7 @@ Individual steps:
 ```
 npm run generate   # data/catalog.json and data/catalog.dirty.json
 npm test           # 58 tests (node:test); the 8 SQL tests need Node 22.13+
-npm run db         # build dist/flue.sqlite from data/ and run the 13 checks in SQL
+npm run db         # build dist/flue.sqlite from data/ and run the 15 checks in SQL
 npm run db:export  # also write the rows of the clean view to dist/catalog.from-sql.json
 npm run check      # fails on invisible characters and lookalike letters pasted into the files
 npm run build      # docs/data.js, docs/engine.js, docs/validate.js, docs/localize.js
@@ -174,11 +175,11 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 
 **Limits of what I found.** The Latvian rules above are quoted from the consolidated text on likumi.lv in force from 4 July 2026. A notified 2026 draft amendment would renumber point 54 as point 53, so check the official text before relying on a point number. The exception in point 48 ("unless the manufacturer states otherwise") belongs to a different table, the fire-safety distances inside masonry, so I do not treat a manufacturer's clearance as replacing the 100/300/200 mm distances of point 54. The tool shows a warning and leaves the question to the manufacturer and the fire service. Roof geometry is modelled only as far as the ridge rule needs it: a distance, two heights and a flat or pitched type, without the pitch angle, dormers or neighbouring buildings. The regulatory sources for heights and designations are otherwise mostly British, used here as a public reference. And a real configurator would read each product's declaration of performance instead of a generic class.
 
-**What the model does not do yet.** Every system records its standard and its element type (`chimney`, `liner` or `connecting_pipe`), and the clearance warning (R13) picks its reference from the element type. The catalog still has only system chimneys and liners, so the connecting pipe (EN 1856-2, single wall) is covered by a test and not by a product. Also missing from the parts list: storm collar, rigid roof brace kit above 1500 mm free height, spacer rings in a liner, the decorative plate and insulated opening where a flue crosses a floor or the roof, and the tee on the appliance connection. Real catalogs also vary flashing by roof pitch and wall brackets by distance from the wall, so a part is a matrix of variants, not one SKU per diameter. The pipe-length series stops at 1000 mm, although 1250 mm pipes exist, and the "inside" and "outside" kits differ only by the roof flashing, with one bracket spacing for both. The gas condensing boiler is accepted with Ø60 mm although the Latvian general minimum for gas is Ø80 mm: point 44 sends gas flues to the gas rules and the manufacturer, and the model follows the appliance data. Two values are for information only: the 175 cm² fireplace exception for small openings, and the ceramic system's two access points.
+**What the model does not do yet.** Every system records its standard and its element type (`chimney`, `liner` or `connecting_pipe`), and the clearance warning (R13) picks its reference from the element type. The catalog still has only system chimneys and liners, so the connecting pipe (EN 1856-2, single wall) is covered by a test and not by a product. Also missing from the parts list: storm collar, rigid roof brace kit above 1500 mm free height, spacer rings in a liner, the decorative plate and insulated opening where a flue crosses a floor or the roof, and the tee on the appliance connection. Flashings come in four pitch steps and brackets in five gap steps, as in a manufacturer's scheme, but the real wall supports are adjustable and come in more sizes than the five steps here, and no other part has variants. The pipe-length series stops at 1000 mm, although 1250 mm pipes exist, and the "inside" and "outside" kits differ only by the roof flashing, with one bracket spacing for both. The gas condensing boiler is accepted with Ø60 mm although the Latvian general minimum for gas is Ø80 mm: point 44 sends gas flues to the gas rules and the manufacturer, and the model follows the appliance data. Two values are for information only: the 175 cm² fireplace exception for small openings, and the ceramic system's two access points.
 
 ## Data notes
 
-- The catalog is generated by `scripts/generate-catalog.js` from `data/systems.json`. It is deterministic, so the same input always gives the same 240 rows.
+- The catalog is generated by `scripts/generate-catalog.js` from `data/systems.json`. It is deterministic, so the same input always gives the same 372 rows. Flashings and brackets get one row per variant, with `range_min` and `range_max` and a price factor per step (the usual variant has factor 1). SKUs end with the start of the range, for example `TT-FLASH-100-P20` for a roof of 20 to 35 degrees and `TT-BRACKET-100-R50` for a gap of 50 to 150 mm.
 - EANs use the GS1 prefix 200, which is reserved for internal use, so they can never match a real product.
 - `RULES_REVIEW.md` lists every technical value in one table for a domain expert to check. It is generated by `scripts/make-review-sheet.js`.
 
@@ -186,7 +187,6 @@ Designations such as `T600 N1 D V3 L50050 G75` follow the EN 1856-1 pattern: tem
 
 - Let the configurator read `v_clean_catalog` directly (for example through SQLite compiled to WebAssembly in the browser). Today the page reads the exported JSON, and CI checks that the export equals the committed catalog.
 - Move the rules and the appliances into the database as well. Only the product model and the catalog are tables for now.
-- Make the parts a matrix of variants (roof pitch for flashing, distance from the wall for brackets), so that a gap can exist for one pitch only.
 - Add Latvian. The architecture is ready (one more overlay file), but a translation I cannot check myself should be reviewed by a native speaker.
 - Replace the single height number with a short route (floors, roof pitch) and derive the height.
 

@@ -41,21 +41,29 @@ function round2(x) { return Math.round(x * 100) / 100; }
 const { requiredTypes: requiredTypesFor } = require('../src/validate');
 function requiredTypes(sys) { return requiredTypesFor(sys, systemsFile.systems); }
 
-function priceOf(sys, type, d, len) {
+function priceOf(sys, type, d, len, step) {
   let p = BASE_PRICE[type] * sys.price_multiplier * Math.pow(d / 100, 1.25);
   if (type === 'PIPE') p *= Math.pow(len / 1000, 0.85);
+  if (step) p *= step[2];
   return Math.max(0.5, round1(p));
 }
 
-function weightOf(sys, type, d, len) {
+function weightOf(sys, type, d, len, step) {
   const k = type === 'PIPE' ? len / 1000 : WEIGHT_K[type];
-  return Math.max(0.05, round2(sys.weight_factor * (d / 100) * k));
+  return Math.max(0.05, round2(sys.weight_factor * (d / 100) * k * (step ? step[2] : 1)));
 }
 
-function nameOf(sys, type, d, len) {
+const AXES = systemsFile.variant_axes || {};
+const VARIANT_TEXT = {
+  FLASH: (lo, hi) => `roof ${lo}–${hi}°`,
+  BRACKET: (lo, hi) => `gap ${lo}–${hi} mm`
+};
+const VARIANT_SKU = { FLASH: 'P', BRACKET: 'R' };
+
+function nameOf(sys, type, d, len, step) {
   if (type === 'PIPE') return `${sys.pipe_label} Ø${d} × ${len} mm`;
   const label = (sys.labels && sys.labels[type]) || GENERIC_LABELS[type];
-  return `${label} Ø${d}`;
+  return step ? `${label} Ø${d}, ${VARIANT_TEXT[type](step[0], step[1])}` : `${label} Ø${d}`;
 }
 
 const items = [];
@@ -67,23 +75,28 @@ for (const sys of systems()) {
         : type === 'START' ? [START_HEIGHT_MM]
         : type === 'CAP' ? [CAP_HEIGHT_MM]
         : [null];
-      for (const len of lengths) {
+      // a part with variants gets one row per step of its axis; the others get one row
+      const steps = AXES[type] ? AXES[type].steps : [null];
+      for (const len of lengths) for (const step of steps) {
         const sku = type === 'PIPE'
           ? `${sys.sku_prefix}-PIPE-${d}-${len}`
+          : step ? `${sys.sku_prefix}-${type}-${d}-${VARIANT_SKU[type]}${step[0]}`
           : `${sys.sku_prefix}-${type}-${d}`;
-        items.push({
+        const row = {
           sku,
           ean: ean13('200' + String(seq++).padStart(9, '0')),
           system_id: sys.id,
           part_type: type,
-          name: nameOf(sys, type, d, len),
+          name: nameOf(sys, type, d, len, step),
           diameter_mm: d,
           length_mm: len,
           material: sys.material.split(',')[0],
           max_temp_c: sys.max_flue_temp_c,
-          weight_kg: weightOf(sys, type, d, len),
-          price_eur: priceOf(sys, type, d, len)
-        });
+          weight_kg: weightOf(sys, type, d, len, step),
+          price_eur: priceOf(sys, type, d, len, step)
+        };
+        if (step) { row.range_min = step[0]; row.range_max = step[1]; }
+        items.push(row);
       }
     }
   }

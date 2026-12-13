@@ -5,8 +5,8 @@
   var D = window.FLUE_DATA;
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' };
-  var EMPTY_ROOF = { kind: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false };
+  var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -181,6 +181,7 @@
       choice('priority', R.priorities, inp.priority)));
 
     form.appendChild(roofSection());
+    form.appendChild(wallSection());
 
     if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); }
   }
@@ -188,10 +189,10 @@
   /** The optional roof block: a collapsed section, so the form stays short for people who skip it. */
   function roofSection() {
     var r = state.roof;
-    function num(id, name, label, hint, value) {
+    function num(id, name, label, hint, value, unit) {
       return h('div', { class: 'field' },
         h('label', { class: 'lbl', for: id }, h('span', null, label)),
-        h('div', { class: 'unit-wrap' }, h('input', { id: id, name: name, type: 'number', min: 0, max: 30, step: 0.01, value: value, inputmode: 'decimal' }), h('span', null, T('unit_m'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: id, name: name, type: 'number', min: 0, max: 30, step: 0.01, value: value, inputmode: 'decimal' }), h('span', null, unit || T('unit_m'))),
         h('p', { class: 'hint' }, hint));
     }
     var kinds = [['', 'roof_none'], ['pitched', 'roof_pitched'], ['flat', 'roof_flat']];
@@ -200,6 +201,7 @@
         h('label', { class: 'lbl', for: 'f-roof-kind' }, h('span', null, T('roof_kind'))),
         h('select', { id: 'f-roof-kind', name: 'roof_kind' }, kinds.map(function (k) { return h('option', { value: k[0], selected: k[0] === r.kind }, T(k[1])); })))];
     if (r.kind === 'pitched') {
+      inner.push(num('f-roof-p', 'roof_pitch', T('roof_pitch'), T('roof_pitch_hint'), r.pitch, T('unit_deg')));
       inner.push(num('f-roof-d', 'roof_distance', T('roof_ridge_distance'), T('roof_ridge_distance_hint'), r.distance));
       inner.push(num('f-roof-r', 'roof_ridge', T('roof_ridge_height'), T('roof_ridge_height_hint'), r.ridge));
     }
@@ -209,6 +211,27 @@
     if (state.roofOpen || r.kind) det.open = true;
     det.addEventListener('toggle', function () { state.roofOpen = det.open; });
     return det;
+  }
+
+  /** The optional wall block: the gap between the flue and the wall decides the size of the wall brackets. */
+  function wallSection() {
+    var det = h('details', { class: 'roof-block', id: 'wall-block' }, h('summary', null, T('q_wall')),
+      h('div', { class: 'inner' }, [h('p', { class: 'hint' }, T('q_wall_hint')),
+        h('div', { class: 'field' },
+          h('label', { class: 'lbl', for: 'f-wall' }, h('span', null, T('wall_gap'))),
+          h('div', { class: 'unit-wrap' }, h('input', { id: 'f-wall', name: 'wall_gap', type: 'number', min: 0, max: 2000, step: 10, value: state.wall, inputmode: 'numeric' }), h('span', null, T('unit_mm'))),
+          h('p', { class: 'hint' }, T('wall_gap_hint')))]));
+    if (state.wallOpen || state.wall !== '') det.open = true;
+    det.addEventListener('toggle', function () { state.wallOpen = det.open; });
+    return det;
+  }
+
+  /** What the engine gets from the roof and wall fields. Empty means "not given". */
+  function syncOptional() {
+    var r = state.roof;
+    state.input.roof = roofFromDraft();
+    state.input.roof_pitch_deg = r.kind === 'flat' ? 0 : (r.kind === 'pitched' && r.pitch !== '' ? Number(r.pitch) : null);
+    state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
   }
 
   /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
@@ -225,10 +248,11 @@
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
+    if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
-      var key = { roof_kind: 'kind', roof_distance: 'distance', roof_ridge: 'ridge', roof_surface: 'surface' }[t.name];
+      var key = { roof_kind: 'kind', roof_pitch: 'pitch', roof_distance: 'distance', roof_ridge: 'ridge', roof_surface: 'surface' }[t.name];
       state.roof[key] = t.value;
-      state.input.roof = roofFromDraft();
+      syncOptional();
       if (t.name === 'roof_kind') renderForm();
       var note = document.getElementById('roof-incomplete');
       if (note) note.hidden = !!state.input.roof;
@@ -250,7 +274,8 @@
   function lineName(l, sys, d) {
     if (state.lang === 'en') return l.name;
     if (l.part_type === 'PIPE') return cap(sys.pipe_label) + ' Ø' + d + ' × ' + l.length_mm + ' ' + T('unit_mm');
-    return partTitle(l.part_type, sys) + ' Ø' + d;
+    var variant = l.variant ? ', ' + FlueLocalize.fill(LZ.rules.messages['variant_' + l.part_type], l.variant) : '';
+    return partTitle(l.part_type, sys) + ' Ø' + d + variant;
   }
 
   // --- drawing ---------------------------------------------------------------
@@ -638,7 +663,12 @@
     var view = $('#view-qa');
     view.textContent = '';
     $('#qa-count').textContent = res.stats.errors + res.stats.warnings ? String(res.stats.errors + res.stats.warnings) : '';
-    var finding = function (i) { return LZ.findings[i.key] ? FlueLocalize.fill(LZ.findings[i.key], i.vars) : i.message; };
+    var finding = function (i) {
+      if (!LZ.findings[i.key]) return i.message;
+      var vars = i.vars;
+      if (state.lang === 'ru' && vars && vars.unit === ' mm') vars = Object.assign({}, vars, { unit: ' мм' });
+      return FlueLocalize.fill(LZ.findings[i.key], vars);
+    };
     var checkText = function (code) { return LZ.checks[code] || FlueValidate.CHECKS[code]; };
 
     var hit = {};
@@ -712,6 +742,8 @@
     state.input = Object.assign({}, DEFAULT_INPUT);
     state.roof = Object.assign({}, EMPTY_ROOF);
     state.roofOpen = false;
+    state.wall = '';
+    state.wallOpen = false;
     state.catalog = 'clean';
     state.selected = null;
     rebuildEngine();

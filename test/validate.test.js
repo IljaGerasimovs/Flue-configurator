@@ -23,17 +23,17 @@ test('the dirty catalog trips every check exactly once', () => {
   const r = validate(dirty, systems);
   const counts = {};
   r.issues.forEach((i) => { counts[i.code] = (counts[i.code] || 0) + 1; });
-  const expected = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'W01', 'W02', 'W03'];
+  const expected = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'W01', 'W02', 'W03'];
   assert.deepEqual(Object.keys(counts).sort(), expected);
   expected.forEach((c) => assert.equal(counts[c], 1, c + ' should be reported once'));
-  assert.equal(r.stats.errors, 10);
+  assert.equal(r.stats.errors, 12);
   assert.equal(r.stats.warnings, 3);
 });
 
 test('issues name the offending SKU', () => {
   const r = validate(dirty, systems);
   const by = (code) => r.issues.find((i) => i.code === code);
-  assert.equal(by('E04').sku, 'TT-BRACKET-150');
+  assert.equal(by('E04').sku, 'TT-BRACKET-150-R50');
   assert.equal(by('E07').sku, 'TT-PIPE-150-1000');
   assert.match(by('E08').message, /Ceramic Block Ø160: CAP/);
 });
@@ -50,4 +50,37 @@ test('removing a liner drain tee is a coverage gap for the liner, because the co
   rows.items = rows.items.filter((i) => i.sku !== 'LN-DRAIN-80');
   const r = validate(rows, systems);
   assert.ok(r.issues.some((i) => i.code === 'E08' && /DRAIN/.test(i.message)));
+});
+
+// ---- variants: ranges must be usable (E11) and tile the measurement (E12) -------------------
+const mutate = (fn) => { const c = JSON.parse(JSON.stringify(clean)); fn(c.items, (sku) => c.items.find((i) => i.sku === sku)); return c; };
+const codesOf = (c) => [...new Set(validate(c, systems).issues.map((i) => i.code))].sort();
+
+test('variant ranges: every way of getting one wrong is reported by E11 or E12, and only those', () => {
+  const cases = {
+    'range runs backwards': [(it, get) => { get('TT-FLASH-150-P20').range_min = 40; }, ['E11', 'E12']],
+    'range missing': [(it, get) => { get('TT-FLASH-150-P20').range_min = null; }, ['E11', 'E12']],
+    'range blank text': [(it, get) => { get('TT-FLASH-150-P20').range_max = ' '; }, ['E11', 'E12']],
+    'range written as text': [(it, get) => { get('TT-FLASH-150-P20').range_min = '20'; }, ['E11', 'E12']],
+    'range outside the measurement': [(it, get) => { get('TT-BRACKET-150-R550').range_max = 900; }, ['E11', 'E12']],
+    'a variant removed': [(it) => { it.splice(it.findIndex((i) => i.sku === 'TT-FLASH-130-P5'), 1); }, ['E12']],
+    'the first variant removed': [(it) => { it.splice(it.findIndex((i) => i.sku === 'TT-BRACKET-130-R50'), 1); }, ['E12']],
+    'the last variant removed': [(it) => { it.splice(it.findIndex((i) => i.sku === 'TT-FLASH-130-P35'), 1); }, ['E12']],
+    'two variants overlap': [(it, get) => { get('TT-FLASH-150-P5').range_min = 3; }, ['E12']],
+    'a hole between two variants': [(it, get) => { get('TT-FLASH-150-P20').range_min = 25; }, ['E12']],
+    'a range on a part that has no variants is not checked': [(it, get) => { get('TT-CAP-150').range_min = 'x'; }, []]
+  };
+  Object.keys(cases).forEach((name) => {
+    const [fn, expected] = cases[name];
+    assert.deepEqual(codesOf(mutate(fn)), expected, name);
+  });
+});
+
+test('E12 says where the gap is, in the unit of the measurement', () => {
+  const r = validate(mutate((it) => { it.splice(it.findIndex((i) => i.sku === 'TT-FLASH-130-P5'), 1); }), systems);
+  assert.equal(r.issues.length, 1);
+  assert.deepEqual(r.issues[0].vars, { system: 'Fluewise Twin 316L', d: 130, type: 'FLASH', from: 5, to: 20, unit: '°' });
+  assert.match(r.issues[0].message, /Ø130: FLASH has no variant for 5–20°/);
+  const g = validate(mutate((it) => { it.splice(it.findIndex((i) => i.sku === 'TT-BRACKET-130-R150'), 1); }), systems);
+  assert.match(g.issues[0].message, /BRACKET has no variant for 150–250 mm/);
 });
