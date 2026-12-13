@@ -67,7 +67,7 @@ test('every English text has a Russian counterpart, and Russian invents no place
   };
   // rules.json texts
   base.rules.appliances.forEach((a) => ['label', 'short', 'fuel_label'].forEach((k) => need('appliances.' + a.id + '.' + k, a[k], overlays.ru.appliances[a.id][k])));
-  [['tasks'], ['locations'], ['priorities']].forEach(([k]) => base.rules[k].forEach((x) => ['label', 'short'].forEach((f) => { if (x[f] !== undefined) need(k + '.' + x.id + '.' + f, x[f], overlays.ru[k][x.id][f]); })));
+  [['tasks'], ['locations'], ['connections'], ['priorities']].forEach(([k]) => base.rules[k].forEach((x) => ['label', 'short'].forEach((f) => { if (x[f] !== undefined) need(k + '.' + x.id + '.' + f, x[f], overlays.ru[k][x.id][f]); })));
   base.rules.rules.forEach((x) => ['label', 'pass', 'fail'].forEach((f) => need('rules.' + x.id + '.' + f, x[f], overlays.ru.rules[x.id][f])));
   base.rules.notices.forEach((x) => ['label', 'text'].forEach((f) => need('notices.' + x.id + '.' + f, x[f], overlays.ru.notices[x.id][f])));
   Object.keys(base.rules.messages).forEach((k) => need('messages.' + k, base.rules.messages[k], overlays.ru.messages[k]));
@@ -94,8 +94,8 @@ test('every English text has a Russian counterpart, and Russian invents no place
   assert.deepEqual(Object.keys(b).sort(), Object.keys(a).sort());
   Object.keys(a).forEach((k) => need('ui.' + k, a[k], b[k]));
   // extras (hints, plain texts) exist in both
-  const ea = L.leaves({ appliances: overlays.en.appliances, tasks: overlays.en.tasks, locations: overlays.en.locations, priorities: overlays.en.priorities, systems: overlays.en.systems });
-  const rb = L.leaves({ appliances: overlays.ru.appliances, tasks: overlays.ru.tasks, locations: overlays.ru.locations, priorities: overlays.ru.priorities, systems: overlays.ru.systems });
+  const ea = L.leaves({ appliances: overlays.en.appliances, tasks: overlays.en.tasks, locations: overlays.en.locations, connections: overlays.en.connections, priorities: overlays.en.priorities, systems: overlays.en.systems });
+  const rb = L.leaves({ appliances: overlays.ru.appliances, tasks: overlays.ru.tasks, locations: overlays.ru.locations, connections: overlays.ru.connections, priorities: overlays.ru.priorities, systems: overlays.ru.systems });
   Object.keys(ea).forEach((k) => assert.ok(k in rb, 'missing in ru.json: ' + k));
   assert.ok(en && ru);
 });

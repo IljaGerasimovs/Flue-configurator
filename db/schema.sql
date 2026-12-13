@@ -15,6 +15,7 @@ CREATE TABLE system (
   max_flue_temp_c        INTEGER NOT NULL,
   max_offset_pairs       INTEGER NOT NULL CHECK (max_offset_pairs >= 0),
   lower_support_above_mm INTEGER,                       -- NULL: no lower support bracket needed
+  side_tee INTEGER NOT NULL DEFAULT 0,                    -- 1: a tee joins an appliance outlet at the back or side to the flue
   crossings INTEGER NOT NULL DEFAULT 0,                  -- 1: needs plates where it crosses a wall or floor, and rafter and joist supports and a rain collar inside
   max_free_above_roof_mm INTEGER,                       -- NULL: no rigid roof brace kit; else needed above this height over the roof
   condensing_ok          INTEGER NOT NULL CHECK (condensing_ok IN (0, 1))

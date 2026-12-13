@@ -74,6 +74,7 @@
     var t = ['START', 'PIPE', 'BASE', 'CAP'];
     if (sys.locations.indexOf('inside') >= 0) t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
+    if (sys.side_tee) t.push('TEE');
     if (sys.max_free_above_roof_mm && sys.locations.indexOf('inside') >= 0) t.push('BRACE');
     // parts for the places where the flue crosses a floor, the roof or a wall
     if (sys.crossings) t.push('PLATE');

@@ -96,7 +96,8 @@
       "BRACE": "Two struts from the flue to the roof rafters. They stop the tall part above the roof from swaying in the wind.",
       "PLATE": "A plate in the opening of a wall or ceiling. It keeps the flue centred and away from anything that can burn.",
       "JOIST": "Fixes the flue to the rafters or joists where it passes a ceiling and the roof.",
-      "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it."
+      "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it.",
+      "TEE": "A T-piece at the bottom of the flue. It takes the horizontal outlet of the appliance and sends the smoke up."
     },
     "summary_none": "No system fits.",
     "summary_none_d": "The reasons are listed below.",
@@ -211,7 +212,9 @@
     "height_needed": "Enter the height of the flue, at least 1 m.",
     "floors": "Floors the flue passes through",
     "floors_hint": "Count the ceilings between the appliance and the roof. A single storey under the roof is 1. Used for a flue inside the building.",
-    "unit_floors": "floors"
+    "unit_floors": "floors",
+    "q_connection": "Where does the smoke leave the appliance?",
+    "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up, a collar on the back or side needs a 90° turn at the bottom."
   },
   "appliances": {
     "wood_stove": {
@@ -282,6 +285,14 @@
         "START": "base element with cleanout door",
         "BASE": "foundation plate"
       }
+    }
+  },
+  "connections": {
+    "top": {
+      "hint": "The flue goes straight up from the appliance."
+    },
+    "back": {
+      "hint": "The flue turns up through a tee at the bottom. For wood and coal the same tee is the cleaning access."
     }
   }
 }

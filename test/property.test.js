@@ -32,6 +32,7 @@ function randomInput(r) {
     priority: pick(r, R.priorities).id,
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
+    connection: r() < 0.5 ? 'top' : 'back',
     floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
     wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far']))
   };
@@ -115,6 +116,12 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       const hasBrace = kit.lines.some((l) => l.part_type === 'BRACE');
       const mustBrace = !!(res.input.roof && res.input.location === 'inside' && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
+
+      // an outlet at the back or side is joined by exactly one tee, and for solid fuel that tee is the cleaning access
+      const tees = kit.lines.filter((l) => l.part_type === 'TEE' || l.part_type === 'INSPECT').reduce((n, l) => n + l.qty, 0);
+      const joined = res.input.connection === 'back' && sys.side_tee;
+      assert.equal(kit.lines.filter((l) => l.part_type === 'TEE').length, joined && R.appliances.find((x) => x.id === res.input.appliance).fuel !== 'solid' && !kit.lines.some((l) => l.part_type === 'INSPECT') ? 1 : 0, 'plain tee only when joined without a cleaning tee: ' + where);
+      if (joined) assert.equal(tees, 1, 'one tee at the connection: ' + where);
 
       // plates and supports where the flue crosses floors and walls
       const qty = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);

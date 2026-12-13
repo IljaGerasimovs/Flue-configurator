@@ -38,7 +38,7 @@ Status is shown twice: for the class and diameter values, and for the minimum he
 | [ ] | Fluewise Liner 316L, natural draught | T600 N1 W V2 L50012 G | retrofit_liner | inside | solid, gas, oil | no | no | T600 | yes | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm | none |
 | [ ] | Fluewise Liner 316L, condensing (shares parts with liner-316) | T200 P1 W V2 L50012 O | retrofit_liner | inside | gas, oil | yes | yes | T200 | no | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm | fuels |
 | [ ] | Fluewise PP Condens | T120 H1 W2 O20 | new_build, retrofit_liner | inside, outside | gas, oil | yes | yes | T120 | no | 0 | 12000 | 2 | 10 | 60, 80, 100, 125 | max_height_mm, max_offset_pairs, joint_overlap_mm, outer_extra_mm | none |
-| [ ] | Fluewise Ceramic Block | T600 N1 G | new_build | inside | solid, gas, oil | no | no | T600 | yes | 40 | 12000 | 2 | 100 | 160, 180, 200 | max_height_mm, outer_extra_mm | none |
+| [ ] | Fluewise Ceramic Block | T600 N1 G | new_build | inside | solid, gas, oil | no | no | T600 | yes | 40 | 12000 | 2 | 100 | 160, 180, 200 | max_height_mm, outer_extra_mm, side_tee | none |
 
 ### Kit building per system
 

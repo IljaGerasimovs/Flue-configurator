@@ -4,7 +4,7 @@
 
   var D = window.FLUE_DATA;
   var LANGS = ['en', 'ru'];
-  var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' };
+  var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget', connection: 'top' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
   var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
@@ -149,22 +149,27 @@
       h('p', { class: 'hint' }, T('q_outlet_hint'))));
 
     form.appendChild(h('fieldset', { class: 'field' },
-      h('legend', null, stepTitle(3, T('q_task'))),
+      h('legend', null, stepTitle(3, T('q_connection'))),
+      choice('connection', R.connections, inp.connection),
+      h('p', { class: 'hint' }, T('q_connection_hint'))));
+
+    form.appendChild(h('fieldset', { class: 'field' },
+      h('legend', null, stepTitle(4, T('q_task'))),
       choice('task', R.tasks, inp.task)));
 
     form.appendChild(h('fieldset', { class: 'field' },
-      h('legend', null, stepTitle(4, T('q_location'))),
+      h('legend', null, stepTitle(5, T('q_location'))),
       choice('location', R.locations, retro ? 'inside' : inp.location, retro ? ['outside'] : null),
       retro ? h('p', { class: 'hint' }, T('q_location_retro')) : null));
 
     if (retro) {
       form.appendChild(h('div', { class: 'field' },
-        h('label', { class: 'lbl', for: 'f-shaft' }, stepTitle(5, T('q_shaft'))),
+        h('label', { class: 'lbl', for: 'f-shaft' }, stepTitle(6, T('q_shaft'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-shaft', name: 'shaft_mm', type: 'number', min: 80, max: 600, step: 5, value: inp.shaft_mm }), h('span', null, T('unit_mm'))),
         h('p', { class: 'hint' }, T('q_shaft_hint'))));
     }
 
-    var n = retro ? 6 : 5;
+    var n = retro ? 7 : 6;
     form.appendChild(h('div', { class: 'field' },
       h('label', { class: 'lbl', for: 'f-height' }, stepTitle(n, T('q_height'))),
       h('div', { class: 'unit-wrap' }, h('input', { id: 'f-height', name: 'height_m', type: 'number', min: 1, max: 20, step: 0.1, value: String(inp.height_mm / 1000), inputmode: 'decimal' }), h('span', null, T('unit_m'))),
@@ -276,7 +281,7 @@
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
+  var ORDER = ['START', 'BASE', 'TEE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     if (state.lang === 'en') return l.name;
@@ -481,6 +486,13 @@
       svg.appendChild(s('rect', { x: right, y: sY - 72, width: 16, height: 12, style: 'fill:var(--steel-2);' + stroke }));
       svg.appendChild(s('rect', { x: right + 16, y: sY - 74, width: 4, height: 16, style: 'fill:var(--ink);opacity:0.85' }));
       anchors.push({ type: 'INSPECT', ax: right + 20, ay: sY - 66, side: 'r' });
+    }
+    // appliance outlet at the back or side: a short horizontal pipe from the appliance into a tee at the foot of the flue
+    if (state.input.connection === 'back' && sys.side_tee) {
+      var ty = sY + startPx * 0.35;
+      svg.appendChild(s('rect', { x: cx - ow / 2 - 40, y: ty - 5, width: 40, height: 10, style: 'fill:var(--steel-2);' + stroke }));
+      svg.appendChild(s('rect', { x: cx - ow / 2 - 3, y: ty - 9, width: ow + 6, height: 18, rx: 2, style: 'fill:var(--steel-1);' + stroke }));
+      if (has('TEE')) anchors.push({ type: 'TEE', ax: cx - ow / 2 - 30, ay: ty - 5, side: 'l' });
     }
     anchors.push({ type: 'START', ax: style === 'liner' ? cx + 8 : right, ay: sY + startPx / 2, side: 'r' });
 

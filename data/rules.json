@@ -421,7 +421,10 @@
     "plate_note_outside": "Where the connection leaves the building through the wall.",
     "joist_note": "{n} in all: one at each ceiling the flue passes through and one at the roof.",
     "assumed_floors": "Counted for {n} floor between the appliance and the roof, the usual case. Fill in the number of floors to change it.",
-    "floors_invalid": "The number of floors must be a whole number from 0 to {max}. {value} was ignored and one floor was assumed."
+    "floors_invalid": "The number of floors must be a whole number from 0 to {max}. {value} was ignored and one floor was assumed.",
+    "tee_note": "The appliance outlet is at the back or side, so the flue turns up through a tee at the bottom.",
+    "tee_inspect_note": "The appliance outlet is at the back or side, so the flue turns up through this tee. Its removable cap is also the cleaning access.",
+    "tee_built_in_note": "The appliance outlet is at the back or side. The base element of this system takes the connection, so no separate tee is needed."
   },
   "part_types": {
     "START": "appliance adapter",
@@ -437,11 +440,24 @@
     "BRACE": "rigid roof brace kit",
     "PLATE": "square wall and ceiling plate",
     "JOIST": "rafter and joist support",
-    "COLLAR": "rain collar"
+    "COLLAR": "rain collar",
+    "TEE": "90° tee with adapter"
   },
   "element_labels": {
     "chimney": "a chimney system",
     "connecting_pipe": "a connecting flue pipe",
     "liner": "a liner"
-  }
+  },
+  "connections": [
+    {
+      "id": "top",
+      "label": "Out of the top",
+      "short": "the top"
+    },
+    {
+      "id": "back",
+      "label": "Out of the back or the side",
+      "short": "the back or side"
+    }
+  ]
 }

@@ -229,8 +229,21 @@
    "range_max": 800
   },
   {
-   "sku": "TT-BRACE-80",
+   "sku": "TT-TEE-80",
    "ean": "2000000000176",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø80",
+   "diameter_mm": 80,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 2.3,
+   "price_eur": 31
+  },
+  {
+   "sku": "TT-BRACE-80",
+   "ean": "2000000000183",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø80",
@@ -243,7 +256,7 @@
   },
   {
    "sku": "TT-PLATE-80",
-   "ean": "2000000000183",
+   "ean": "2000000000190",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø80",
@@ -256,7 +269,7 @@
   },
   {
    "sku": "TT-JOIST-80",
-   "ean": "2000000000190",
+   "ean": "2000000000206",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø80",
@@ -269,7 +282,7 @@
   },
   {
    "sku": "TT-COLLAR-80",
-   "ean": "2000000000206",
+   "ean": "2000000000213",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø80",
@@ -282,7 +295,7 @@
   },
   {
    "sku": "TT-ELBOW45-80",
-   "ean": "2000000000213",
+   "ean": "2000000000220",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø80",
@@ -295,7 +308,7 @@
   },
   {
    "sku": "TT-INSPECT-80",
-   "ean": "2000000000220",
+   "ean": "2000000000237",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø80",
@@ -308,7 +321,7 @@
   },
   {
    "sku": "TT-START-100",
-   "ean": "2000000000237",
+   "ean": "2000000000244",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø100",
@@ -321,7 +334,7 @@
   },
   {
    "sku": "TT-PIPE-100-1250",
-   "ean": "2000000000244",
+   "ean": "2000000000251",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø100 × 1250 mm",
@@ -334,7 +347,7 @@
   },
   {
    "sku": "TT-PIPE-100-1000",
-   "ean": "2000000000251",
+   "ean": "2000000000268",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø100 × 1000 mm",
@@ -347,7 +360,7 @@
   },
   {
    "sku": "TT-PIPE-100-500",
-   "ean": "2000000000268",
+   "ean": "2000000000275",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø100 × 500 mm",
@@ -360,7 +373,7 @@
   },
   {
    "sku": "TT-PIPE-100-250",
-   "ean": "2000000000275",
+   "ean": "2000000000282",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø100 × 250 mm",
@@ -373,7 +386,7 @@
   },
   {
    "sku": "TT-BASE-100",
-   "ean": "2000000000282",
+   "ean": "2000000000299",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø100",
@@ -386,7 +399,7 @@
   },
   {
    "sku": "TT-CAP-100",
-   "ean": "2000000000299",
+   "ean": "2000000000305",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø100",
@@ -399,7 +412,7 @@
   },
   {
    "sku": "TT-FLASH-100-P0",
-   "ean": "2000000000305",
+   "ean": "2000000000312",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 0–5°",
@@ -414,7 +427,7 @@
   },
   {
    "sku": "TT-FLASH-100-P5",
-   "ean": "2000000000312",
+   "ean": "2000000000329",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 5–20°",
@@ -429,7 +442,7 @@
   },
   {
    "sku": "TT-FLASH-100-P20",
-   "ean": "2000000000329",
+   "ean": "2000000000336",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 20–35°",
@@ -444,7 +457,7 @@
   },
   {
    "sku": "TT-FLASH-100-P35",
-   "ean": "2000000000336",
+   "ean": "2000000000343",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 35–50°",
@@ -459,7 +472,7 @@
   },
   {
    "sku": "TT-BRACKET-100-R50",
-   "ean": "2000000000343",
+   "ean": "2000000000350",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 50–150 mm",
@@ -474,7 +487,7 @@
   },
   {
    "sku": "TT-BRACKET-100-R150",
-   "ean": "2000000000350",
+   "ean": "2000000000367",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 150–250 mm",
@@ -489,7 +502,7 @@
   },
   {
    "sku": "TT-BRACKET-100-R250",
-   "ean": "2000000000367",
+   "ean": "2000000000374",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 250–350 mm",
@@ -504,7 +517,7 @@
   },
   {
    "sku": "TT-BRACKET-100-R350",
-   "ean": "2000000000374",
+   "ean": "2000000000381",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 350–550 mm",
@@ -519,7 +532,7 @@
   },
   {
    "sku": "TT-BRACKET-100-R550",
-   "ean": "2000000000381",
+   "ean": "2000000000398",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 550–800 mm",
@@ -533,8 +546,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-100",
+   "ean": "2000000000404",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø100",
+   "diameter_mm": 100,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 2.88,
+   "price_eur": 41
+  },
+  {
    "sku": "TT-BRACE-100",
-   "ean": "2000000000398",
+   "ean": "2000000000411",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø100",
@@ -547,7 +573,7 @@
   },
   {
    "sku": "TT-PLATE-100",
-   "ean": "2000000000404",
+   "ean": "2000000000428",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø100",
@@ -560,7 +586,7 @@
   },
   {
    "sku": "TT-JOIST-100",
-   "ean": "2000000000411",
+   "ean": "2000000000435",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø100",
@@ -573,7 +599,7 @@
   },
   {
    "sku": "TT-COLLAR-100",
-   "ean": "2000000000428",
+   "ean": "2000000000442",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø100",
@@ -586,7 +612,7 @@
   },
   {
    "sku": "TT-ELBOW45-100",
-   "ean": "2000000000435",
+   "ean": "2000000000459",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø100",
@@ -599,7 +625,7 @@
   },
   {
    "sku": "TT-INSPECT-100",
-   "ean": "2000000000442",
+   "ean": "2000000000466",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø100",
@@ -612,7 +638,7 @@
   },
   {
    "sku": "TT-START-130",
-   "ean": "2000000000459",
+   "ean": "2000000000473",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø130",
@@ -625,7 +651,7 @@
   },
   {
    "sku": "TT-PIPE-130-1250",
-   "ean": "2000000000466",
+   "ean": "2000000000480",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø130 × 1250 mm",
@@ -638,7 +664,7 @@
   },
   {
    "sku": "TT-PIPE-130-1000",
-   "ean": "2000000000473",
+   "ean": "2000000000497",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø130 × 1000 mm",
@@ -651,7 +677,7 @@
   },
   {
    "sku": "TT-PIPE-130-500",
-   "ean": "2000000000480",
+   "ean": "2000000000503",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø130 × 500 mm",
@@ -664,7 +690,7 @@
   },
   {
    "sku": "TT-PIPE-130-250",
-   "ean": "2000000000497",
+   "ean": "2000000000510",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø130 × 250 mm",
@@ -677,7 +703,7 @@
   },
   {
    "sku": "TT-BASE-130",
-   "ean": "2000000000503",
+   "ean": "2000000000527",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø130",
@@ -690,7 +716,7 @@
   },
   {
    "sku": "TT-CAP-130",
-   "ean": "2000000000510",
+   "ean": "2000000000534",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø130",
@@ -703,7 +729,7 @@
   },
   {
    "sku": "TT-FLASH-130-P0",
-   "ean": "2000000000527",
+   "ean": "2000000000541",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 0–5°",
@@ -718,7 +744,7 @@
   },
   {
    "sku": "TT-FLASH-130-P20",
-   "ean": "2000000000541",
+   "ean": "2000000000565",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 20–35°",
@@ -733,7 +759,7 @@
   },
   {
    "sku": "TT-FLASH-130-P35",
-   "ean": "2000000000558",
+   "ean": "2000000000572",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 35–50°",
@@ -748,7 +774,7 @@
   },
   {
    "sku": "TT-BRACKET-130-R50",
-   "ean": "2000000000565",
+   "ean": "2000000000589",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 50–150 mm",
@@ -763,7 +789,7 @@
   },
   {
    "sku": "TT-BRACKET-130-R150",
-   "ean": "2000000000572",
+   "ean": "2000000000596",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 150–250 mm",
@@ -778,7 +804,7 @@
   },
   {
    "sku": "TT-BRACKET-130-R250",
-   "ean": "2000000000589",
+   "ean": "2000000000602",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 250–350 mm",
@@ -793,7 +819,7 @@
   },
   {
    "sku": "TT-BRACKET-130-R350",
-   "ean": "2000000000596",
+   "ean": "2000000000619",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 350–550 mm",
@@ -808,7 +834,7 @@
   },
   {
    "sku": "TT-BRACKET-130-R550",
-   "ean": "2000000000602",
+   "ean": "2000000000626",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 550–800 mm",
@@ -822,8 +848,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-130",
+   "ean": "2000000000633",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø130",
+   "diameter_mm": 130,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 3.74,
+   "price_eur": 56.9
+  },
+  {
    "sku": "TT-BRACE-130",
-   "ean": "2000000000619",
+   "ean": "2000000000640",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø130",
@@ -836,7 +875,7 @@
   },
   {
    "sku": "TT-PLATE-130",
-   "ean": "2000000000626",
+   "ean": "2000000000657",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø130",
@@ -849,7 +888,7 @@
   },
   {
    "sku": "TT-JOIST-130",
-   "ean": "2000000000633",
+   "ean": "2000000000664",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø130",
@@ -862,7 +901,7 @@
   },
   {
    "sku": "TT-COLLAR-130",
-   "ean": "2000000000640",
+   "ean": "2000000000671",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø130",
@@ -875,7 +914,7 @@
   },
   {
    "sku": "TT-ELBOW45-130",
-   "ean": "2000000000657",
+   "ean": "2000000000688",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø130",
@@ -888,7 +927,7 @@
   },
   {
    "sku": "TT-INSPECT-130",
-   "ean": "2000000000664",
+   "ean": "2000000000695",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø130",
@@ -901,7 +940,7 @@
   },
   {
    "sku": "TT-START-150",
-   "ean": "2000000000671",
+   "ean": "2000000000701",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø150",
@@ -914,7 +953,7 @@
   },
   {
    "sku": "TT-PIPE-150-1250",
-   "ean": "2000000000688",
+   "ean": "2000000000718",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø150 × 1250 mm",
@@ -927,7 +966,7 @@
   },
   {
    "sku": "TT-PIPE-150-1000",
-   "ean": "2000000000695",
+   "ean": "2000000000725",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø150 × 1000 mm",
@@ -940,7 +979,7 @@
   },
   {
    "sku": "TT-PIPE-150-500",
-   "ean": "2000000000701",
+   "ean": "2000000000732",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø150 × 500 mm",
@@ -953,7 +992,7 @@
   },
   {
    "sku": "TT-PIPE-150-250",
-   "ean": "2000000000718",
+   "ean": "2000000000749",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø150 × 250 mm",
@@ -966,7 +1005,7 @@
   },
   {
    "sku": "TT-BASE-150",
-   "ean": "2000000000728",
+   "ean": "2000000000759",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø150",
@@ -979,7 +1018,7 @@
   },
   {
    "sku": "TT-CAP-150",
-   "ean": "2000000000732",
+   "ean": "2000000000763",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø150",
@@ -992,7 +1031,7 @@
   },
   {
    "sku": "TT-FLASH-150-P0",
-   "ean": "2000000000749",
+   "ean": "2000000000770",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 0–5°",
@@ -1007,7 +1046,7 @@
   },
   {
    "sku": "TT-FLASH-150-P5",
-   "ean": "2000000000756",
+   "ean": "2000000000787",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 5–20°",
@@ -1022,7 +1061,7 @@
   },
   {
    "sku": "TT-FLASH-150-P20",
-   "ean": "2000000000763",
+   "ean": "2000000000794",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 20–35°",
@@ -1037,7 +1076,7 @@
   },
   {
    "sku": "TT-FLASH-150-P35",
-   "ean": "2000000000770",
+   "ean": "2000000000800",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 35–50°",
@@ -1052,7 +1091,7 @@
   },
   {
    "sku": "TT-BRACKET-150-R50",
-   "ean": "2000000000787",
+   "ean": "2000000000817",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 50–150 mm",
@@ -1067,7 +1106,7 @@
   },
   {
    "sku": "TT-BRACKET-150-R150",
-   "ean": "2000000000794",
+   "ean": "2000000000824",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 150–250 mm",
@@ -1082,7 +1121,7 @@
   },
   {
    "sku": "TT-BRACKET-150-R250",
-   "ean": "2000000000800",
+   "ean": "2000000000831",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 250–350 mm",
@@ -1097,7 +1136,7 @@
   },
   {
    "sku": "TT-BRACKET-150-R350",
-   "ean": "2000000000817",
+   "ean": "2000000000848",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 350–550 mm",
@@ -1112,7 +1151,7 @@
   },
   {
    "sku": "TT-BRACKET-150-R550",
-   "ean": "2000000000824",
+   "ean": "2000000000855",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 550–800 mm",
@@ -1126,8 +1165,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-150",
+   "ean": "2000000000862",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø150",
+   "diameter_mm": 150,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 4.32,
+   "price_eur": 68.1
+  },
+  {
    "sku": "TT-BRACE-150",
-   "ean": "2000000000831",
+   "ean": "2000000000879",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø150",
@@ -1140,7 +1192,7 @@
   },
   {
    "sku": "TT-PLATE-150",
-   "ean": "2000000000848",
+   "ean": "2000000000886",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø150",
@@ -1153,7 +1205,7 @@
   },
   {
    "sku": "TT-JOIST-150",
-   "ean": "2000000000855",
+   "ean": "2000000000893",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø150",
@@ -1166,7 +1218,7 @@
   },
   {
    "sku": "TT-COLLAR-150",
-   "ean": "2000000000862",
+   "ean": "2000000000909",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø150",
@@ -1179,7 +1231,7 @@
   },
   {
    "sku": "TT-ELBOW45-150",
-   "ean": "2000000000879",
+   "ean": "2000000000916",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø150",
@@ -1192,7 +1244,7 @@
   },
   {
    "sku": "TT-INSPECT-150",
-   "ean": "2000000000886",
+   "ean": "2000000000923",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø150",
@@ -1205,7 +1257,7 @@
   },
   {
    "sku": "TT-START-180",
-   "ean": "2000000000893",
+   "ean": "2000000000930",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø180",
@@ -1218,7 +1270,7 @@
   },
   {
    "sku": "TT-PIPE-180-1250",
-   "ean": "2000000000909",
+   "ean": "2000000000947",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø180 × 1250 mm",
@@ -1231,7 +1283,7 @@
   },
   {
    "sku": "TT-PIPE-180-1000",
-   "ean": "2000000000916",
+   "ean": "2000000000954",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø180 × 1000 mm",
@@ -1244,7 +1296,7 @@
   },
   {
    "sku": "TT-PIPE-180-500",
-   "ean": "2000000000923",
+   "ean": "2000000000961",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø180 × 500 mm",
@@ -1257,7 +1309,7 @@
   },
   {
    "sku": "TT-PIPE-180-250",
-   "ean": "2000000000930",
+   "ean": "2000000000978",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø180 × 250 mm",
@@ -1270,7 +1322,7 @@
   },
   {
    "sku": "TT-BASE-180",
-   "ean": "2000000000947",
+   "ean": "2000000000985",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø180",
@@ -1283,7 +1335,7 @@
   },
   {
    "sku": "TT-CAP-180",
-   "ean": "2000000000954",
+   "ean": "2000000000992",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø180",
@@ -1296,7 +1348,7 @@
   },
   {
    "sku": "TT-FLASH-180-P0",
-   "ean": "2000000000961",
+   "ean": "2000000001005",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 0–5°",
@@ -1311,7 +1363,7 @@
   },
   {
    "sku": "TT-FLASH-180-P5",
-   "ean": "2000000000978",
+   "ean": "2000000001012",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 5–20°",
@@ -1326,7 +1378,7 @@
   },
   {
    "sku": "TT-FLASH-180-P20",
-   "ean": "2000000000985",
+   "ean": "2000000001029",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 20–35°",
@@ -1341,7 +1393,7 @@
   },
   {
    "sku": "TT-FLASH-180-P35",
-   "ean": "2000000000992",
+   "ean": "2000000001036",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 35–50°",
@@ -1356,7 +1408,7 @@
   },
   {
    "sku": "TT-BRACKET-180-R50",
-   "ean": "2000000001005",
+   "ean": "2000000001043",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 50–150 mm",
@@ -1371,7 +1423,7 @@
   },
   {
    "sku": "TT-BRACKET-180-R150",
-   "ean": "2000000001012",
+   "ean": "2000000001050",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 150–250 mm",
@@ -1386,7 +1438,7 @@
   },
   {
    "sku": "TT-BRACKET-180-R250",
-   "ean": "2000000001029",
+   "ean": "2000000001067",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 250–350 mm",
@@ -1401,7 +1453,7 @@
   },
   {
    "sku": "TT-BRACKET-180-R350",
-   "ean": "2000000001036",
+   "ean": "2000000001074",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 350–550 mm",
@@ -1416,7 +1468,7 @@
   },
   {
    "sku": "TT-BRACKET-180-R550",
-   "ean": "2000000001043",
+   "ean": "2000000001081",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 550–800 mm",
@@ -1430,8 +1482,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-180",
+   "ean": "2000000001098",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø180",
+   "diameter_mm": 180,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 5.18,
+   "price_eur": 85.5
+  },
+  {
    "sku": "TT-BRACE-180",
-   "ean": "2000000001050",
+   "ean": "2000000001104",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø180",
@@ -1444,7 +1509,7 @@
   },
   {
    "sku": "TT-PLATE-180",
-   "ean": "2000000001067",
+   "ean": "2000000001111",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø180",
@@ -1457,7 +1522,7 @@
   },
   {
    "sku": "TT-JOIST-180",
-   "ean": "2000000001074",
+   "ean": "2000000001128",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø180",
@@ -1470,7 +1535,7 @@
   },
   {
    "sku": "TT-COLLAR-180",
-   "ean": "2000000001081",
+   "ean": "2000000001135",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø180",
@@ -1483,7 +1548,7 @@
   },
   {
    "sku": "TT-ELBOW45-180",
-   "ean": "2000000001098",
+   "ean": "2000000001142",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø180",
@@ -1496,7 +1561,7 @@
   },
   {
    "sku": "TT-INSPECT-180",
-   "ean": "2000000001104",
+   "ean": "2000000001159",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø180",
@@ -1509,7 +1574,7 @@
   },
   {
    "sku": "TT-START-200",
-   "ean": "2000000001111",
+   "ean": "2000000001166",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø200",
@@ -1522,7 +1587,7 @@
   },
   {
    "sku": "TT-PIPE-200-1250",
-   "ean": "2000000001128",
+   "ean": "2000000001173",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø200 × 1250 mm",
@@ -1535,7 +1600,7 @@
   },
   {
    "sku": "TT-PIPE-200-1000",
-   "ean": "2000000001135",
+   "ean": "2000000001180",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø200 × 1000 mm",
@@ -1548,7 +1613,7 @@
   },
   {
    "sku": "TT-PIPE-200-500",
-   "ean": "2000000001142",
+   "ean": "2000000001197",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø200 × 500 mm",
@@ -1561,7 +1626,7 @@
   },
   {
    "sku": "TT-PIPE-200-250",
-   "ean": "2000000001159",
+   "ean": "2000000001203",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø200 × 250 mm",
@@ -1574,7 +1639,7 @@
   },
   {
    "sku": "TT-BASE-200",
-   "ean": "2000000001166",
+   "ean": "2000000001210",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø200",
@@ -1587,7 +1652,7 @@
   },
   {
    "sku": "TT-CAP-200",
-   "ean": "2000000001173",
+   "ean": "2000000001227",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø200",
@@ -1600,7 +1665,7 @@
   },
   {
    "sku": "TT-FLASH-200-P0",
-   "ean": "2000000001180",
+   "ean": "2000000001234",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 0–5°",
@@ -1615,7 +1680,7 @@
   },
   {
    "sku": "TT-FLASH-200-P5",
-   "ean": "2000000001197",
+   "ean": "2000000001241",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 5–20°",
@@ -1630,7 +1695,7 @@
   },
   {
    "sku": "TT-FLASH-200-P20",
-   "ean": "2000000001203",
+   "ean": "2000000001258",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 20–35°",
@@ -1645,7 +1710,7 @@
   },
   {
    "sku": "TT-FLASH-200-P35",
-   "ean": "2000000001210",
+   "ean": "2000000001265",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 35–50°",
@@ -1660,7 +1725,7 @@
   },
   {
    "sku": "TT-BRACKET-200-R50",
-   "ean": "2000000001227",
+   "ean": "2000000001272",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 50–150 mm",
@@ -1675,7 +1740,7 @@
   },
   {
    "sku": "TT-BRACKET-200-R150",
-   "ean": "2000000001234",
+   "ean": "2000000001289",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 150–250 mm",
@@ -1690,7 +1755,7 @@
   },
   {
    "sku": "TT-BRACKET-200-R250",
-   "ean": "2000000001241",
+   "ean": "2000000001296",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 250–350 mm",
@@ -1705,7 +1770,7 @@
   },
   {
    "sku": "TT-BRACKET-200-R350",
-   "ean": "2000000001258",
+   "ean": "2000000001302",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 350–550 mm",
@@ -1720,7 +1785,7 @@
   },
   {
    "sku": "TT-BRACKET-200-R550",
-   "ean": "2000000001265",
+   "ean": "2000000001319",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 550–800 mm",
@@ -1734,8 +1799,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-200",
+   "ean": "2000000001326",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø200",
+   "diameter_mm": 200,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 5.76,
+   "price_eur": 97.5
+  },
+  {
    "sku": "TT-BRACE-200",
-   "ean": "2000000001272",
+   "ean": "2000000001333",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø200",
@@ -1748,7 +1826,7 @@
   },
   {
    "sku": "TT-PLATE-200",
-   "ean": "2000000001289",
+   "ean": "2000000001340",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø200",
@@ -1761,7 +1839,7 @@
   },
   {
    "sku": "TT-JOIST-200",
-   "ean": "2000000001296",
+   "ean": "2000000001357",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø200",
@@ -1774,7 +1852,7 @@
   },
   {
    "sku": "TT-COLLAR-200",
-   "ean": "2000000001302",
+   "ean": "2000000001364",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø200",
@@ -1787,7 +1865,7 @@
   },
   {
    "sku": "TT-ELBOW45-200",
-   "ean": "2000000001319",
+   "ean": "2000000001371",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø200",
@@ -1800,7 +1878,7 @@
   },
   {
    "sku": "TT-INSPECT-200",
-   "ean": "2000000001326",
+   "ean": "2000000001388",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø200",
@@ -1813,7 +1891,7 @@
   },
   {
    "sku": "TT-START-250",
-   "ean": "2000000001333",
+   "ean": "2000000001395",
    "system_id": "twin-316",
    "part_type": "START",
    "name": "Appliance adapter Ø250",
@@ -1826,7 +1904,7 @@
   },
   {
    "sku": "TT-PIPE-250-1250",
-   "ean": "2000000001340",
+   "ean": "2000000001401",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø250 × 1250 mm",
@@ -1839,7 +1917,7 @@
   },
   {
    "sku": "TT-PIPE-250-1000",
-   "ean": "2000000001357",
+   "ean": "2000000001418",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø250 × 1000 mm",
@@ -1852,7 +1930,7 @@
   },
   {
    "sku": "TT-PIPE-250-500",
-   "ean": "2000000001364",
+   "ean": "2000000001425",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø250 × 500 mm",
@@ -1865,7 +1943,7 @@
   },
   {
    "sku": "TT-PIPE-250-250",
-   "ean": "2000000001371",
+   "ean": "2000000001432",
    "system_id": "twin-316",
    "part_type": "PIPE",
    "name": "Insulated pipe Ø250 × 250 mm",
@@ -1878,7 +1956,7 @@
   },
   {
    "sku": "TT-BASE-250",
-   "ean": "2000000001388",
+   "ean": "2000000001449",
    "system_id": "twin-316",
    "part_type": "BASE",
    "name": "Base support Ø250",
@@ -1891,7 +1969,7 @@
   },
   {
    "sku": "TT-CAP-250",
-   "ean": "2000000001395",
+   "ean": "2000000001456",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø250",
@@ -1904,7 +1982,7 @@
   },
   {
    "sku": "TT-FLASH-250-P0",
-   "ean": "2000000001401",
+   "ean": "2000000001463",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø250, roof 0–5°",
@@ -1919,7 +1997,7 @@
   },
   {
    "sku": "TT-FLASH-250-P5",
-   "ean": "2000000001418",
+   "ean": "2000000001470",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø250, roof 5–20°",
@@ -1934,7 +2012,7 @@
   },
   {
    "sku": "TT-FLASH-250-P20",
-   "ean": "2000000001425",
+   "ean": "2000000001487",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø250, roof 20–35°",
@@ -1949,7 +2027,7 @@
   },
   {
    "sku": "TT-FLASH-250-P35",
-   "ean": "2000000001432",
+   "ean": "2000000001494",
    "system_id": "twin-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø250, roof 35–50°",
@@ -1964,7 +2042,7 @@
   },
   {
    "sku": "TT-BRACKET-250-R50",
-   "ean": "2000000001449",
+   "ean": "2000000001500",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø250, gap 50–150 mm",
@@ -1979,7 +2057,7 @@
   },
   {
    "sku": "TT-BRACKET-250-R150",
-   "ean": "2000000001456",
+   "ean": "2000000001517",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø250, gap 150–250 mm",
@@ -1994,7 +2072,7 @@
   },
   {
    "sku": "TT-BRACKET-250-R250",
-   "ean": "2000000001463",
+   "ean": "2000000001524",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø250, gap 250–350 mm",
@@ -2009,7 +2087,7 @@
   },
   {
    "sku": "TT-BRACKET-250-R350",
-   "ean": "2000000001470",
+   "ean": "2000000001531",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø250, gap 350–550 mm",
@@ -2024,7 +2102,7 @@
   },
   {
    "sku": "TT-BRACKET-250-R550",
-   "ean": "2000000001487",
+   "ean": "2000000001548",
    "system_id": "twin-316",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø250, gap 550–800 mm",
@@ -2038,8 +2116,21 @@
    "range_max": 800
   },
   {
+   "sku": "TT-TEE-250",
+   "ean": "2000000001555",
+   "system_id": "twin-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø250",
+   "diameter_mm": 250,
+   "length_mm": null,
+   "material": "AISI 316L inner / AISI 304 outer",
+   "max_temp_c": 600,
+   "weight_kg": 7.2,
+   "price_eur": 128.9
+  },
+  {
    "sku": "TT-BRACE-250",
-   "ean": "2000000001494",
+   "ean": "2000000001562",
    "system_id": "twin-316",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø250",
@@ -2052,7 +2143,7 @@
   },
   {
    "sku": "TT-PLATE-250",
-   "ean": "2000000001500",
+   "ean": "2000000001579",
    "system_id": "twin-316",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø250",
@@ -2065,7 +2156,7 @@
   },
   {
    "sku": "TT-JOIST-250",
-   "ean": "2000000001517",
+   "ean": "2000000001586",
    "system_id": "twin-316",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø250",
@@ -2078,7 +2169,7 @@
   },
   {
    "sku": "TT-COLLAR-250",
-   "ean": "2000000001524",
+   "ean": "2000000001593",
    "system_id": "twin-316",
    "part_type": "COLLAR",
    "name": "Rain collar Ø250",
@@ -2091,7 +2182,7 @@
   },
   {
    "sku": "TT-ELBOW45-250",
-   "ean": "2000000001531",
+   "ean": "2000000001609",
    "system_id": "twin-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø250",
@@ -2104,7 +2195,7 @@
   },
   {
    "sku": "TT-INSPECT-250",
-   "ean": "2000000001548",
+   "ean": "2000000001616",
    "system_id": "twin-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø250",
@@ -2117,7 +2208,7 @@
   },
   {
    "sku": "TB-START-130",
-   "ean": "2000000001555",
+   "ean": "2000000001623",
    "system_id": "twin-black",
    "part_type": "START",
    "name": "Appliance adapter Ø130",
@@ -2130,7 +2221,7 @@
   },
   {
    "sku": "TB-PIPE-130-1250",
-   "ean": "2000000001562",
+   "ean": "2000000001630",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø130 × 1250 mm",
@@ -2143,7 +2234,7 @@
   },
   {
    "sku": "TB-PIPE-130-1000",
-   "ean": "2000000001579",
+   "ean": "2000000001647",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø130 × 1000 mm",
@@ -2156,7 +2247,7 @@
   },
   {
    "sku": "TB-PIPE-130-500",
-   "ean": "2000000001586",
+   "ean": "2000000001654",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø130 × 500 mm",
@@ -2169,7 +2260,7 @@
   },
   {
    "sku": "TB-PIPE-130-250",
-   "ean": "2000000001593",
+   "ean": "2000000001661",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø130 × 250 mm",
@@ -2182,7 +2273,7 @@
   },
   {
    "sku": "TB-BASE-130",
-   "ean": "2000000001609",
+   "ean": "2000000001678",
    "system_id": "twin-black",
    "part_type": "BASE",
    "name": "Base support Ø130",
@@ -2195,7 +2286,7 @@
   },
   {
    "sku": "TB-CAP-130",
-   "ean": "2000000001616",
+   "ean": "2000000001685",
    "system_id": "twin-black",
    "part_type": "CAP",
    "name": "Rain cap Ø130",
@@ -2208,7 +2299,7 @@
   },
   {
    "sku": "TB-FLASH-130-P0",
-   "ean": "2000000001623",
+   "ean": "2000000001692",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 0–5°",
@@ -2223,7 +2314,7 @@
   },
   {
    "sku": "TB-FLASH-130-P5",
-   "ean": "2000000001630",
+   "ean": "2000000001708",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 5–20°",
@@ -2238,7 +2329,7 @@
   },
   {
    "sku": "TB-FLASH-130-P20",
-   "ean": "2000000001647",
+   "ean": "2000000001715",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 20–35°",
@@ -2253,7 +2344,7 @@
   },
   {
    "sku": "TB-FLASH-130-P35",
-   "ean": "2000000001654",
+   "ean": "2000000001722",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø130, roof 35–50°",
@@ -2268,7 +2359,7 @@
   },
   {
    "sku": "TB-BRACKET-130-R50",
-   "ean": "2000000001661",
+   "ean": "2000000001739",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 50–150 mm",
@@ -2283,7 +2374,7 @@
   },
   {
    "sku": "TB-BRACKET-130-R150",
-   "ean": "2000000001678",
+   "ean": "2000000001746",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 150–250 mm",
@@ -2298,7 +2389,7 @@
   },
   {
    "sku": "TB-BRACKET-130-R250",
-   "ean": "2000000001685",
+   "ean": "2000000001753",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 250–350 mm",
@@ -2313,7 +2404,7 @@
   },
   {
    "sku": "TB-BRACKET-130-R350",
-   "ean": "2000000001692",
+   "ean": "2000000001760",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 350–550 mm",
@@ -2328,7 +2419,7 @@
   },
   {
    "sku": "TB-BRACKET-130-R550",
-   "ean": "2000000001708",
+   "ean": "2000000001777",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø130, gap 550–800 mm",
@@ -2342,8 +2433,21 @@
    "range_max": 800
   },
   {
+   "sku": "TB-TEE-130",
+   "ean": "2000000001784",
+   "system_id": "twin-black",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø130",
+   "diameter_mm": 130,
+   "length_mm": null,
+   "material": "AISI 316L inner / coated steel outer",
+   "max_temp_c": 450,
+   "weight_kg": 3.98,
+   "price_eur": 67.2
+  },
+  {
    "sku": "TB-BRACE-130",
-   "ean": "2000000001715",
+   "ean": "2000000001791",
    "system_id": "twin-black",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø130",
@@ -2356,7 +2460,7 @@
   },
   {
    "sku": "TB-PLATE-130",
-   "ean": "2000000001722",
+   "ean": "2000000001807",
    "system_id": "twin-black",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø130",
@@ -2369,7 +2473,7 @@
   },
   {
    "sku": "TB-JOIST-130",
-   "ean": "2000000001739",
+   "ean": "2000000001814",
    "system_id": "twin-black",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø130",
@@ -2382,7 +2486,7 @@
   },
   {
    "sku": "TB-COLLAR-130",
-   "ean": "2000000001746",
+   "ean": "2000000001821",
    "system_id": "twin-black",
    "part_type": "COLLAR",
    "name": "Rain collar Ø130",
@@ -2395,7 +2499,7 @@
   },
   {
    "sku": "TB-ELBOW45-130",
-   "ean": "2000000001753",
+   "ean": "2000000001838",
    "system_id": "twin-black",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø130",
@@ -2408,7 +2512,7 @@
   },
   {
    "sku": "TB-INSPECT-130",
-   "ean": "2000000001760",
+   "ean": "2000000001845",
    "system_id": "twin-black",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø130",
@@ -2421,7 +2525,7 @@
   },
   {
    "sku": "TB-START-150",
-   "ean": "2000000001777",
+   "ean": "2000000001852",
    "system_id": "twin-black",
    "part_type": "START",
    "name": "Appliance adapter Ø150",
@@ -2434,7 +2538,7 @@
   },
   {
    "sku": "TB-PIPE-150-1250",
-   "ean": "2000000001784",
+   "ean": "2000000001869",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø150 × 1250 mm",
@@ -2447,7 +2551,7 @@
   },
   {
    "sku": "TB-PIPE-150-1000",
-   "ean": "2000000001791",
+   "ean": "2000000001876",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø150 × 1000 mm",
@@ -2460,7 +2564,7 @@
   },
   {
    "sku": "TB-PIPE-150-500",
-   "ean": "2000000001807",
+   "ean": "2000000001883",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø150 × 500 mm",
@@ -2473,7 +2577,7 @@
   },
   {
    "sku": "TB-PIPE-150-250",
-   "ean": "2000000001814",
+   "ean": "2000000001890",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø150 × 250 mm",
@@ -2486,7 +2590,7 @@
   },
   {
    "sku": "TB-BASE-150",
-   "ean": "2000000001821",
+   "ean": "2000000001906",
    "system_id": "twin-black",
    "part_type": "BASE",
    "name": "Base support Ø150",
@@ -2499,7 +2603,7 @@
   },
   {
    "sku": "TB-CAP-150",
-   "ean": "2000000001838",
+   "ean": "2000000001913",
    "system_id": "twin-black",
    "part_type": "CAP",
    "name": "Rain cap Ø150",
@@ -2512,7 +2616,7 @@
   },
   {
    "sku": "TB-FLASH-150-P0",
-   "ean": "2000000001845",
+   "ean": "2000000001920",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 0–5°",
@@ -2527,7 +2631,7 @@
   },
   {
    "sku": "TB-FLASH-150-P5",
-   "ean": "2000000001852",
+   "ean": "2000000001937",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 5–20°",
@@ -2542,7 +2646,7 @@
   },
   {
    "sku": "TB-FLASH-150-P20",
-   "ean": "2000000001869",
+   "ean": "2000000001944",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 20–35°",
@@ -2557,7 +2661,7 @@
   },
   {
    "sku": "TB-FLASH-150-P35",
-   "ean": "2000000001876",
+   "ean": "2000000001951",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø150, roof 35–50°",
@@ -2572,7 +2676,7 @@
   },
   {
    "sku": "TB-BRACKET-150-R50",
-   "ean": "2000000001883",
+   "ean": "2000000001968",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 50–150 mm",
@@ -2587,7 +2691,7 @@
   },
   {
    "sku": "TB-BRACKET-150-R150",
-   "ean": "2000000001890",
+   "ean": "2000000001975",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 150–250 mm",
@@ -2602,7 +2706,7 @@
   },
   {
    "sku": "TB-BRACKET-150-R250",
-   "ean": "2000000001906",
+   "ean": "2000000001982",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 250–350 mm",
@@ -2617,7 +2721,7 @@
   },
   {
    "sku": "TB-BRACKET-150-R350",
-   "ean": "2000000001913",
+   "ean": "2000000001999",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 350–550 mm",
@@ -2632,7 +2736,7 @@
   },
   {
    "sku": "TB-BRACKET-150-R550",
-   "ean": "2000000001920",
+   "ean": "2000000002002",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø150, gap 550–800 mm",
@@ -2646,8 +2750,21 @@
    "range_max": 800
   },
   {
+   "sku": "TB-TEE-150",
+   "ean": "2000000002019",
+   "system_id": "twin-black",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø150",
+   "diameter_mm": 150,
+   "length_mm": null,
+   "material": "AISI 316L inner / coated steel outer",
+   "max_temp_c": 450,
+   "weight_kg": 4.59,
+   "price_eur": 80.3
+  },
+  {
    "sku": "TB-BRACE-150",
-   "ean": "2000000001937",
+   "ean": "2000000002026",
    "system_id": "twin-black",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø150",
@@ -2660,7 +2777,7 @@
   },
   {
    "sku": "TB-PLATE-150",
-   "ean": "2000000001944",
+   "ean": "2000000002033",
    "system_id": "twin-black",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø150",
@@ -2673,7 +2790,7 @@
   },
   {
    "sku": "TB-JOIST-150",
-   "ean": "2000000001951",
+   "ean": "2000000002040",
    "system_id": "twin-black",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø150",
@@ -2686,7 +2803,7 @@
   },
   {
    "sku": "TB-COLLAR-150",
-   "ean": "2000000001968",
+   "ean": "2000000002057",
    "system_id": "twin-black",
    "part_type": "COLLAR",
    "name": "Rain collar Ø150",
@@ -2699,7 +2816,7 @@
   },
   {
    "sku": "TB-ELBOW45-150",
-   "ean": "2000000001975",
+   "ean": "2000000002064",
    "system_id": "twin-black",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø150",
@@ -2712,7 +2829,7 @@
   },
   {
    "sku": "TB-INSPECT-150",
-   "ean": "2000000001982",
+   "ean": "2000000002071",
    "system_id": "twin-black",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø150",
@@ -2725,7 +2842,7 @@
   },
   {
    "sku": "TB-START-180",
-   "ean": "2000000001999",
+   "ean": "2000000002088",
    "system_id": "twin-black",
    "part_type": "START",
    "name": "Appliance adapter Ø180",
@@ -2738,7 +2855,7 @@
   },
   {
    "sku": "TB-PIPE-180-1250",
-   "ean": "2000000002002",
+   "ean": "2000000002095",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø180 × 1250 mm",
@@ -2751,7 +2868,7 @@
   },
   {
    "sku": "TB-PIPE-180-1000",
-   "ean": "2000000002019",
+   "ean": "2000000002101",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø180 × 1000 mm",
@@ -2764,7 +2881,7 @@
   },
   {
    "sku": "TB-PIPE-180-500",
-   "ean": "2000000002026",
+   "ean": "2000000002118",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø180 × 500 mm",
@@ -2777,7 +2894,7 @@
   },
   {
    "sku": "TB-PIPE-180-250",
-   "ean": "2000000002033",
+   "ean": "2000000002125",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø180 × 250 mm",
@@ -2790,7 +2907,7 @@
   },
   {
    "sku": "TB-BASE-180",
-   "ean": "2000000002040",
+   "ean": "2000000002132",
    "system_id": "twin-black",
    "part_type": "BASE",
    "name": "Base support Ø180",
@@ -2803,7 +2920,7 @@
   },
   {
    "sku": "TB-CAP-180",
-   "ean": "2000000002057",
+   "ean": "2000000002149",
    "system_id": "twin-black",
    "part_type": "CAP",
    "name": "Rain cap Ø180",
@@ -2816,7 +2933,7 @@
   },
   {
    "sku": "TB-FLASH-180-P0",
-   "ean": "2000000002064",
+   "ean": "2000000002156",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 0–5°",
@@ -2831,7 +2948,7 @@
   },
   {
    "sku": "TB-FLASH-180-P5",
-   "ean": "2000000002071",
+   "ean": "2000000002163",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 5–20°",
@@ -2846,7 +2963,7 @@
   },
   {
    "sku": "TB-FLASH-180-P20",
-   "ean": "2000000002088",
+   "ean": "2000000002170",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 20–35°",
@@ -2861,7 +2978,7 @@
   },
   {
    "sku": "TB-FLASH-180-P35",
-   "ean": "2000000002095",
+   "ean": "2000000002187",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 35–50°",
@@ -2876,7 +2993,7 @@
   },
   {
    "sku": "TB-BRACKET-180-R50",
-   "ean": "2000000002101",
+   "ean": "2000000002194",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 50–150 mm",
@@ -2891,7 +3008,7 @@
   },
   {
    "sku": "TB-BRACKET-180-R150",
-   "ean": "2000000002118",
+   "ean": "2000000002200",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 150–250 mm",
@@ -2906,7 +3023,7 @@
   },
   {
    "sku": "TB-BRACKET-180-R250",
-   "ean": "2000000002125",
+   "ean": "2000000002217",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 250–350 mm",
@@ -2921,7 +3038,7 @@
   },
   {
    "sku": "TB-BRACKET-180-R350",
-   "ean": "2000000002132",
+   "ean": "2000000002224",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 350–550 mm",
@@ -2936,7 +3053,7 @@
   },
   {
    "sku": "TB-BRACKET-180-R550",
-   "ean": "2000000002149",
+   "ean": "2000000002231",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø180, gap 550–800 mm",
@@ -2950,8 +3067,21 @@
    "range_max": 800
   },
   {
+   "sku": "TB-TEE-180",
+   "ean": "2000000002248",
+   "system_id": "twin-black",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø180",
+   "diameter_mm": 180,
+   "length_mm": null,
+   "material": "AISI 316L inner / coated steel outer",
+   "max_temp_c": 450,
+   "weight_kg": 5.51,
+   "price_eur": 100.9
+  },
+  {
    "sku": "TB-BRACE-180",
-   "ean": "2000000002156",
+   "ean": "2000000002255",
    "system_id": "twin-black",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø180",
@@ -2964,7 +3094,7 @@
   },
   {
    "sku": "TB-PLATE-180",
-   "ean": "2000000002163",
+   "ean": "2000000002262",
    "system_id": "twin-black",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø180",
@@ -2977,7 +3107,7 @@
   },
   {
    "sku": "TB-JOIST-180",
-   "ean": "2000000002170",
+   "ean": "2000000002279",
    "system_id": "twin-black",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø180",
@@ -2990,7 +3120,7 @@
   },
   {
    "sku": "TB-COLLAR-180",
-   "ean": "2000000002187",
+   "ean": "2000000002286",
    "system_id": "twin-black",
    "part_type": "COLLAR",
    "name": "Rain collar Ø180",
@@ -3003,7 +3133,7 @@
   },
   {
    "sku": "TB-ELBOW45-180",
-   "ean": "2000000002194",
+   "ean": "2000000002293",
    "system_id": "twin-black",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø180",
@@ -3016,7 +3146,7 @@
   },
   {
    "sku": "TB-INSPECT-180",
-   "ean": "2000000002200",
+   "ean": "2000000002309",
    "system_id": "twin-black",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø180",
@@ -3029,7 +3159,7 @@
   },
   {
    "sku": "TB-START-200",
-   "ean": "2000000002217",
+   "ean": "2000000002316",
    "system_id": "twin-black",
    "part_type": "START",
    "name": "Appliance adapter Ø200",
@@ -3042,7 +3172,7 @@
   },
   {
    "sku": "TB-PIPE-200-1250",
-   "ean": "2000000002224",
+   "ean": "2000000002323",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø200 × 1250 mm",
@@ -3055,7 +3185,7 @@
   },
   {
    "sku": "TB-PIPE-200-1000",
-   "ean": "2000000002231",
+   "ean": "2000000002330",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø200 × 1000 mm",
@@ -3068,7 +3198,7 @@
   },
   {
    "sku": "TB-PIPE-200-500",
-   "ean": "2000000002248",
+   "ean": "2000000002347",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø200 × 500 mm",
@@ -3081,7 +3211,7 @@
   },
   {
    "sku": "TB-PIPE-200-250",
-   "ean": "2000000002255",
+   "ean": "2000000002354",
    "system_id": "twin-black",
    "part_type": "PIPE",
    "name": "Black insulated pipe Ø200 × 250 mm",
@@ -3094,7 +3224,7 @@
   },
   {
    "sku": "TB-BASE-200",
-   "ean": "2000000002262",
+   "ean": "2000000002361",
    "system_id": "twin-black",
    "part_type": "BASE",
    "name": "Base support Ø200",
@@ -3107,7 +3237,7 @@
   },
   {
    "sku": "TB-CAP-200",
-   "ean": "2000000002279",
+   "ean": "2000000002378",
    "system_id": "twin-black",
    "part_type": "CAP",
    "name": "Rain cap Ø200",
@@ -3120,7 +3250,7 @@
   },
   {
    "sku": "TB-FLASH-200-P0",
-   "ean": "2000000002286",
+   "ean": "2000000002385",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 0–5°",
@@ -3135,7 +3265,7 @@
   },
   {
    "sku": "TB-FLASH-200-P5",
-   "ean": "2000000002293",
+   "ean": "2000000002392",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 5–20°",
@@ -3150,7 +3280,7 @@
   },
   {
    "sku": "TB-FLASH-200-P20",
-   "ean": "2000000002309",
+   "ean": "2000000002408",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 20–35°",
@@ -3165,7 +3295,7 @@
   },
   {
    "sku": "TB-FLASH-200-P35",
-   "ean": "2000000002316",
+   "ean": "2000000002415",
    "system_id": "twin-black",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 35–50°",
@@ -3180,7 +3310,7 @@
   },
   {
    "sku": "TB-BRACKET-200-R50",
-   "ean": "2000000002323",
+   "ean": "2000000002422",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 50–150 mm",
@@ -3195,7 +3325,7 @@
   },
   {
    "sku": "TB-BRACKET-200-R150",
-   "ean": "2000000002330",
+   "ean": "2000000002439",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 150–250 mm",
@@ -3210,7 +3340,7 @@
   },
   {
    "sku": "TB-BRACKET-200-R250",
-   "ean": "2000000002347",
+   "ean": "2000000002446",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 250–350 mm",
@@ -3225,7 +3355,7 @@
   },
   {
    "sku": "TB-BRACKET-200-R350",
-   "ean": "2000000002354",
+   "ean": "2000000002453",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 350–550 mm",
@@ -3240,7 +3370,7 @@
   },
   {
    "sku": "TB-BRACKET-200-R550",
-   "ean": "2000000002361",
+   "ean": "2000000002460",
    "system_id": "twin-black",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø200, gap 550–800 mm",
@@ -3254,8 +3384,21 @@
    "range_max": 800
   },
   {
+   "sku": "TB-TEE-200",
+   "ean": "2000000002477",
+   "system_id": "twin-black",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø200",
+   "diameter_mm": 200,
+   "length_mm": null,
+   "material": "AISI 316L inner / coated steel outer",
+   "max_temp_c": 450,
+   "weight_kg": 6.12,
+   "price_eur": 115.1
+  },
+  {
    "sku": "TB-BRACE-200",
-   "ean": "2000000002378",
+   "ean": "2000000002484",
    "system_id": "twin-black",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø200",
@@ -3268,7 +3411,7 @@
   },
   {
    "sku": "TB-PLATE-200",
-   "ean": "2000000002385",
+   "ean": "2000000002491",
    "system_id": "twin-black",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø200",
@@ -3281,7 +3424,7 @@
   },
   {
    "sku": "TB-JOIST-200",
-   "ean": "2000000002392",
+   "ean": "2000000002507",
    "system_id": "twin-black",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø200",
@@ -3294,7 +3437,7 @@
   },
   {
    "sku": "TB-COLLAR-200",
-   "ean": "2000000002408",
+   "ean": "2000000002514",
    "system_id": "twin-black",
    "part_type": "COLLAR",
    "name": "Rain collar Ø200",
@@ -3307,7 +3450,7 @@
   },
   {
    "sku": "TB-ELBOW45-200",
-   "ean": "2000000002415",
+   "ean": "2000000002521",
    "system_id": "twin-black",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø200",
@@ -3320,7 +3463,7 @@
   },
   {
    "sku": "TB-INSPECT-200",
-   "ean": "2000000002422",
+   "ean": "2000000002538",
    "system_id": "twin-black",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø200",
@@ -3333,7 +3476,7 @@
   },
   {
    "sku": "LN-START-80",
-   "ean": "2000000002439",
+   "ean": "2000000002545",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø80",
@@ -3346,7 +3489,7 @@
   },
   {
    "sku": "LN-PIPE-80-1000",
-   "ean": "2000000002446",
+   "ean": "2000000002552",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø80 × 1000 mm",
@@ -3359,7 +3502,7 @@
   },
   {
    "sku": "LN-PIPE-80-500",
-   "ean": "2000000002453",
+   "ean": "2000000002569",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø80 × 500 mm",
@@ -3372,7 +3515,7 @@
   },
   {
    "sku": "LN-PIPE-80-250",
-   "ean": "2000000002460",
+   "ean": "2000000002576",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø80 × 250 mm",
@@ -3385,7 +3528,7 @@
   },
   {
    "sku": "LN-BASE-80",
-   "ean": "2000000002477",
+   "ean": "2000000002583",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø80",
@@ -3398,7 +3541,7 @@
   },
   {
    "sku": "LN-CAP-80",
-   "ean": "2000000002484",
+   "ean": "2000000002590",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø80",
@@ -3411,7 +3554,7 @@
   },
   {
    "sku": "LN-FLASH-80-P0",
-   "ean": "2000000002491",
+   "ean": "2000000002606",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 0–5°",
@@ -3426,7 +3569,7 @@
   },
   {
    "sku": "LN-FLASH-80-P5",
-   "ean": "2000000002507",
+   "ean": "2000000002613",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 5–20°",
@@ -3441,7 +3584,7 @@
   },
   {
    "sku": "LN-FLASH-80-P20",
-   "ean": "2000000002514",
+   "ean": "2000000002620",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 20–35°",
@@ -3456,7 +3599,7 @@
   },
   {
    "sku": "LN-FLASH-80-P35",
-   "ean": "2000000002521",
+   "ean": "2000000002637",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 35–50°",
@@ -3470,8 +3613,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-80",
+   "ean": "2000000002644",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø80",
+   "diameter_mm": 80,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 0.86,
+   "price_eur": 26.4
+  },
+  {
    "sku": "LN-ELBOW45-80",
-   "ean": "2000000002538",
+   "ean": "2000000002651",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø80",
@@ -3484,7 +3640,7 @@
   },
   {
    "sku": "LN-DRAIN-80",
-   "ean": "2000000002545",
+   "ean": "2000000002668",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø80",
@@ -3497,7 +3653,7 @@
   },
   {
    "sku": "LN-SUPPORT-80",
-   "ean": "2000000002552",
+   "ean": "2000000002675",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø80",
@@ -3510,7 +3666,7 @@
   },
   {
    "sku": "LN-INSPECT-80",
-   "ean": "2000000002569",
+   "ean": "2000000002682",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø80",
@@ -3523,7 +3679,7 @@
   },
   {
    "sku": "LN-START-100",
-   "ean": "2000000002576",
+   "ean": "2000000002699",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø100",
@@ -3536,7 +3692,7 @@
   },
   {
    "sku": "LN-PIPE-100-1000",
-   "ean": "2000000002583",
+   "ean": "2000000002705",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø100 × 1000 mm",
@@ -3549,7 +3705,7 @@
   },
   {
    "sku": "LN-PIPE-100-500",
-   "ean": "2000000002590",
+   "ean": "2000000002712",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø100 × 500 mm",
@@ -3562,7 +3718,7 @@
   },
   {
    "sku": "LN-PIPE-100-250",
-   "ean": "2000000002606",
+   "ean": "2000000002729",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø100 × 250 mm",
@@ -3575,7 +3731,7 @@
   },
   {
    "sku": "LN-BASE-100",
-   "ean": "2000000002613",
+   "ean": "2000000002736",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø100",
@@ -3588,7 +3744,7 @@
   },
   {
    "sku": "LN-CAP-100",
-   "ean": "2000000002620",
+   "ean": "2000000002743",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø100",
@@ -3601,7 +3757,7 @@
   },
   {
    "sku": "LN-FLASH-100-P0",
-   "ean": "2000000002637",
+   "ean": "2000000002750",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 0–5°",
@@ -3616,7 +3772,7 @@
   },
   {
    "sku": "LN-FLASH-100-P5",
-   "ean": "2000000002644",
+   "ean": "2000000002767",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 5–20°",
@@ -3646,7 +3802,7 @@
   },
   {
    "sku": "LN-FLASH-100-P35",
-   "ean": "2000000002668",
+   "ean": "2000000002781",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 35–50°",
@@ -3660,8 +3816,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-100",
+   "ean": "2000000002798",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø100",
+   "diameter_mm": 100,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 1.08,
+   "price_eur": 34.9
+  },
+  {
    "sku": "LN-ELBOW45-100",
-   "ean": "2000000002675",
+   "ean": "2000000002804",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø100",
@@ -3674,7 +3843,7 @@
   },
   {
    "sku": "LN-DRAIN-100",
-   "ean": "2000000002682",
+   "ean": "2000000002811",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø100",
@@ -3687,7 +3856,7 @@
   },
   {
    "sku": "LN-SUPPORT-100",
-   "ean": "2000000002699",
+   "ean": "2000000002828",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø100",
@@ -3700,7 +3869,7 @@
   },
   {
    "sku": "LN-INSPECT-100",
-   "ean": "2000000002705",
+   "ean": "2000000002835",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø100",
@@ -3713,7 +3882,7 @@
   },
   {
    "sku": "LN-START-125",
-   "ean": "2000000002712",
+   "ean": "2000000002842",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø125",
@@ -3726,7 +3895,7 @@
   },
   {
    "sku": "LN-PIPE-125-1000",
-   "ean": "2000000002729",
+   "ean": "2000000002859",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø125 × 1000 mm",
@@ -3739,7 +3908,7 @@
   },
   {
    "sku": "LN-PIPE-125-500",
-   "ean": "2000000002736",
+   "ean": "2000000002866",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø125 × 500 mm",
@@ -3752,7 +3921,7 @@
   },
   {
    "sku": "LN-PIPE-125-250",
-   "ean": "2000000002743",
+   "ean": "2000000002873",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø125 × 250 mm",
@@ -3765,7 +3934,7 @@
   },
   {
    "sku": "LN-BASE-125",
-   "ean": "2000000002750",
+   "ean": "2000000002880",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø125",
@@ -3778,7 +3947,7 @@
   },
   {
    "sku": "LN-CAP-125",
-   "ean": "2000000002767",
+   "ean": "2000000002897",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø125",
@@ -3791,7 +3960,7 @@
   },
   {
    "sku": "LN-FLASH-125-P0",
-   "ean": "2000000002774",
+   "ean": "2000000002903",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 0–5°",
@@ -3806,7 +3975,7 @@
   },
   {
    "sku": "LN-FLASH-125-P5",
-   "ean": "2000000002781",
+   "ean": "2000000002910",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 5–20°",
@@ -3821,7 +3990,7 @@
   },
   {
    "sku": "LN-FLASH-125-P20",
-   "ean": "2000000002798",
+   "ean": "2000000002927",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 20–35°",
@@ -3836,7 +4005,7 @@
   },
   {
    "sku": "LN-FLASH-125-P35",
-   "ean": "2000000002804",
+   "ean": "2000000002934",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 35–50°",
@@ -3850,8 +4019,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-125",
+   "ean": "2000000002941",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø125",
+   "diameter_mm": 125,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 1.35,
+   "price_eur": 46.1
+  },
+  {
    "sku": "LN-ELBOW45-125",
-   "ean": "2000000002811",
+   "ean": "2000000002958",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø125",
@@ -3864,7 +4046,7 @@
   },
   {
    "sku": "LN-DRAIN-125",
-   "ean": "2000000002828",
+   "ean": "2000000002965",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø125",
@@ -3877,7 +4059,7 @@
   },
   {
    "sku": "LN-SUPPORT-125",
-   "ean": "2000000002835",
+   "ean": "2000000002972",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø125",
@@ -3890,7 +4072,7 @@
   },
   {
    "sku": "LN-INSPECT-125",
-   "ean": "2000000002842",
+   "ean": "2000000002989",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø125",
@@ -3903,7 +4085,7 @@
   },
   {
    "sku": "LN-START-155",
-   "ean": "2000000002859",
+   "ean": "2000000002996",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø155",
@@ -3916,7 +4098,7 @@
   },
   {
    "sku": "LN-PIPE-155-1000",
-   "ean": "2000000002866",
+   "ean": "2000000003009",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø155 × 1000 mm",
@@ -3929,7 +4111,7 @@
   },
   {
    "sku": "LN-PIPE-155-500",
-   "ean": "2000000002873",
+   "ean": "2000000003016",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø155 × 500 mm",
@@ -3942,7 +4124,7 @@
   },
   {
    "sku": "LN-PIPE-155-250",
-   "ean": "2000000002880",
+   "ean": "2000000003023",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø155 × 250 mm",
@@ -3955,7 +4137,7 @@
   },
   {
    "sku": "LN-BASE-155",
-   "ean": "2000000002897",
+   "ean": "2000000003030",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø155",
@@ -3968,7 +4150,7 @@
   },
   {
    "sku": "LN-CAP-155",
-   "ean": "2000000002903",
+   "ean": "2000000003047",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø155",
@@ -3981,7 +4163,7 @@
   },
   {
    "sku": "LN-FLASH-155-P0",
-   "ean": "2000000002910",
+   "ean": "2000000003054",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø155, roof 0–5°",
@@ -3996,7 +4178,7 @@
   },
   {
    "sku": "LN-FLASH-155-P5",
-   "ean": "2000000002927",
+   "ean": "2000000003061",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø155, roof 5–20°",
@@ -4011,7 +4193,7 @@
   },
   {
    "sku": "LN-FLASH-155-P20",
-   "ean": "2000000002798",
+   "ean": "2000000002927",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø155, roof 20–35°",
@@ -4026,7 +4208,7 @@
   },
   {
    "sku": "LN-FLASH-155-P35",
-   "ean": "2000000002941",
+   "ean": "2000000003085",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø155, roof 35–50°",
@@ -4040,8 +4222,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-155",
+   "ean": "2000000003092",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø155",
+   "diameter_mm": 155,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 1.67,
+   "price_eur": 60.3
+  },
+  {
    "sku": "LN-ELBOW45-155",
-   "ean": "2000000002958",
+   "ean": "2000000003108",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø155",
@@ -4054,7 +4249,7 @@
   },
   {
    "sku": "LN-DRAIN-155",
-   "ean": "2000000002965",
+   "ean": "2000000003115",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø155",
@@ -4067,7 +4262,7 @@
   },
   {
    "sku": "LN-SUPPORT-155",
-   "ean": "2000000002972",
+   "ean": "2000000003122",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø155",
@@ -4080,7 +4275,7 @@
   },
   {
    "sku": "LN-INSPECT-155",
-   "ean": "2000000002989",
+   "ean": "2000000003139",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø155",
@@ -4093,7 +4288,7 @@
   },
   {
    "sku": "LN-START-180",
-   "ean": "2000000002996",
+   "ean": "2000000003146",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø180",
@@ -4106,7 +4301,7 @@
   },
   {
    "sku": "LN-PIPE-180-1000",
-   "ean": "2000000003009",
+   "ean": "2000000003153",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø180 × 1000 mm",
@@ -4119,7 +4314,7 @@
   },
   {
    "sku": "LN-PIPE-180-500",
-   "ean": "2000000003016",
+   "ean": "2000000003160",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø180 × 500 mm",
@@ -4132,7 +4327,7 @@
   },
   {
    "sku": "LN-PIPE-180-250",
-   "ean": "2000000003023",
+   "ean": "2000000003177",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø180 × 250 mm",
@@ -4145,7 +4340,7 @@
   },
   {
    "sku": "LN-BASE-180",
-   "ean": "2000000003030",
+   "ean": "2000000003184",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø180",
@@ -4158,7 +4353,7 @@
   },
   {
    "sku": "LN-CAP-180",
-   "ean": "2000000003047",
+   "ean": "2000000003191",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø180",
@@ -4171,7 +4366,7 @@
   },
   {
    "sku": "LN-FLASH-180-P0",
-   "ean": "2000000003054",
+   "ean": "2000000003207",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 0–5°",
@@ -4186,7 +4381,7 @@
   },
   {
    "sku": "LN-FLASH-180-P5",
-   "ean": "2000000003061",
+   "ean": "2000000003214",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 5–20°",
@@ -4201,7 +4396,7 @@
   },
   {
    "sku": "LN-FLASH-180-P20",
-   "ean": "2000000003078",
+   "ean": "2000000003221",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 20–35°",
@@ -4216,7 +4411,7 @@
   },
   {
    "sku": "LN-FLASH-180-P35",
-   "ean": "2000000003085",
+   "ean": "2000000003238",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 35–50°",
@@ -4230,8 +4425,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-180",
+   "ean": "2000000003245",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø180",
+   "diameter_mm": 180,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 1.94,
+   "price_eur": 72.7
+  },
+  {
    "sku": "LN-ELBOW45-180",
-   "ean": "2000000003092",
+   "ean": "2000000003252",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø180",
@@ -4244,7 +4452,7 @@
   },
   {
    "sku": "LN-DRAIN-180",
-   "ean": "2000000003108",
+   "ean": "2000000003269",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø180",
@@ -4257,7 +4465,7 @@
   },
   {
    "sku": "LN-SUPPORT-180",
-   "ean": "2000000003115",
+   "ean": "2000000003276",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø180",
@@ -4270,7 +4478,7 @@
   },
   {
    "sku": "LN-INSPECT-180",
-   "ean": "2000000003122",
+   "ean": "2000000003283",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø180",
@@ -4283,7 +4491,7 @@
   },
   {
    "sku": "LN-START-200",
-   "ean": "2000000003139",
+   "ean": "2000000003290",
    "system_id": "liner-316",
    "part_type": "START",
    "name": "Appliance adapter Ø200",
@@ -4296,7 +4504,7 @@
   },
   {
    "sku": "LN-PIPE-200-1000",
-   "ean": "2000000003146",
+   "ean": "2000000003306",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø200 × 1000 mm",
@@ -4309,7 +4517,7 @@
   },
   {
    "sku": "LN-PIPE-200-500",
-   "ean": "2000000003153",
+   "ean": "2000000003313",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø200 × 500 mm",
@@ -4322,7 +4530,7 @@
   },
   {
    "sku": "LN-PIPE-200-250",
-   "ean": "2000000003160",
+   "ean": "2000000003320",
    "system_id": "liner-316",
    "part_type": "PIPE",
    "name": "Liner section Ø200 × 250 mm",
@@ -4335,7 +4543,7 @@
   },
   {
    "sku": "LN-BASE-200",
-   "ean": "2000000003177",
+   "ean": "2000000003337",
    "system_id": "liner-316",
    "part_type": "BASE",
    "name": "Base support Ø200",
@@ -4348,7 +4556,7 @@
   },
   {
    "sku": "LN-CAP-200",
-   "ean": "2000000003184",
+   "ean": "2000000003344",
    "system_id": "liner-316",
    "part_type": "CAP",
    "name": "Rain cap Ø200",
@@ -4361,7 +4569,7 @@
   },
   {
    "sku": "LN-FLASH-200-P0",
-   "ean": "2000000003191",
+   "ean": "2000000003351",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 0–5°",
@@ -4376,7 +4584,7 @@
   },
   {
    "sku": "LN-FLASH-200-P5",
-   "ean": "2000000003207",
+   "ean": "2000000003368",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 5–20°",
@@ -4391,7 +4599,7 @@
   },
   {
    "sku": "LN-FLASH-200-P20",
-   "ean": "2000000003214",
+   "ean": "2000000003375",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 20–35°",
@@ -4406,7 +4614,7 @@
   },
   {
    "sku": "LN-FLASH-200-P35",
-   "ean": "2000000003221",
+   "ean": "2000000003382",
    "system_id": "liner-316",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 35–50°",
@@ -4420,8 +4628,21 @@
    "range_max": 50
   },
   {
+   "sku": "LN-TEE-200",
+   "ean": "2000000003399",
+   "system_id": "liner-316",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø200",
+   "diameter_mm": 200,
+   "length_mm": null,
+   "material": "AISI 316L",
+   "max_temp_c": 600,
+   "weight_kg": 2.16,
+   "price_eur": 82.9
+  },
+  {
    "sku": "LN-ELBOW45-200",
-   "ean": "2000000003238",
+   "ean": "2000000003405",
    "system_id": "liner-316",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø200",
@@ -4434,7 +4655,7 @@
   },
   {
    "sku": "LN-DRAIN-200",
-   "ean": "2000000003245",
+   "ean": "2000000003412",
    "system_id": "liner-316",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø200",
@@ -4447,7 +4668,7 @@
   },
   {
    "sku": "LN-SUPPORT-200",
-   "ean": "2000000003252",
+   "ean": "2000000003429",
    "system_id": "liner-316",
    "part_type": "SUPPORT",
    "name": "Lower support bracket Ø200",
@@ -4460,7 +4681,7 @@
   },
   {
    "sku": "LN-INSPECT-200",
-   "ean": "2000000003269",
+   "ean": "2000000003436",
    "system_id": "liner-316",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø200",
@@ -4473,7 +4694,7 @@
   },
   {
    "sku": "PP-START-60",
-   "ean": "2000000003276",
+   "ean": "2000000003443",
    "system_id": "pp-condens",
    "part_type": "START",
    "name": "Appliance adapter Ø60",
@@ -4486,7 +4707,7 @@
   },
   {
    "sku": "PP-PIPE-60-1000",
-   "ean": "2000000003283",
+   "ean": "2000000003450",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø60 × 1000 mm",
@@ -4499,7 +4720,7 @@
   },
   {
    "sku": "PP-PIPE-60-500",
-   "ean": "2000000003290",
+   "ean": "2000000003467",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø60 × 500 mm",
@@ -4512,7 +4733,7 @@
   },
   {
    "sku": "PP-PIPE-60-250",
-   "ean": "2000000003306",
+   "ean": "2000000003474",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø60 × 250 mm",
@@ -4525,7 +4746,7 @@
   },
   {
    "sku": "PP-BASE-60",
-   "ean": "2000000003313",
+   "ean": "2000000003481",
    "system_id": "pp-condens",
    "part_type": "BASE",
    "name": "Base support Ø60",
@@ -4538,7 +4759,7 @@
   },
   {
    "sku": "PP-CAP-60",
-   "ean": "2000000003320",
+   "ean": "2000000003498",
    "system_id": "pp-condens",
    "part_type": "CAP",
    "name": "Rain cap Ø60",
@@ -4551,7 +4772,7 @@
   },
   {
    "sku": "PP-FLASH-60-P0",
-   "ean": "2000000003337",
+   "ean": "2000000003504",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø60, roof 0–5°",
@@ -4566,7 +4787,7 @@
   },
   {
    "sku": "PP-FLASH-60-P5",
-   "ean": "2000000003344",
+   "ean": "2000000003511",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø60, roof 5–20°",
@@ -4581,7 +4802,7 @@
   },
   {
    "sku": "PP-FLASH-60-P20",
-   "ean": "2000000003351",
+   "ean": "2000000003528",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø60, roof 20–35°",
@@ -4596,7 +4817,7 @@
   },
   {
    "sku": "PP-FLASH-60-P35",
-   "ean": "2000000003368",
+   "ean": "2000000003535",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø60, roof 35–50°",
@@ -4611,7 +4832,7 @@
   },
   {
    "sku": "PP-BRACKET-60-R50",
-   "ean": "2000000003375",
+   "ean": "2000000003542",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø60, gap 50–150 mm",
@@ -4626,7 +4847,7 @@
   },
   {
    "sku": "PP-BRACKET-60-R150",
-   "ean": "2000000003382",
+   "ean": "2000000003559",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø60, gap 150–250 mm",
@@ -4641,7 +4862,7 @@
   },
   {
    "sku": "PP-BRACKET-60-R250",
-   "ean": "2000000003399",
+   "ean": "2000000003566",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø60, gap 250–350 mm",
@@ -4656,7 +4877,7 @@
   },
   {
    "sku": "PP-BRACKET-60-R350",
-   "ean": "2000000003405",
+   "ean": "2000000003573",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø60, gap 350–550 mm",
@@ -4671,7 +4892,7 @@
   },
   {
    "sku": "PP-BRACKET-60-R550",
-   "ean": "2000000003412",
+   "ean": "2000000003580",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø60, gap 550–800 mm",
@@ -4685,8 +4906,21 @@
    "range_max": 800
   },
   {
+   "sku": "PP-TEE-60",
+   "ean": "2000000003597",
+   "system_id": "pp-condens",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø60",
+   "diameter_mm": 60,
+   "length_mm": null,
+   "material": "Polypropylene (PP)",
+   "max_temp_c": 120,
+   "weight_kg": 0.27,
+   "price_eur": 7.6
+  },
+  {
    "sku": "PP-BRACE-60",
-   "ean": "2000000003429",
+   "ean": "2000000003603",
    "system_id": "pp-condens",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø60",
@@ -4699,7 +4933,7 @@
   },
   {
    "sku": "PP-PLATE-60",
-   "ean": "2000000003436",
+   "ean": "2000000003610",
    "system_id": "pp-condens",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø60",
@@ -4712,7 +4946,7 @@
   },
   {
    "sku": "PP-JOIST-60",
-   "ean": "2000000003443",
+   "ean": "2000000003627",
    "system_id": "pp-condens",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø60",
@@ -4725,7 +4959,7 @@
   },
   {
    "sku": "PP-COLLAR-60",
-   "ean": "2000000003450",
+   "ean": "2000000003634",
    "system_id": "pp-condens",
    "part_type": "COLLAR",
    "name": "Rain collar Ø60",
@@ -4738,7 +4972,7 @@
   },
   {
    "sku": "PP-ELBOW45-60",
-   "ean": "2000000003467",
+   "ean": "2000000003641",
    "system_id": "pp-condens",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø60",
@@ -4751,7 +4985,7 @@
   },
   {
    "sku": "PP-DRAIN-60",
-   "ean": "2000000003474",
+   "ean": "2000000003658",
    "system_id": "pp-condens",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø60",
@@ -4764,7 +4998,7 @@
   },
   {
    "sku": "PP-START-80",
-   "ean": "2000000003481",
+   "ean": "2000000003665",
    "system_id": "pp-condens",
    "part_type": "START",
    "name": "Appliance adapter Ø80",
@@ -4777,7 +5011,7 @@
   },
   {
    "sku": "PP-PIPE-80-1000",
-   "ean": "2000000003498",
+   "ean": "2000000003672",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø80 × 1000 mm",
@@ -4790,7 +5024,7 @@
   },
   {
    "sku": "PP-PIPE-80-500",
-   "ean": "2000000003504",
+   "ean": "2000000003689",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø80 × 500 mm",
@@ -4803,7 +5037,7 @@
   },
   {
    "sku": "PP-PIPE-80-250",
-   "ean": "2000000003511",
+   "ean": "2000000003696",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø80 × 250 mm",
@@ -4816,7 +5050,7 @@
   },
   {
    "sku": "PP-BASE-80",
-   "ean": "2000000003528",
+   "ean": "2000000003702",
    "system_id": "pp-condens",
    "part_type": "BASE",
    "name": "Base support Ø80",
@@ -4829,7 +5063,7 @@
   },
   {
    "sku": "PP-CAP-80",
-   "ean": "2000000003535",
+   "ean": "2000000003719",
    "system_id": "pp-condens",
    "part_type": "CAP",
    "name": "Rain cap Ø80",
@@ -4842,7 +5076,7 @@
   },
   {
    "sku": "PP-FLASH-80-P0",
-   "ean": "2000000003542",
+   "ean": "2000000003726",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 0–5°",
@@ -4857,7 +5091,7 @@
   },
   {
    "sku": "PP-FLASH-80-P5",
-   "ean": "2000000003559",
+   "ean": "2000000003733",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 5–20°",
@@ -4872,7 +5106,7 @@
   },
   {
    "sku": "PP-FLASH-80-P20",
-   "ean": "2000000003566",
+   "ean": "2000000003740",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 20–35°",
@@ -4887,7 +5121,7 @@
   },
   {
    "sku": "PP-FLASH-80-P35",
-   "ean": "2000000003573",
+   "ean": "2000000003757",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø80, roof 35–50°",
@@ -4902,7 +5136,7 @@
   },
   {
    "sku": "PP-BRACKET-80-R50",
-   "ean": "2000000003580",
+   "ean": "2000000003764",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø80, gap 50–150 mm",
@@ -4917,7 +5151,7 @@
   },
   {
    "sku": "PP-BRACKET-80-R150",
-   "ean": "2000000003597",
+   "ean": "2000000003771",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø80, gap 150–250 mm",
@@ -4932,7 +5166,7 @@
   },
   {
    "sku": "PP-BRACKET-80-R250",
-   "ean": "2000000003603",
+   "ean": "2000000003788",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø80, gap 250–350 mm",
@@ -4947,7 +5181,7 @@
   },
   {
    "sku": "PP-BRACKET-80-R350",
-   "ean": "2000000003610",
+   "ean": "2000000003795",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø80, gap 350–550 mm",
@@ -4962,7 +5196,7 @@
   },
   {
    "sku": "PP-BRACKET-80-R550",
-   "ean": "2000000003627",
+   "ean": "2000000003801",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø80, gap 550–800 mm",
@@ -4976,8 +5210,21 @@
    "range_max": 800
   },
   {
+   "sku": "PP-TEE-80",
+   "ean": "2000000003818",
+   "system_id": "pp-condens",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø80",
+   "diameter_mm": 80,
+   "length_mm": null,
+   "material": "Polypropylene (PP)",
+   "max_temp_c": 120,
+   "weight_kg": 0.36,
+   "price_eur": 10.9
+  },
+  {
    "sku": "PP-BRACE-80",
-   "ean": "2000000003634",
+   "ean": "2000000003825",
    "system_id": "pp-condens",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø80",
@@ -4990,7 +5237,7 @@
   },
   {
    "sku": "PP-PLATE-80",
-   "ean": "2000000003641",
+   "ean": "2000000003832",
    "system_id": "pp-condens",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø80",
@@ -5003,7 +5250,7 @@
   },
   {
    "sku": "PP-JOIST-80",
-   "ean": "2000000003658",
+   "ean": "2000000003849",
    "system_id": "pp-condens",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø80",
@@ -5016,7 +5263,7 @@
   },
   {
    "sku": "PP-COLLAR-80",
-   "ean": "2000000003665",
+   "ean": "2000000003856",
    "system_id": "pp-condens",
    "part_type": "COLLAR",
    "name": "Rain collar Ø80",
@@ -5029,7 +5276,7 @@
   },
   {
    "sku": "PP-ELBOW45-80",
-   "ean": "2000000003672",
+   "ean": "2000000003863",
    "system_id": "pp-condens",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø80",
@@ -5042,7 +5289,7 @@
   },
   {
    "sku": "PP-DRAIN-80",
-   "ean": "2000000003689",
+   "ean": "2000000003870",
    "system_id": "pp-condens",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø80",
@@ -5055,7 +5302,7 @@
   },
   {
    "sku": "PP-START-100",
-   "ean": "2000000003696",
+   "ean": "2000000003887",
    "system_id": "pp-condens",
    "part_type": "START",
    "name": "Appliance adapter Ø100",
@@ -5068,7 +5315,7 @@
   },
   {
    "sku": "PP-PIPE-100-1000",
-   "ean": "2000000003702",
+   "ean": "2000000003894",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø100 × 1000 mm",
@@ -5081,7 +5328,7 @@
   },
   {
    "sku": "PP-PIPE-100-500",
-   "ean": "2000000003719",
+   "ean": "2000000003900",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø100 × 500 mm",
@@ -5094,7 +5341,7 @@
   },
   {
    "sku": "PP-PIPE-100-250",
-   "ean": "2000000003726",
+   "ean": "2000000003917",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø100 × 250 mm",
@@ -5107,7 +5354,7 @@
   },
   {
    "sku": "PP-BASE-100",
-   "ean": "2000000003733",
+   "ean": "2000000003924",
    "system_id": "pp-condens",
    "part_type": "BASE",
    "name": "Base support Ø100",
@@ -5120,7 +5367,7 @@
   },
   {
    "sku": "PP-CAP-100",
-   "ean": "2000000003740",
+   "ean": "2000000003931",
    "system_id": "pp-condens",
    "part_type": "CAP",
    "name": " Rain cap  Ø100 ",
@@ -5133,7 +5380,7 @@
   },
   {
    "sku": "PP-FLASH-100-P0",
-   "ean": "2000000003757",
+   "ean": "2000000003948",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 0–5°",
@@ -5148,7 +5395,7 @@
   },
   {
    "sku": "PP-FLASH-100-P5",
-   "ean": "2000000003764",
+   "ean": "2000000003955",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 5–20°",
@@ -5163,7 +5410,7 @@
   },
   {
    "sku": "PP-FLASH-100-P20",
-   "ean": "2000000003771",
+   "ean": "2000000003962",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 20–35°",
@@ -5178,7 +5425,7 @@
   },
   {
    "sku": "PP-FLASH-100-P35",
-   "ean": "2000000003788",
+   "ean": "2000000003979",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø100, roof 35–50°",
@@ -5193,7 +5440,7 @@
   },
   {
    "sku": "PP-BRACKET-100-R50",
-   "ean": "2000000003795",
+   "ean": "2000000003986",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 50–150 mm",
@@ -5208,7 +5455,7 @@
   },
   {
    "sku": "PP-BRACKET-100-R150",
-   "ean": "2000000003801",
+   "ean": "2000000003993",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 150–250 mm",
@@ -5223,7 +5470,7 @@
   },
   {
    "sku": "PP-BRACKET-100-R250",
-   "ean": "2000000003818",
+   "ean": "2000000004006",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 250–350 mm",
@@ -5238,7 +5485,7 @@
   },
   {
    "sku": "PP-BRACKET-100-R350",
-   "ean": "2000000003825",
+   "ean": "2000000004013",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 350–550 mm",
@@ -5253,7 +5500,7 @@
   },
   {
    "sku": "PP-BRACKET-100-R550",
-   "ean": "2000000003832",
+   "ean": "2000000004020",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø100, gap 550–800 mm",
@@ -5267,8 +5514,21 @@
    "range_max": 800
   },
   {
+   "sku": "PP-TEE-100",
+   "ean": "2000000004037",
+   "system_id": "pp-condens",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø100",
+   "diameter_mm": 100,
+   "length_mm": null,
+   "material": "Polypropylene (PP)",
+   "max_temp_c": 120,
+   "weight_kg": 0.45,
+   "price_eur": 14.4
+  },
+  {
    "sku": "PP-BRACE-100",
-   "ean": "2000000003849",
+   "ean": "2000000004044",
    "system_id": "pp-condens",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø100",
@@ -5281,7 +5541,7 @@
   },
   {
    "sku": "PP-PLATE-100",
-   "ean": "2000000003856",
+   "ean": "2000000004051",
    "system_id": "pp-condens",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø100",
@@ -5294,7 +5554,7 @@
   },
   {
    "sku": "PP-JOIST-100",
-   "ean": "2000000003863",
+   "ean": "2000000004068",
    "system_id": "pp-condens",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø100",
@@ -5307,7 +5567,7 @@
   },
   {
    "sku": "PP-COLLAR-100",
-   "ean": "2000000003870",
+   "ean": "2000000004075",
    "system_id": "pp-condens",
    "part_type": "COLLAR",
    "name": "Rain collar Ø100",
@@ -5320,7 +5580,7 @@
   },
   {
    "sku": "PP-ELBOW45-100",
-   "ean": "2000000003887",
+   "ean": "2000000004082",
    "system_id": "pp-condens",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø100",
@@ -5333,7 +5593,7 @@
   },
   {
    "sku": "PP-DRAIN-100",
-   "ean": "2000000003894",
+   "ean": "2000000004099",
    "system_id": "pp-condens",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø100",
@@ -5346,7 +5606,7 @@
   },
   {
    "sku": "PP-START-125",
-   "ean": "2000000003900",
+   "ean": "2000000004105",
    "system_id": "pp-condens",
    "part_type": "START",
    "name": "Appliance adapter Ø125",
@@ -5359,7 +5619,7 @@
   },
   {
    "sku": "PP-PIPE-125-1000",
-   "ean": "2000000003917",
+   "ean": "2000000004112",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø125 × 1000 mm",
@@ -5372,7 +5632,7 @@
   },
   {
    "sku": "PP-PIPE-125-500",
-   "ean": "2000000003924",
+   "ean": "2000000004129",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø125 × 500 mm",
@@ -5385,7 +5645,7 @@
   },
   {
    "sku": "PP-PIPE-125-250",
-   "ean": "2000000003931",
+   "ean": "2000000004136",
    "system_id": "pp-condens",
    "part_type": "PIPE",
    "name": "PP pipe Ø125 × 250 mm",
@@ -5398,7 +5658,7 @@
   },
   {
    "sku": "PP-BASE-125",
-   "ean": "2000000003948",
+   "ean": "2000000004143",
    "system_id": "pp-condens",
    "part_type": "BASE",
    "name": "Base support Ø125",
@@ -5411,7 +5671,7 @@
   },
   {
    "sku": "PP-CAP-125",
-   "ean": "2000000003955",
+   "ean": "2000000004150",
    "system_id": "pp-condens",
    "part_type": "CAP",
    "name": "Rain cap Ø125",
@@ -5424,7 +5684,7 @@
   },
   {
    "sku": "PP-FLASH-125-P0",
-   "ean": "2000000003962",
+   "ean": "2000000004167",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 0–5°",
@@ -5439,7 +5699,7 @@
   },
   {
    "sku": "PP-FLASH-125-P5",
-   "ean": "2000000003979",
+   "ean": "2000000004174",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 5–20°",
@@ -5454,7 +5714,7 @@
   },
   {
    "sku": "PP-FLASH-125-P20",
-   "ean": "2000000003986",
+   "ean": "2000000004181",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 20–35°",
@@ -5469,7 +5729,7 @@
   },
   {
    "sku": "PP-FLASH-125-P35",
-   "ean": "2000000003993",
+   "ean": "2000000004198",
    "system_id": "pp-condens",
    "part_type": "FLASH",
    "name": "Roof flashing Ø125, roof 35–50°",
@@ -5484,7 +5744,7 @@
   },
   {
    "sku": "PP-BRACKET-125-R50",
-   "ean": "2000000004006",
+   "ean": "2000000004204",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø125, gap 50–150 mm",
@@ -5499,7 +5759,7 @@
   },
   {
    "sku": "PP-BRACKET-125-R150",
-   "ean": "2000000004013",
+   "ean": "2000000004211",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø125, gap 150–250 mm",
@@ -5514,7 +5774,7 @@
   },
   {
    "sku": "PP-BRACKET-125-R250",
-   "ean": "2000000004020",
+   "ean": "2000000004228",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø125, gap 250–350 mm",
@@ -5529,7 +5789,7 @@
   },
   {
    "sku": "PP-BRACKET-125-R350",
-   "ean": "2000000004037",
+   "ean": "2000000004235",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø125, gap 350–550 mm",
@@ -5544,7 +5804,7 @@
   },
   {
    "sku": "PP-BRACKET-125-R550",
-   "ean": "2000000004044",
+   "ean": "2000000004242",
    "system_id": "pp-condens",
    "part_type": "BRACKET",
    "name": "Wall bracket Ø125, gap 550–800 mm",
@@ -5558,8 +5818,21 @@
    "range_max": 800
   },
   {
+   "sku": "PP-TEE-125",
+   "ean": "2000000004259",
+   "system_id": "pp-condens",
+   "part_type": "TEE",
+   "name": "90° tee with adapter Ø125",
+   "diameter_mm": 125,
+   "length_mm": null,
+   "material": "Polypropylene (PP)",
+   "max_temp_c": 120,
+   "weight_kg": 0.56,
+   "price_eur": 19
+  },
+  {
    "sku": "PP-BRACE-125",
-   "ean": "2000000004051",
+   "ean": "2000000004266",
    "system_id": "pp-condens",
    "part_type": "BRACE",
    "name": "Rigid roof brace kit Ø125",
@@ -5572,7 +5845,7 @@
   },
   {
    "sku": "PP-PLATE-125",
-   "ean": "2000000004068",
+   "ean": "2000000004273",
    "system_id": "pp-condens",
    "part_type": "PLATE",
    "name": "Square wall and ceiling plate Ø125",
@@ -5585,7 +5858,7 @@
   },
   {
    "sku": "PP-JOIST-125",
-   "ean": "2000000004075",
+   "ean": "2000000004280",
    "system_id": "pp-condens",
    "part_type": "JOIST",
    "name": "Rafter and joist support Ø125",
@@ -5598,7 +5871,7 @@
   },
   {
    "sku": "PP-COLLAR-125",
-   "ean": "2000000004082",
+   "ean": "2000000004297",
    "system_id": "pp-condens",
    "part_type": "COLLAR",
    "name": "Rain collar Ø125",
@@ -5611,7 +5884,7 @@
   },
   {
    "sku": "PP-ELBOW45-125",
-   "ean": "2000000004099",
+   "ean": "2000000004303",
    "system_id": "pp-condens",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø125",
@@ -5624,7 +5897,7 @@
   },
   {
    "sku": "PP-DRAIN-125",
-   "ean": "2000000004105",
+   "ean": "2000000004310",
    "system_id": "pp-condens",
    "part_type": "DRAIN",
    "name": "Condensate drain tee Ø125",
@@ -5637,7 +5910,7 @@
   },
   {
    "sku": "CR-START-160",
-   "ean": "2000000004112",
+   "ean": "2000000004327",
    "system_id": "ceramic",
    "part_type": "START",
    "name": "Base element with cleanout door Ø160",
@@ -5650,7 +5923,7 @@
   },
   {
    "sku": "CR-PIPE-160-500",
-   "ean": "2000000004129",
+   "ean": "2000000004334",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø160 × 500 mm",
@@ -5663,7 +5936,7 @@
   },
   {
    "sku": "CR-PIPE-160-250",
-   "ean": "2000000004136",
+   "ean": "2000000004341",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø160 × 250 mm",
@@ -5676,7 +5949,7 @@
   },
   {
    "sku": "CR-BASE-160",
-   "ean": "2000000004143",
+   "ean": "2000000004358",
    "system_id": "ceramic",
    "part_type": "BASE",
    "name": "Foundation plate Ø160",
@@ -5689,7 +5962,7 @@
   },
   {
    "sku": "CR-FLASH-160-P0",
-   "ean": "2000000004167",
+   "ean": "2000000004372",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø160, roof 0–5°",
@@ -5704,7 +5977,7 @@
   },
   {
    "sku": "CR-FLASH-160-P5",
-   "ean": "2000000004174",
+   "ean": "2000000004389",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø160, roof 5–20°",
@@ -5719,7 +5992,7 @@
   },
   {
    "sku": "CR-FLASH-160-P20",
-   "ean": "2000000004181",
+   "ean": "2000000004396",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø160, roof 20–35°",
@@ -5734,7 +6007,7 @@
   },
   {
    "sku": "CR-FLASH-160-P35",
-   "ean": "2000000004198",
+   "ean": "2000000004402",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø160, roof 35–50°",
@@ -5749,7 +6022,7 @@
   },
   {
    "sku": "CR-ELBOW45-160",
-   "ean": "2000000004204",
+   "ean": "2000000004419",
    "system_id": "ceramic",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø160",
@@ -5762,7 +6035,7 @@
   },
   {
    "sku": "CR-INSPECT-160",
-   "ean": "2000000004211",
+   "ean": "2000000004426",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø160",
@@ -5775,7 +6048,7 @@
   },
   {
    "sku": "CR-START-180",
-   "ean": "2000000004228",
+   "ean": "2000000004433",
    "system_id": "ceramic",
    "part_type": "START",
    "name": "Base element with cleanout door Ø180",
@@ -5788,7 +6061,7 @@
   },
   {
    "sku": "CR-PIPE-180-500",
-   "ean": "2000000004235",
+   "ean": "2000000004440",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø180 × 500 mm",
@@ -5801,7 +6074,7 @@
   },
   {
    "sku": "CR-PIPE-180-250",
-   "ean": "2000000004242",
+   "ean": "2000000004457",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø180 × 250 mm",
@@ -5814,7 +6087,7 @@
   },
   {
    "sku": "CR-BASE-180",
-   "ean": "2000000004259",
+   "ean": "2000000004464",
    "system_id": "ceramic",
    "part_type": "BASE",
    "name": "Foundation plate Ø180",
@@ -5827,7 +6100,7 @@
   },
   {
    "sku": "CR-CAP-180",
-   "ean": "2000000004266",
+   "ean": "2000000004471",
    "system_id": "ceramic",
    "part_type": "CAP",
    "name": "Rain cap Ø180",
@@ -5840,7 +6113,7 @@
   },
   {
    "sku": "CR-FLASH-180-P0",
-   "ean": "2000000004273",
+   "ean": "2000000004488",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 0–5°",
@@ -5855,7 +6128,7 @@
   },
   {
    "sku": "CR-FLASH-180-P5",
-   "ean": "2000000004280",
+   "ean": "2000000004495",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 5–20°",
@@ -5870,7 +6143,7 @@
   },
   {
    "sku": "CR-FLASH-180-P20",
-   "ean": "2000000004297",
+   "ean": "2000000004501",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 20–35°",
@@ -5885,7 +6158,7 @@
   },
   {
    "sku": "CR-FLASH-180-P35",
-   "ean": "2000000004303",
+   "ean": "2000000004518",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 35–50°",
@@ -5900,7 +6173,7 @@
   },
   {
    "sku": "CR-ELBOW45-180",
-   "ean": "2000000004310",
+   "ean": "2000000004525",
    "system_id": "ceramic",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø180",
@@ -5913,7 +6186,7 @@
   },
   {
    "sku": "CR-INSPECT-180",
-   "ean": "2000000004327",
+   "ean": "2000000004532",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø180",
@@ -5926,7 +6199,7 @@
   },
   {
    "sku": "CR-START-200",
-   "ean": "2000000004334",
+   "ean": "2000000004549",
    "system_id": "ceramic",
    "part_type": "START",
    "name": "Base element with cleanout door Ø200",
@@ -5939,7 +6212,7 @@
   },
   {
    "sku": "CR-PIPE-200-500",
-   "ean": "2000000004341",
+   "ean": "2000000004556",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø200 × 500 mm",
@@ -5952,7 +6225,7 @@
   },
   {
    "sku": "CR-PIPE-200-250",
-   "ean": "2000000004358",
+   "ean": "2000000004563",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø200 × 250 mm",
@@ -5965,7 +6238,7 @@
   },
   {
    "sku": "CR-BASE-200",
-   "ean": "2000000004365",
+   "ean": "2000000004570",
    "system_id": "ceramic",
    "part_type": "BASE",
    "name": "Foundation plate Ø200",
@@ -5978,7 +6251,7 @@
   },
   {
    "sku": "CR-CAP-200",
-   "ean": "2000000004372",
+   "ean": "2000000004587",
    "system_id": "ceramic",
    "part_type": "CAP",
    "name": "Rain cap Ø200",
@@ -5991,7 +6264,7 @@
   },
   {
    "sku": "CR-FLASH-200-P0",
-   "ean": "2000000004389",
+   "ean": "2000000004594",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 0–5°",
@@ -6006,7 +6279,7 @@
   },
   {
    "sku": "CR-FLASH-200-P5",
-   "ean": "2000000004396",
+   "ean": "2000000004600",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 5–20°",
@@ -6021,7 +6294,7 @@
   },
   {
    "sku": "CR-FLASH-200-P20",
-   "ean": "2000000004402",
+   "ean": "2000000004617",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 20–35°",
@@ -6036,7 +6309,7 @@
   },
   {
    "sku": "CR-FLASH-200-P35",
-   "ean": "2000000004419",
+   "ean": "2000000004624",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 35–50°",
@@ -6051,7 +6324,7 @@
   },
   {
    "sku": "CR-ELBOW45-200",
-   "ean": "2000000004426",
+   "ean": "2000000004631",
    "system_id": "ceramic",
    "part_type": "ELBOW45",
    "name": "45° elbow Ø200",
@@ -6064,7 +6337,7 @@
   },
   {
    "sku": "CR-INSPECT-200",
-   "ean": "2000000004433",
+   "ean": "2000000004648",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø200",
@@ -6077,7 +6350,7 @@
   },
   {
    "sku": "TT-CAP-150",
-   "ean": "2000000000732",
+   "ean": "2000000000763",
    "system_id": "twin-316",
    "part_type": "CAP",
    "name": "Rain cap Ø150",

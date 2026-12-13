@@ -492,3 +492,30 @@ test('systems that stand in an existing chimney or block need none of these part
     else { assert.equal(x.input_issues.length, 1, String(f)); assert.equal(x.input.floors, 1); }
   });
 });
+
+// ---- appliance outlet at the back or side: a tee joins it to the flue -------------------------------
+test('outlet at the back or side: a tee in the kit, and for solid fuel it is the cleaning tee, once', () => {
+  const e = engine();
+  const lines = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines;
+  const count = (r, id, t) => lines(r, id).filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
+  const top = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100 });
+  const back = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, connection: 'back' });
+  assert.ok(ids(back).includes('twin-316'));
+  assert.equal(count(top, 'twin-316', 'TEE'), 0);
+  assert.equal(count(back, 'twin-316', 'TEE'), 1);
+  assert.ok(back.compatible.find((c) => c.system.id === 'twin-316').kit.total > top.compatible.find((c) => c.system.id === 'twin-316').kit.total);
+  // wood stove: the cleaning tee is the connection tee, so no plain tee and not two tees
+  const wood = e.recommend({ ...base, height_mm: 9000, connection: 'back' });
+  assert.equal(count(wood, 'twin-316', 'TEE'), 0);
+  assert.equal(count(wood, 'twin-316', 'INSPECT'), 1);
+  const woodTop = e.recommend({ ...base, height_mm: 9000 });
+  assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
+  // a low wood stove flue needs no cleaning tee with a top outlet, but needs the tee with a back outlet
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'INSPECT'), 0);
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'INSPECT'), 1);
+  // the ceramic chimney takes the connection in its base element
+  const cer = e.recommend({ ...base, connection: 'back' }).compatible.find((c) => c.system.id === 'ceramic');
+  assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEE'));
+  assert.ok(cer.kit.notes.some((n) => /no separate tee is needed/.test(n)));
+  assert.throws(() => e.recommend({ ...base, connection: 'upside down' }), /Unknown connection/);
+});

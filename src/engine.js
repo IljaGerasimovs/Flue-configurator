@@ -124,7 +124,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top' }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -161,11 +161,14 @@
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
-      var inspect = needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null;
+      // an appliance outlet at the back or side joins the flue through a tee; for solid fuel that tee is the cleaning access
+      var sideTee = o.connection === 'back' && sys.side_tee;
+      var connectTee = sideTee ? one(o.solid ? 'INSPECT' : 'TEE') : null;
+      var inspect = connectTee && o.solid ? connectTee : (needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null);
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
-        var teeAtBase = o.condensing || !!inspect; // a condensate drain or an inspection tee stands on the base
+        var teeAtBase = o.condensing || !!inspect || !!connectTee; // a condensate drain or a tee stands on the base
         if (tallLiner || teeAtBase) {
           lowerSupport = one('SUPPORT');
           lowerWhy = tallLiner ? msg('lower_why_tall', { mm: sys.lower_support_above_mm }) : msg('lower_why_tee', {});
@@ -188,7 +191,8 @@
       if (drain) add(drain, 1, msg('drain_note', {}));
       add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
-      if (inspect) add(inspect, 1, msg('inspect_note', {}));
+      if (connectTee && !o.solid) add(connectTee, 1, msg('tee_note', {}));
+      if (inspect) add(inspect, 1, msg(sideTee ? 'tee_inspect_note' : 'inspect_note', {}));
       var support = null;
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
@@ -239,6 +243,7 @@
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
+      if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
       if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
       if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
@@ -355,7 +360,7 @@
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
-          floors: c.input.floors, floors_assumed: c.input.floors_assumed
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }
@@ -384,6 +389,8 @@
       if (!byId(rules.appliances, inp.appliance)) throw new Error('Unknown appliance: ' + inp.appliance);
       if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
+      inp.connection = inp.connection || 'top';
+      if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
       if (!(inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');

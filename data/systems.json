@@ -29,6 +29,7 @@
       "diameters_mm": [80, 100, 130, 150, 180, 200, 250],
       "outer_extra_mm": 50,
       "max_height_mm": 15000,
+      "side_tee": true,
       "max_offset_pairs": 2,
       "pipe_lengths_mm": [1250, 1000, 500, 250],
       "joint_overlap_mm": 50,
@@ -68,6 +69,7 @@
       "diameters_mm": [130, 150, 180, 200],
       "outer_extra_mm": 50,
       "max_height_mm": 8000,
+      "side_tee": true,
       "max_offset_pairs": 2,
       "pipe_lengths_mm": [1250, 1000, 500, 250],
       "joint_overlap_mm": 50,
@@ -107,6 +109,7 @@
       "diameters_mm": [80, 100, 125, 155, 180, 200],
       "outer_extra_mm": 10,
       "max_height_mm": 20000,
+      "side_tee": true,
       "max_offset_pairs": 2,
       "pipe_lengths_mm": [1000, 500, 250],
       "joint_overlap_mm": 40,
@@ -145,6 +148,7 @@
       "diameters_mm": [80, 100, 125, 155, 180, 200],
       "outer_extra_mm": 10,
       "max_height_mm": 20000,
+      "side_tee": true,
       "max_offset_pairs": 2,
       "pipe_lengths_mm": [1000, 500, 250],
       "joint_overlap_mm": 40,
@@ -183,6 +187,7 @@
       "diameters_mm": [60, 80, 100, 125],
       "outer_extra_mm": 10,
       "max_height_mm": 12000,
+      "side_tee": true,
       "max_offset_pairs": 2,
       "pipe_lengths_mm": [1000, 500, 250],
       "joint_overlap_mm": 45,
@@ -233,7 +238,7 @@
       "design": 2,
       "pipe_label": "Ceramic element",
       "labels": { "START": "Base element with cleanout door", "BASE": "Foundation plate" },
-      "assumptions": ["max_height_mm", "outer_extra_mm"],
+      "assumptions": ["max_height_mm", "outer_extra_mm", "side_tee"],
       "cons": ["Heavy, needs a foundation", "Highest price"]
     }
   ]
