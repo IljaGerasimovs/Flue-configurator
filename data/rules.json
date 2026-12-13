@@ -404,7 +404,9 @@
     "assumed_FLASH": "The flashing is for a roof of {min}–{max}°, the usual case. Fill in the roof to choose another.",
     "assumed_BRACKET": "The brackets are for a gap of {min}–{max} mm between the flue and the wall, the usual case. Fill in the wall gap to choose another.",
     "pitch_invalid": "The roof pitch must be a number from 0 to 89 degrees. {value} was ignored and a usual roof was assumed.",
-    "gap_invalid": "The gap to the wall must be a number of millimetres. {value} was ignored and a usual gap was assumed."
+    "gap_invalid": "The gap to the wall must be a number of millimetres. {value} was ignored and a usual gap was assumed.",
+    "brace_note": "The flue stands {free} mm above the roof. More than {limit} mm free above the roof needs a rigid roof brace kit.",
+    "brace_maybe": "If more than {limit} mm of the flue will stand above the roof, add a rigid roof brace kit. Fill in the roof, and the kit is added when it is needed."
   },
   "part_types": {
     "START": "appliance adapter",
@@ -416,7 +418,8 @@
     "CAP": "rain cap",
     "DRAIN": "condensate drain tee",
     "SUPPORT": "lower support bracket",
-    "INSPECT": "inspection tee with cap"
+    "INSPECT": "inspection tee with cap",
+    "BRACE": "rigid roof brace kit"
   },
   "element_labels": {
     "chimney": "a chimney system",

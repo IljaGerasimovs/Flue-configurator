@@ -399,3 +399,45 @@ test('a pitch or gap that cannot be right is ignored with a message', () => {
     assert.deepEqual([r.input.pitch_deg, r.input.gap_mm].length, 2);
   });
 });
+
+// ---- rigid roof brace kit, and the 1250 mm pipe ---------------------------------------------
+test('rigid roof brace: added only when more than the allowed height stands free above the roof', () => {
+  const e = engine();
+  const braceOf = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines.find((l) => l.part_type === 'BRACE');
+  // covering at 5.0 m: a 6.4 m flue stands about 1.4 m free, an 8 m flue 3 m
+  const low = e.recommend({ ...base, height_mm: 6400, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  const high = e.recommend({ ...base, height_mm: 8000, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  const lowKit = low.compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.ok(lowKit.achieved_mm - 5000 <= 1500, 'test set-up: the low flue is within the limit');
+  assert.equal(braceOf(low, 'twin-316'), undefined);
+  assert.equal(braceOf(high, 'twin-316').qty, 1);
+  assert.match(braceOf(high, 'twin-316').note, /more than 1500 mm free/i);
+  // the edge: exactly 1500 mm free needs none, one pipe more does
+  const exact = e.recommend({ ...base, height_mm: 6400, roof: { kind: 'flat', surface_height_mm: 6400 - 1500 } });
+  const k = exact.compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.equal(k.lines.some((l) => l.part_type === 'BRACE'), k.achieved_mm - (6400 - 1500) > 1500);
+  // the liner stands in an existing chimney and never gets one
+  const retro = e.recommend({ ...base, task: 'retrofit_liner', height_mm: 9000, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  retro.compatible.forEach((c) => assert.ok(!c.kit.lines.some((l) => l.part_type === 'BRACE'), c.system.id));
+  // on the facade there is no roof crossing
+  const out = e.recommend({ ...base, location: 'outside', height_mm: 8000, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  out.compatible.forEach((c) => assert.ok(!c.kit.lines.some((l) => l.part_type === 'BRACE'), c.system.id));
+});
+
+test('rigid roof brace: without a roof the kit says it may be needed, and does not add it', () => {
+  const r = engine().recommend({ ...base, height_mm: 8000 });
+  const twin = r.compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.ok(!twin.lines.some((l) => l.part_type === 'BRACE'));
+  assert.ok(twin.notes.some((n) => /rigid roof brace kit/.test(n)));
+  const short = engine().recommend({ ...base, height_mm: 1000 }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.ok(!short.notes.some((n) => /rigid roof brace kit/.test(n)), 'a short flue cannot stand 1.5 m above any roof');
+});
+
+test('the twin-wall pipes come in 1250 mm too, and a tall flue uses them', () => {
+  const r = engine().recommend({ ...base, height_mm: 10000 });
+  const pipes = r.compatible.find((c) => c.system.id === 'twin-316').kit.lines.filter((l) => l.part_type === 'PIPE');
+  assert.ok(pipes.some((l) => l.length_mm === 1250));
+  assert.ok(pipes.every((l) => [1250, 1000, 500, 250].includes(l.length_mm)));
+  const ceramic = engine().recommend({ ...base, height_mm: 10000 }).compatible.find((c) => c.system.id === 'ceramic');
+  assert.ok(ceramic.kit.lines.filter((l) => l.part_type === 'PIPE').every((l) => [500, 250].includes(l.length_mm)));
+});

@@ -44,8 +44,8 @@ Status is shown twice: for the class and diameter values, and for the minimum he
 
 | OK | System | Pipe lengths mm | Joint overlap mm | Max. distance between supports mm | Max. free height at the top mm | Lower support above mm | Support note |
 |---|---|---|---|---|---|---|---|
-| [ ] | Fluewise Twin 316L | 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
-| [ ] | Fluewise Twin Black | 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
+| [ ] | Fluewise Twin 316L | 1250, 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
+| [ ] | Fluewise Twin Black | 1250, 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
 | [ ] | Fluewise Liner 316L, natural draught | 1000, 500, 250 | 40 | none | n/a | 15000 | Hung from a top clamp plate, which carries up to 20 m. Above 15 m, or with a tee at the base, it also needs a lower support bracket. Natural-draught mode: solid fuel, gas and oil, not for condensing boilers. |
 | [ ] | Fluewise Liner 316L, condensing | 1000, 500, 250 | 40 | none | n/a | 15000 | Same parts as the natural-draught liner, fitted in condensing mode: acid-resistant sealant at every joint, appliance pressure up to 200 Pa, lower support bracket above 15 m or with a tee at the base. |
 | [ ] | Fluewise PP Condens | 1000, 500, 250 | 45 | inside: 2000, outside: 2000 | 1500 | n/a |  |

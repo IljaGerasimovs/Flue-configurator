@@ -124,7 +124,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -203,6 +203,20 @@
           add(bracket, n, msg('bracket_note', { spacing: bracketSpacing, top: top }));
         }
       }
+      // a rigid roof brace kit when too much of the flue stands free above the roof
+      var braceNote = null;
+      if (o.location === 'inside' && sys.max_free_above_roof_mm) {
+        if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined) {
+          var free = achieved - o.roof_surface_mm;
+          if (free > sys.max_free_above_roof_mm) {
+            var brace = one('BRACE');
+            if (!brace) return { ok: false, missing: missing };
+            add(brace, 1, msg('brace_note', { free: free, limit: sys.max_free_above_roof_mm }));
+          }
+        } else if (achieved > sys.max_free_above_roof_mm) {
+          braceNote = msg('brace_maybe', { limit: sys.max_free_above_roof_mm });
+        }
+      }
       if (flash) add(flash, 1);
       add(cap, 1);
 
@@ -210,6 +224,7 @@
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
+      if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
       }
@@ -322,7 +337,8 @@
         c.kit = buildKit(c.sys, c.diameter, c.input.height_mm, {
           location: c.input.location, offset_pairs: c.input.offset_pairs, condensing: c.app.condensing,
           solid: c.app.fuel === 'solid',
-          pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed
+          pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
+          roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }

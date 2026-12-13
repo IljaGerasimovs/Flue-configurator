@@ -11,8 +11,8 @@ const root = path.join(__dirname, '..');
 const systemsFile = JSON.parse(fs.readFileSync(path.join(root, 'data', 'systems.json'), 'utf8'));
 
 // Base prices in EUR for Ø100 mm, multiplier 1.0
-const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36 };
-const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6 };
+const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BRACE: 48, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36 };
+const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6 };
 const START_HEIGHT_MM = 150;
 const CAP_HEIGHT_MM = 120;
 
@@ -22,6 +22,7 @@ const GENERIC_LABELS = {
   BASE: 'Base support',
   BRACKET: 'Wall bracket',
   FLASH: 'Roof flashing',
+  BRACE: 'Rigid roof brace kit',
   CAP: 'Rain cap',
   DRAIN: 'Condensate drain tee',
   SUPPORT: 'Lower support bracket',

@@ -74,6 +74,7 @@
     var t = ['START', 'PIPE', 'BASE', 'CAP'];
     if (sys.locations.indexOf('inside') >= 0) t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
+    if (sys.max_free_above_roof_mm && sys.locations.indexOf('inside') >= 0) t.push('BRACE');
     if (sys.max_offset_pairs > 0) t.push('ELBOW45');
     // a system and the modes that share its parts together decide which parts are needed
     var group = (all || [sys]).filter(function (s) { return s.id === sys.id || s.catalog_system === sys.id; });

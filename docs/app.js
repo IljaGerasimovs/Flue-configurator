@@ -269,7 +269,7 @@
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'FLASH', 'CAP'];
+  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'BRACE', 'FLASH', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     if (state.lang === 'en') return l.name;
@@ -497,6 +497,12 @@
       var fx = cx + shiftAt(flashY), fwid = ow / 2 + 14;
       svg.appendChild(s('path', { d: 'M' + (fx - fwid) + ',' + (flashY + 1) + ' L' + (fx - ow / 2) + ',' + (flashY - 14) + ' L' + (fx + ow / 2) + ',' + (flashY - 14) + ' L' + (fx + fwid) + ',' + (flashY + 1) + ' Z', style: 'fill:var(--accent);opacity:0.9' }));
       anchors.push({ type: 'FLASH', ax: fx + fwid - 3, ay: flashY - 4, side: 'r' });
+    }
+    // rigid roof brace: two struts from the flue down to the roof, drawn above the flashing
+    if (inside && has('BRACE')) {
+      var bx = cx + shiftAt(flashY - 36), by3 = flashY - 36;
+      svg.appendChild(s('path', { d: 'M' + bx + ',' + by3 + ' L' + (bx - 34) + ',' + (flashY - 2) + ' M' + bx + ',' + by3 + ' L' + (bx + 34) + ',' + (flashY - 8), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8' }));
+      anchors.push({ type: 'BRACE', ax: bx + 24, ay: by3 + 18, side: 'r' });
     }
     if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
     if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + ow / 2, ay: py, side: 'r' }); }

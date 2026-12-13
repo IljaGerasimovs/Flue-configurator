@@ -92,7 +92,8 @@
       "ELBOW45": "Two of these make one sideways jog.",
       "BRACKET": "Fixes the flue to the wall at set intervals.",
       "FLASH": "Seals the gap where the flue passes through the roof.",
-      "CAP": "The top. It keeps rain out and lets the smoke out."
+      "CAP": "The top. It keeps rain out and lets the smoke out.",
+      "BRACE": "Two struts from the flue to the roof rafters. They stop the tall part above the roof from swaying in the wind."
     },
     "summary_none": "No system fits.",
     "summary_none_d": "The reasons are listed below.",

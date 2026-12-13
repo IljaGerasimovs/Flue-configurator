@@ -110,6 +110,11 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(inRange(l, res.input.gap_mm), 'bracket holds the gap: ' + where));
       kit.lines.filter((l) => l.part_type !== 'FLASH' && l.part_type !== 'BRACKET').forEach((l) => assert.equal(l.variant, undefined, 'only flashings and brackets have variants: ' + where));
 
+      // the rigid roof brace kit is in the list exactly when the flue stands too far above a known roof
+      const hasBrace = kit.lines.some((l) => l.part_type === 'BRACE');
+      const mustBrace = !!(res.input.roof && res.input.location === 'inside' && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
+      assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
+
       // every text is filled in
       c.why.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));
       c.warnings.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));
