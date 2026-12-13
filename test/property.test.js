@@ -26,7 +26,7 @@ function randomInput(r) {
     task: pick(r, R.tasks).id,
     location: pick(r, R.locations).id,
     outlet_mm: r() < 0.8 ? pick(r, app.typical_outlets_mm) : between(r, 60, 300),
-    height_mm: between(r, 500, 20000),
+    height_mm: between(r, 1000, 20000),
     shaft_mm: between(r, 100, 400),
     offset_pairs: between(r, 0, 3),
     priority: pick(r, R.priorities).id,

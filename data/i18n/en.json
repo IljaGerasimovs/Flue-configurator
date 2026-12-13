@@ -204,7 +204,8 @@
     "q_wall_hint": "Wall brackets come in sizes by the gap between the flue and the wall. Leave this empty for a usual gap (about 100 mm).",
     "wall_gap": "Gap between the flue and the wall",
     "wall_gap_hint": "Measured from the outer surface of the flue to the wall, in millimetres. Brackets are made for 50 to 800 mm.",
-    "unit_deg": "°"
+    "unit_deg": "°",
+    "height_needed": "Enter the height of the flue, at least 1 m."
   },
   "appliances": {
     "wood_stove": {

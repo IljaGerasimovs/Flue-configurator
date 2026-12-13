@@ -7,7 +7,8 @@
     "shaft_clearance_mm": 10,
     "height_tolerance_mm": 200,
     "default_roof_pitch_deg": 30,
-    "default_wall_gap_mm": 100
+    "default_wall_gap_mm": 100,
+    "min_height_floor_mm": 1000
   },
   "tasks": [
     {
@@ -328,14 +329,16 @@
     "shaft_clearance_mm": "Assumption.",
     "height_tolerance_mm": "Design choice: pipes cannot be cut, so a kit may be a little taller than requested.",
     "default_roof_pitch_deg": "Assumption: a usual pitched roof, used when the person does not give the pitch.",
-    "default_wall_gap_mm": "Assumption: a usual gap between a flue and the wall behind it, used when the person does not give it."
+    "default_wall_gap_mm": "Assumption: a usual gap between a flue and the wall behind it, used when the person does not give it.",
+    "min_height_floor_mm": "Assumption: below one metre no flue reaches from an appliance to the open air, so the request is refused as a typing mistake."
   },
   "params_status": {
     "max_step_up_mm": "design_choice",
     "shaft_clearance_mm": "assumption",
     "height_tolerance_mm": "design_choice",
     "default_roof_pitch_deg": "assumption",
-    "default_wall_gap_mm": "assumption"
+    "default_wall_gap_mm": "assumption",
+    "min_height_floor_mm": "assumption"
   },
   "lv": {
     "source": "LBN 231-15 (Cabinet Regulations Nr. 310), consolidated text in force from 04.07.2026, amended by Cabinet Regulations of 30.06.2026 Nr. 362; likumi.lv/ta/id/274815",
@@ -403,8 +406,8 @@
     "missing_variant_BRACKET": "wall bracket for a {value} mm gap to the wall",
     "assumed_FLASH": "The flashing is for a roof of {min}–{max}°, the usual case. Fill in the roof to choose another.",
     "assumed_BRACKET": "The brackets are for a gap of {min}–{max} mm between the flue and the wall, the usual case. Fill in the wall gap to choose another.",
-    "pitch_invalid": "The roof pitch must be a number from 0 to 89 degrees. {value} was ignored and a usual roof was assumed.",
-    "gap_invalid": "The gap to the wall must be a number of millimetres. {value} was ignored and a usual gap was assumed.",
+    "pitch_invalid": "The catalog flashings are made for roof pitches from {min} to {max} degrees. {value} was ignored and a usual roof was assumed.",
+    "gap_invalid": "The catalog wall brackets are made for gaps of {min} to {max} mm. {value} was ignored and a usual gap was assumed.",
     "brace_note": "The flue stands {free} mm above the roof. More than {limit} mm free above the roof needs a rigid roof brace kit.",
     "brace_maybe": "If more than {limit} mm of the flue will stand above the roof, add a rigid roof brace kit. Fill in the roof, and the kit is added when it is needed."
   },

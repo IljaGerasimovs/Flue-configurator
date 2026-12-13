@@ -261,3 +261,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
 .roof-block .inner { display: grid; gap: 14px; padding: 0 12px 14px; }
 .roof-block .inner > .hint { color: var(--muted); font-size: 14px; line-height: 1.35; margin: 0; }
 .roof-block .hint[hidden] { display: none; }
+
+/* the browser's little up and down arrows cover the unit on narrow screens */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

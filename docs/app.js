@@ -189,10 +189,10 @@
   /** The optional roof block: a collapsed section, so the form stays short for people who skip it. */
   function roofSection() {
     var r = state.roof;
-    function num(id, name, label, hint, value, unit) {
+    function num(id, name, label, hint, value, unit, max) {
       return h('div', { class: 'field' },
         h('label', { class: 'lbl', for: id }, h('span', null, label)),
-        h('div', { class: 'unit-wrap' }, h('input', { id: id, name: name, type: 'number', min: 0, max: 30, step: 0.01, value: value, inputmode: 'decimal' }), h('span', null, unit || T('unit_m'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: id, name: name, type: 'number', min: 0, max: max || 30, step: max ? 1 : 0.01, value: value, inputmode: 'decimal' }), h('span', null, unit || T('unit_m'))),
         h('p', { class: 'hint' }, hint));
     }
     var kinds = [['', 'roof_none'], ['pitched', 'roof_pitched'], ['flat', 'roof_flat']];
@@ -201,7 +201,7 @@
         h('label', { class: 'lbl', for: 'f-roof-kind' }, h('span', null, T('roof_kind'))),
         h('select', { id: 'f-roof-kind', name: 'roof_kind' }, kinds.map(function (k) { return h('option', { value: k[0], selected: k[0] === r.kind }, T(k[1])); })))];
     if (r.kind === 'pitched') {
-      inner.push(num('f-roof-p', 'roof_pitch', T('roof_pitch'), T('roof_pitch_hint'), r.pitch, T('unit_deg')));
+      inner.push(num('f-roof-p', 'roof_pitch', T('roof_pitch'), T('roof_pitch_hint'), r.pitch, T('unit_deg'), 50));
       inner.push(num('f-roof-d', 'roof_distance', T('roof_ridge_distance'), T('roof_ridge_distance_hint'), r.distance));
       inner.push(num('f-roof-r', 'roof_ridge', T('roof_ridge_height'), T('roof_ridge_height_hint'), r.ridge));
     }
@@ -219,7 +219,7 @@
       h('div', { class: 'inner' }, [h('p', { class: 'hint' }, T('q_wall_hint')),
         h('div', { class: 'field' },
           h('label', { class: 'lbl', for: 'f-wall' }, h('span', null, T('wall_gap'))),
-          h('div', { class: 'unit-wrap' }, h('input', { id: 'f-wall', name: 'wall_gap', type: 'number', min: 0, max: 2000, step: 10, value: state.wall, inputmode: 'numeric' }), h('span', null, T('unit_mm'))),
+          h('div', { class: 'unit-wrap' }, h('input', { id: 'f-wall', name: 'wall_gap', type: 'number', min: 50, max: 800, step: 10, value: state.wall, inputmode: 'numeric' }), h('span', null, T('unit_mm'))),
           h('p', { class: 'hint' }, T('wall_gap_hint')))]));
     if (state.wallOpen || state.wall !== '') det.open = true;
     det.addEventListener('toggle', function () { state.wallOpen = det.open; });
@@ -259,6 +259,7 @@
       update();
       return;
     }
+    if (t.name === 'height_m' && (t.value === '' || isNaN(Number(t.value)))) { inp.height_mm = 0; update(); return; }
     if (t.type === 'number' && (t.value === '' || isNaN(Number(t.value)))) return;
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
@@ -716,6 +717,7 @@
   // --- orchestration -------------------------------------------------------------
   function update() {
     var rec;
+    if (!(state.input.height_mm >= 1000)) { $('#results').textContent = T('height_needed'); return; }
     try { rec = engine.recommend(state.input); }
     catch (e) { $('#results').textContent = T('error_generic', { message: e.message }); return; }
     last = rec;

@@ -369,7 +369,7 @@
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
-      if (!(inp.height_mm > 0)) throw new Error('Height must be a positive number');
+      if (!(inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');
       inp.roof_issue = null;
       inp.roof = normalizeRoof(inp.roof, inp);
       // roof pitch for the flashing, gap to the wall for the brackets; a usual value when not given
@@ -381,14 +381,16 @@
       inp.pitch_assumed = !given(pitch);
       inp.pitch_deg = params.default_roof_pitch_deg;
       if (given(pitch)) {
-        if (isFinite(Number(pitch)) && Number(pitch) >= 0 && Number(pitch) < 90) inp.pitch_deg = Number(pitch);
-        else { inp.pitch_assumed = true; inp.variant_issues.push(msg('pitch_invalid', { value: pitch })); }
+        var pa = axes.FLASH || { min: 0, max: 89 };
+        if (given(pitch) && isFinite(Number(pitch)) && Number(pitch) >= pa.min && Number(pitch) <= pa.max) inp.pitch_deg = Number(pitch);
+        else { inp.pitch_assumed = true; inp.variant_issues.push(msg('pitch_invalid', { value: pitch, min: pa.min, max: pa.max })); }
       }
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;
       if (given(gap)) {
-        if (isFinite(Number(gap)) && Number(gap) >= 0) inp.gap_mm = Math.round(Number(gap));
-        else { inp.gap_assumed = true; inp.variant_issues.push(msg('gap_invalid', { value: gap })); }
+        var ga = axes.BRACKET || { min: 0, max: 100000 };
+        if (isFinite(Number(gap)) && Math.round(Number(gap)) >= ga.min && Math.round(Number(gap)) <= ga.max) inp.gap_mm = Math.round(Number(gap));
+        else { inp.gap_assumed = true; inp.variant_issues.push(msg('gap_invalid', { value: gap, min: ga.min, max: ga.max })); }
       }
       return inp;
     }

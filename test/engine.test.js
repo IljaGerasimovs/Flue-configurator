@@ -353,7 +353,9 @@ test('bracket: the variant whose range holds the gap to the wall, edges included
   assert.deepEqual([at(50), at(149)], [{ min: 50, max: 150 }, { min: 50, max: 150 }]);
   assert.deepEqual([at(150), at(249)], [{ min: 150, max: 250 }, { min: 150, max: 250 }]);
   assert.deepEqual(at(800), { min: 550, max: 800 });
-  assert.ok(!ids(e.recommend({ ...base, wall_gap_mm: 20 })).includes('twin-316'), 'below 50 mm no bracket exists');
+  const tight = e.recommend({ ...base, wall_gap_mm: 20 });
+  assert.equal(tight.input_issues.length, 1, 'below 50 mm no bracket exists: the gap is ignored, with a message');
+  assert.deepEqual(lineOf(tight, 'twin-316', 'BRACKET').variant, { min: 50, max: 150 });
 });
 
 test('no roof pitch or wall gap given: the usual variants, said so in the notes, and the price of the usual case', () => {
@@ -376,18 +378,26 @@ test('a steeper roof or a wider gap costs more, and a flat roof takes the 0-5 de
   assert.deepEqual(lineOf(flat, 'twin-316', 'FLASH').variant, { min: 0, max: 5 });
 });
 
-test('a roof or a gap the catalog has no part for rules the system out and says what is missing', () => {
+test('a roof or a gap outside what the catalog covers is ignored with a message, not blamed on the catalog', () => {
   const e = engine();
-  const steep = e.recommend({ ...base, roof_pitch_deg: 60 });
-  assert.equal(steep.compatible.length, 0);
-  const usual = ids(e.recommend({ ...base }));
-  assert.ok(usual.length > 0);
-  usual.forEach((id) => assert.ok(steep.rejected.find((x) => x.system.id === id).reasons.some((q) => q.id === 'R12' && /60° roof/.test(q.text)), id));
-  // outside there is no flashing, so the same roof is no problem
-  assert.ok(e.recommend({ ...base, location: 'outside', roof_pitch_deg: 60 }).compatible.length > 0);
-  // a gap of 900 mm has no bracket, but a short flue needs none
-  assert.ok(!ids(e.recommend({ ...base, wall_gap_mm: 900 })).includes('twin-316'));
-  assert.ok(ids(e.recommend({ ...base, wall_gap_mm: 900, height_mm: 1000 })).includes('twin-316'));
+  [{ roof_pitch_deg: 60 }, { roof_pitch_deg: 50.5 }, { wall_gap_mm: 900 }, { wall_gap_mm: 49 }].forEach((x) => {
+    const r = e.recommend({ ...base, ...x });
+    assert.equal(r.input_issues.length, 1, JSON.stringify(x));
+    assert.match(r.input_issues[0].message, /catalog (flashings|wall brackets) are made for/);
+    assert.ok(ids(r).includes('twin-316'));
+  });
+});
+
+test('a catalog that really lacks a variant rules the system out and says what is missing', () => {
+  const holey = () => engine((d) => { d.catalog.items = d.catalog.items.filter((i) => !(i.system_id === 'twin-316' && i.diameter_mm === 150 && i.part_type === 'FLASH' && i.range_min === 20)); });
+  const r = holey().recommend({ ...base, roof_pitch_deg: 25 });
+  assert.ok(!ids(r).includes('twin-316'));
+  const why = r.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R12');
+  assert.match(why.text, /roof flashing for a 25° roof/);
+  // the same catalog is fine for a roof the other variants cover
+  assert.ok(ids(holey().recommend({ ...base, roof_pitch_deg: 10 })).includes('twin-316'));
+  // a flue that needs no brackets does not care about the brackets
+  assert.ok(ids(engine().recommend({ ...base, wall_gap_mm: 800, height_mm: 1000 })).includes('twin-316'));
 });
 
 test('a pitch or gap that cannot be right is ignored with a message', () => {
@@ -440,4 +450,14 @@ test('the twin-wall pipes come in 1250 mm too, and a tall flue uses them', () =>
   assert.ok(pipes.every((l) => [1250, 1000, 500, 250].includes(l.length_mm)));
   const ceramic = engine().recommend({ ...base, height_mm: 10000 }).compatible.find((c) => c.system.id === 'ceramic');
   assert.ok(ceramic.kit.lines.filter((l) => l.part_type === 'PIPE').every((l) => [500, 250].includes(l.length_mm)));
+});
+
+test('the prices the README quotes are the prices the engine gives', () => {
+  const fs = require('node:fs');
+  const readme = fs.readFileSync(require('node:path').join(__dirname, '..', 'README.md'), 'utf8');
+  const req = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000 };
+  const eur = (n) => '€' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  engine().recommend(req).compatible.forEach((c) => assert.ok(readme.includes(eur(c.kit.total)), c.system.id + ' ' + eur(c.kit.total)));
+  const dirty = engine((d) => { d.catalog = load('catalog.dirty.json'); }).recommend(req);
+  dirty.compatible.forEach((c) => assert.ok(readme.includes(eur(c.kit.total)), 'defective catalog: ' + eur(c.kit.total)));
 });

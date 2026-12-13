@@ -88,8 +88,10 @@ The configurator trusts the catalog, so the catalog gets checked. The validator 
 
 `data/catalog.dirty.json` is the clean catalog with 15 defects injected, one per check. It is a test fixture. The tests use it to prove that every check finds what it should, and the Catalog check tab offers it as an optional demo, for anyone who wants to see the check at work. Nobody has to: the configurator uses the clean catalog unless you switch. For a wood stove with a 150 mm outlet and a 6000 mm flue:
 
-- With the clean catalog, two systems fit: the insulated twin-wall at €686.90 and the ceramic block at €1,286.70.
-- With the defective catalog, the ceramic system disappears (a rain cap is missing for Ø160 mm, so rule R12 rejects it) and the twin-wall drops to €617.30, because a wall bracket was entered at price 0.
+- With the clean catalog, two systems fit: the insulated twin-wall at €654.10 and the ceramic block at €1,286.70.
+- With the defective catalog, the ceramic system disappears (a rain cap is missing for Ø160 mm, so rule R12 rejects it) and the twin-wall drops to €584.50, because a wall bracket was entered at price 0.
+
+- In both cases the twin-wall system carries an amber "check before you rely on this" note. That is on purpose: its declared clearance to combustibles is 75 mm, the Latvian reference is 100 mm for a chimney system (rule R13), and a warning does not remove a system.
 
 The second one is the dangerous kind: nothing breaks, the quote is just wrong. That is why the check exists.
 
@@ -127,7 +129,7 @@ Individual steps:
 
 ```
 npm run generate   # data/catalog.json and data/catalog.dirty.json
-npm test           # 58 tests (node:test); the 8 SQL tests need Node 22.13+
+npm test           # all tests (node:test); the SQL tests need Node 22.13+
 npm run db         # build dist/flue.sqlite from data/ and run the 15 checks in SQL
 npm run db:export  # also write the rows of the clean view to dist/catalog.from-sql.json
 npm run check      # fails on invisible characters and lookalike letters pasted into the files
