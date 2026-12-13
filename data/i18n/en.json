@@ -93,7 +93,10 @@
       "BRACKET": "Fixes the flue to the wall at set intervals.",
       "FLASH": "Seals the gap where the flue passes through the roof.",
       "CAP": "The top. It keeps rain out and lets the smoke out.",
-      "BRACE": "Two struts from the flue to the roof rafters. They stop the tall part above the roof from swaying in the wind."
+      "BRACE": "Two struts from the flue to the roof rafters. They stop the tall part above the roof from swaying in the wind.",
+      "PLATE": "A plate in the opening of a wall or ceiling. It keeps the flue centred and away from anything that can burn.",
+      "JOIST": "Fixes the flue to the rafters or joists where it passes a ceiling and the roof.",
+      "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it."
     },
     "summary_none": "No system fits.",
     "summary_none_d": "The reasons are listed below.",
@@ -200,12 +203,15 @@
     "roof_incomplete": "Fill in all the roof numbers to run the check.",
     "roof_pitch": "Roof pitch",
     "roof_pitch_hint": "The slope of the roof in degrees. It decides which roof flashing is in the kit. Leave it empty for a usual roof (about 30°).",
-    "q_wall": "Wall behind the flue (optional)",
-    "q_wall_hint": "Wall brackets come in sizes by the gap between the flue and the wall. Leave this empty for a usual gap (about 100 mm).",
+    "q_wall": "Wall and floors (optional)",
+    "q_wall_hint": "Wall brackets come in sizes by the gap between the flue and the wall, and the flue needs a plate and a support at each floor it passes. Leave these empty for the usual case (a gap of about 100 mm, one floor).",
     "wall_gap": "Gap between the flue and the wall",
     "wall_gap_hint": "Measured from the outer surface of the flue to the wall, in millimetres. Brackets are made for 50 to 800 mm.",
     "unit_deg": "°",
-    "height_needed": "Enter the height of the flue, at least 1 m."
+    "height_needed": "Enter the height of the flue, at least 1 m.",
+    "floors": "Floors the flue passes through",
+    "floors_hint": "Count the ceilings between the appliance and the roof. A single storey under the roof is 1. Used for a flue inside the building.",
+    "unit_floors": "floors"
   },
   "appliances": {
     "wood_stove": {

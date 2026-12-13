@@ -124,7 +124,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -204,7 +204,7 @@
         }
       }
       // a rigid roof brace kit when too much of the flue stands free above the roof
-      var braceNote = null;
+      var braceNote = null, assumedFloors = false;
       if (o.location === 'inside' && sys.max_free_above_roof_mm) {
         if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined) {
           var free = achieved - o.roof_surface_mm;
@@ -217,6 +217,21 @@
           braceNote = msg('brace_maybe', { limit: sys.max_free_above_roof_mm });
         }
       }
+      // where the flue crosses floors, the roof or a wall
+      if (sys.crossings) {
+        var plate = one('PLATE');
+        if (o.location === 'inside') {
+          var joist = one('JOIST'), collar = one('COLLAR');
+          if (!plate || !joist || !collar) return { ok: false, missing: missing };
+          add(collar, 1, msg('collar_note'));
+          if (o.floors > 0) add(plate, o.floors, msg('plate_note_inside', { n: o.floors }));
+          add(joist, o.floors + 1, msg('joist_note', { n: o.floors + 1 }));
+          if (o.floors_assumed) assumedFloors = true;
+        } else {
+          if (!plate) return { ok: false, missing: missing };
+          add(plate, 1, msg('plate_note_outside'));
+        }
+      }
       if (flash) add(flash, 1);
       add(cap, 1);
 
@@ -224,6 +239,7 @@
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
+      if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
       if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
@@ -338,7 +354,8 @@
           location: c.input.location, offset_pairs: c.input.offset_pairs, condensing: c.app.condensing,
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
-          roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null
+          roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }
@@ -384,6 +401,14 @@
         var pa = axes.FLASH || { min: 0, max: 89 };
         if (given(pitch) && isFinite(Number(pitch)) && Number(pitch) >= pa.min && Number(pitch) <= pa.max) inp.pitch_deg = Number(pitch);
         else { inp.pitch_assumed = true; inp.variant_issues.push(msg('pitch_invalid', { value: pitch, min: pa.min, max: pa.max })); }
+      }
+      var floors = inp.floors;
+      inp.floors_assumed = !given(floors);
+      inp.floors = params.default_floors;
+      if (given(floors)) {
+        var fl = Number(floors);
+        if (isFinite(fl) && Math.round(fl) >= 0 && Math.round(fl) <= params.max_floors) inp.floors = Math.round(fl);
+        else { inp.floors_assumed = true; inp.variant_issues.push(msg('floors_invalid', { value: floors, max: params.max_floors })); }
       }
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;

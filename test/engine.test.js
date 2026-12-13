@@ -365,7 +365,7 @@ test('no roof pitch or wall gap given: the usual variants, said so in the notes,
   assert.deepEqual(lineOf(r, 'twin-316', 'FLASH').variant, { min: 20, max: 35 });
   assert.deepEqual(lineOf(r, 'twin-316', 'BRACKET').variant, { min: 50, max: 150 });
   assert.ok(twin.kit.notes.some((n) => /usual case/.test(n)));
-  const given = e.recommend({ ...base, roof_pitch_deg: 30, wall_gap_mm: 100 }).compatible.find((c) => c.system.id === 'twin-316');
+  const given = e.recommend({ ...base, roof_pitch_deg: 30, wall_gap_mm: 100, floors: 1 }).compatible.find((c) => c.system.id === 'twin-316');
   assert.equal(given.kit.total, twin.kit.total, 'the same kit, now chosen and not assumed');
   assert.ok(!given.kit.notes.some((n) => /usual case/.test(n)));
 });
@@ -460,4 +460,35 @@ test('the prices the README quotes are the prices the engine gives', () => {
   engine().recommend(req).compatible.forEach((c) => assert.ok(readme.includes(eur(c.kit.total)), c.system.id + ' ' + eur(c.kit.total)));
   const dirty = engine((d) => { d.catalog = load('catalog.dirty.json'); }).recommend(req);
   dirty.compatible.forEach((c) => assert.ok(readme.includes(eur(c.kit.total)), 'defective catalog: ' + eur(c.kit.total)));
+});
+
+// ---- parts where the flue crosses floors, the roof and a wall ----------------------------------
+test('inside, the flue gets a plate for each floor, a support for each ceiling and the roof, and one rain collar', () => {
+  const e = engine();
+  const qty = (r, id, t) => r.compatible.find((c) => c.system.id === id).kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
+  const one = e.recommend({ ...base });
+  assert.deepEqual(['PLATE', 'JOIST', 'COLLAR'].map((t) => qty(one, 'twin-316', t)), [1, 2, 1]);
+  assert.ok(one.compatible.find((c) => c.system.id === 'twin-316').kit.notes.some((n) => /1 floor between the appliance and the roof/.test(n)));
+  const three = e.recommend({ ...base, floors: 3 });
+  assert.deepEqual(['PLATE', 'JOIST', 'COLLAR'].map((t) => qty(three, 'twin-316', t)), [3, 4, 1]);
+  assert.ok(!three.compatible.find((c) => c.system.id === 'twin-316').kit.notes.some((n) => /between the appliance and the roof/.test(n)));
+  assert.deepEqual(['PLATE', 'JOIST', 'COLLAR'].map((t) => qty(e.recommend({ ...base, floors: 0 }), 'twin-316', t)), [0, 1, 1]);
+  assert.ok(three.compatible.find((c) => c.system.id === 'twin-316').kit.total > one.compatible.find((c) => c.system.id === 'twin-316').kit.total);
+});
+
+test('outside, one plate where the connection goes through the wall, and no floors, collar or roof supports', () => {
+  const r = engine().recommend({ ...base, location: 'outside', floors: 4 });
+  const lines = r.compatible.find((c) => c.system.id === 'twin-316').kit.lines;
+  assert.deepEqual(lines.filter((l) => l.part_type === 'PLATE').map((l) => l.qty), [1]);
+  assert.ok(!lines.some((l) => l.part_type === 'JOIST' || l.part_type === 'COLLAR'));
+});
+
+test('systems that stand in an existing chimney or block need none of these parts, and a bad number of floors is ignored', () => {
+  const r = engine().recommend({ ...base });
+  ['ceramic', 'liner-316'].forEach((id) => { const c = r.compatible.find((x) => x.system.id === id); if (c) assert.ok(!c.kit.lines.some((l) => ['PLATE', 'JOIST', 'COLLAR'].includes(l.part_type)), id); });
+  [-1, 7, 'many', 2.4].forEach((f) => {
+    const x = engine().recommend({ ...base, floors: f });
+    if (f === 2.4) assert.equal(x.input.floors, 2);
+    else { assert.equal(x.input_issues.length, 1, String(f)); assert.equal(x.input.floors, 1); }
+  });
 });

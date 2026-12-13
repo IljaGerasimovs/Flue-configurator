@@ -107,7 +107,7 @@ test('required parts in SQL match the JavaScript definition for every system', {
 test('required parts also say where they are needed: a flashing and a roof brace only inside, brackets where the system uses them', { skip }, () => {
   const db = build(clean());
   const rows = db.prepare("SELECT part_type, location FROM v_required_part WHERE system_id = 'twin-316' AND location IS NOT NULL ORDER BY part_type, location").all().map((r) => r.part_type + ':' + r.location);
-  assert.deepEqual(rows, ['BRACE:inside', 'BRACKET:inside', 'BRACKET:outside', 'FLASH:inside']);
+  assert.deepEqual(rows, ['BRACE:inside', 'BRACKET:inside', 'BRACKET:outside', 'COLLAR:inside', 'FLASH:inside', 'JOIST:inside', 'PLATE:inside', 'PLATE:outside']);
   db.close();
 });
 

@@ -6,7 +6,7 @@
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', wallOpen: false };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -220,8 +220,12 @@
         h('div', { class: 'field' },
           h('label', { class: 'lbl', for: 'f-wall' }, h('span', null, T('wall_gap'))),
           h('div', { class: 'unit-wrap' }, h('input', { id: 'f-wall', name: 'wall_gap', type: 'number', min: 50, max: 800, step: 10, value: state.wall, inputmode: 'numeric' }), h('span', null, T('unit_mm'))),
-          h('p', { class: 'hint' }, T('wall_gap_hint')))]));
-    if (state.wallOpen || state.wall !== '') det.open = true;
+          h('p', { class: 'hint' }, T('wall_gap_hint'))),
+        h('div', { class: 'field' },
+          h('label', { class: 'lbl', for: 'f-floors' }, h('span', null, T('floors'))),
+          h('div', { class: 'unit-wrap' }, h('input', { id: 'f-floors', name: 'floors', type: 'number', min: 0, max: 6, step: 1, value: state.floors, inputmode: 'numeric' }), h('span', null, T('unit_floors'))),
+          h('p', { class: 'hint' }, T('floors_hint')))]));
+    if (state.wallOpen || state.wall !== '' || state.floors !== '') det.open = true;
     det.addEventListener('toggle', function () { state.wallOpen = det.open; });
     return det;
   }
@@ -232,6 +236,7 @@
     state.input.roof = roofFromDraft();
     state.input.roof_pitch_deg = r.kind === 'flat' ? 0 : (r.kind === 'pitched' && r.pitch !== '' ? Number(r.pitch) : null);
     state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
+    state.input.floors = state.floors === '' ? null : Number(state.floors);
   }
 
   /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
@@ -248,6 +253,7 @@
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
+    if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
       var key = { roof_kind: 'kind', roof_pitch: 'pitch', roof_distance: 'distance', roof_ridge: 'ridge', roof_surface: 'surface' }[t.name];
@@ -270,7 +276,7 @@
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'BRACE', 'FLASH', 'CAP'];
+  var ORDER = ['START', 'BASE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     if (state.lang === 'en') return l.name;
@@ -504,6 +510,25 @@
       var bx = cx + shiftAt(flashY - 36), by3 = flashY - 36;
       svg.appendChild(s('path', { d: 'M' + bx + ',' + by3 + ' L' + (bx - 34) + ',' + (flashY - 2) + ' M' + bx + ',' + by3 + ' L' + (bx + 34) + ',' + (flashY - 8), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8' }));
       anchors.push({ type: 'BRACE', ax: bx + 24, ay: by3 + 18, side: 'r' });
+    }
+    // rain collar above the flashing, plates and supports where the flue crosses a ceiling or a wall
+    if (inside && has('COLLAR')) {
+      var kx = cx + shiftAt(flashY - 22), ky = flashY - 22;
+      svg.appendChild(s('rect', { x: kx - ow / 2 - 4, y: ky, width: ow + 8, height: 5, rx: 1, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'COLLAR', ax: kx + ow / 2 + 4, ay: ky + 2.5, side: 'r' });
+    }
+    if (inside && has('PLATE')) {
+      var qy = (sY + flashY) / 2, qx = cx + shiftAt(qy);
+      svg.appendChild(s('rect', { x: qx - ow / 2 - 16, y: qy, width: ow + 32, height: 5, style: 'fill:var(--ink);opacity:0.55' }));
+      anchors.push({ type: 'PLATE', ax: qx + ow / 2 + 16, ay: qy + 2.5, side: 'r' });
+    } else if (has('PLATE') && hasWall) {
+      svg.appendChild(s('rect', { x: wallR - 6, y: sY - 22, width: 6, height: 20, style: 'fill:var(--ink);opacity:0.55' }));
+      anchors.push({ type: 'PLATE', ax: wallL + 8, ay: sY - 12, side: 'l' });
+    }
+    if (inside && has('JOIST')) {
+      var jy = flashY + 12, jx = cx + shiftAt(jy);
+      svg.appendChild(s('path', { d: 'M' + (jx - ow / 2 - 14) + ',' + jy + ' H' + (jx + ow / 2 + 14), style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
+      anchors.push({ type: 'JOIST', ax: jx + ow / 2 + 14, ay: jy, side: 'r' });
     }
     if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
     if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + ow / 2, ay: py, side: 'r' }); }
@@ -751,6 +776,7 @@
     state.roof = Object.assign({}, EMPTY_ROOF);
     state.roofOpen = false;
     state.wall = '';
+    state.floors = '';
     state.wallOpen = false;
     state.catalog = 'clean';
     state.selected = null;

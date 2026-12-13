@@ -24,6 +24,12 @@ CREATE VIEW v_required_part AS
   UNION ALL SELECT l.system_id, 'BRACE', 'inside'
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id
               WHERE l.location = 'inside' AND s.max_free_above_roof_mm IS NOT NULL
+  UNION ALL SELECT l.system_id, 'PLATE', l.location
+              FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1
+  UNION ALL SELECT l.system_id, 'JOIST', 'inside'
+              FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
+  UNION ALL SELECT l.system_id, 'COLLAR', 'inside'
+              FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
   UNION ALL SELECT id, 'ELBOW45', NULL FROM v_own_system WHERE max_offset_pairs > 0
   UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
               WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)

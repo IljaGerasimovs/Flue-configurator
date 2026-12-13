@@ -32,6 +32,7 @@ function randomInput(r) {
     priority: pick(r, R.priorities).id,
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
+    floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
     wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far']))
   };
 }
@@ -114,6 +115,16 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       const hasBrace = kit.lines.some((l) => l.part_type === 'BRACE');
       const mustBrace = !!(res.input.roof && res.input.location === 'inside' && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
+
+      // plates and supports where the flue crosses floors and walls
+      const qty = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
+      if (sys.crossings && res.input.location === 'inside') {
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [res.input.floors, res.input.floors + 1, 1], 'inside crossings: ' + where);
+      } else if (sys.crossings) {
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [1, 0, 0], 'outside crossings: ' + where);
+      } else {
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [0, 0, 0], 'no crossings: ' + where);
+      }
 
       // every text is filled in
       c.why.forEach((w) => assert.ok(!/[{}]/.test(w.text), w.text));

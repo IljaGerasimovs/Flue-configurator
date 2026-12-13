@@ -8,7 +8,9 @@
     "height_tolerance_mm": 200,
     "default_roof_pitch_deg": 30,
     "default_wall_gap_mm": 100,
-    "min_height_floor_mm": 1000
+    "min_height_floor_mm": 1000,
+    "default_floors": 1,
+    "max_floors": 6
   },
   "tasks": [
     {
@@ -330,7 +332,9 @@
     "height_tolerance_mm": "Design choice: pipes cannot be cut, so a kit may be a little taller than requested.",
     "default_roof_pitch_deg": "Assumption: a usual pitched roof, used when the person does not give the pitch.",
     "default_wall_gap_mm": "Assumption: a usual gap between a flue and the wall behind it, used when the person does not give it.",
-    "min_height_floor_mm": "Assumption: below one metre no flue reaches from an appliance to the open air, so the request is refused as a typing mistake."
+    "min_height_floor_mm": "Assumption: below one metre no flue reaches from an appliance to the open air, so the request is refused as a typing mistake.",
+    "default_floors": "Assumption: one ceiling between the appliance and the roof, used when the person does not give the number of floors.",
+    "max_floors": "Assumption: the form accepts up to six floors between the appliance and the roof."
   },
   "params_status": {
     "max_step_up_mm": "design_choice",
@@ -338,7 +342,9 @@
     "height_tolerance_mm": "design_choice",
     "default_roof_pitch_deg": "assumption",
     "default_wall_gap_mm": "assumption",
-    "min_height_floor_mm": "assumption"
+    "min_height_floor_mm": "assumption",
+    "default_floors": "assumption",
+    "max_floors": "assumption"
   },
   "lv": {
     "source": "LBN 231-15 (Cabinet Regulations Nr. 310), consolidated text in force from 04.07.2026, amended by Cabinet Regulations of 30.06.2026 Nr. 362; likumi.lv/ta/id/274815",
@@ -409,7 +415,13 @@
     "pitch_invalid": "The catalog flashings are made for roof pitches from {min} to {max} degrees. {value} was ignored and a usual roof was assumed.",
     "gap_invalid": "The catalog wall brackets are made for gaps of {min} to {max} mm. {value} was ignored and a usual gap was assumed.",
     "brace_note": "The flue stands {free} mm above the roof. More than {limit} mm free above the roof needs a rigid roof brace kit.",
-    "brace_maybe": "If more than {limit} mm of the flue will stand above the roof, add a rigid roof brace kit. Fill in the roof, and the kit is added when it is needed."
+    "brace_maybe": "If more than {limit} mm of the flue will stand above the roof, add a rigid roof brace kit. Fill in the roof, and the kit is added when it is needed.",
+    "collar_note": "Goes on the flue above the roof flashing and keeps rain from running down between them.",
+    "plate_note_inside": "One for each floor the flue passes through ({n} here). It keeps the opening clear of the building structure.",
+    "plate_note_outside": "Where the connection leaves the building through the wall.",
+    "joist_note": "{n} in all: one at each ceiling the flue passes through and one at the roof.",
+    "assumed_floors": "Counted for {n} floor between the appliance and the roof, the usual case. Fill in the number of floors to change it.",
+    "floors_invalid": "The number of floors must be a whole number from 0 to {max}. {value} was ignored and one floor was assumed."
   },
   "part_types": {
     "START": "appliance adapter",
@@ -422,7 +434,10 @@
     "DRAIN": "condensate drain tee",
     "SUPPORT": "lower support bracket",
     "INSPECT": "inspection tee with cap",
-    "BRACE": "rigid roof brace kit"
+    "BRACE": "rigid roof brace kit",
+    "PLATE": "square wall and ceiling plate",
+    "JOIST": "rafter and joist support",
+    "COLLAR": "rain collar"
   },
   "element_labels": {
     "chimney": "a chimney system",
