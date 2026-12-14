@@ -240,6 +240,7 @@
       "design": 2,
       "pipe_label": "Ceramic element",
       "labels": { "START": "Base element with cleanout door", "BASE": "Foundation plate" },
+      "start_has_hatch": true,
       "assumptions": ["max_height_mm", "outer_extra_mm", "side_tee"],
       "cons": ["Heavy, needs a foundation", "Highest price"]
     }

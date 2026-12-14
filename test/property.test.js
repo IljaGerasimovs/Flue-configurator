@@ -71,6 +71,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.ok(sys.diameters_mm.includes(c.diameter), 'diameter belongs to the system: ' + where);
       assert.ok(kit.achieved_mm >= inp.height_mm, `the parts reach the requested height (${kit.achieved_mm} < ${inp.height_mm}): ` + where);
       assert.ok(kit.achieved_mm <= sys.max_height_mm, 'and not more than the system allows: ' + where);
+      // above the request by the 200 mm tolerance, or, where the pipes cannot make that, by less than the shortest pipe of the system
+      const shortest = Math.min(...sys.pipe_lengths_mm) - sys.joint_overlap_mm;
+      assert.ok(kit.achieved_mm - inp.height_mm <= Math.max(200, shortest - 1), `overshoot ${kit.achieved_mm - inp.height_mm} mm: ` + where);
 
       // the arithmetic of the parts list
       let sum = 0, pieces = 0;
@@ -135,9 +138,10 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);
       // the horizontal pipe exists only with a joined back outlet, is at least the run, and is outside the height
       const horiz = kit.lines.filter((l) => l.horizontal);
-      assert.equal(horiz.length > 0, !!joined && res.input.run_mm > 0, 'horizontal run: ' + where);
+      const runPossible = !!joined && sys.element !== 'liner';
+      assert.equal(horiz.length > 0, runPossible && res.input.run_mm > 0, 'horizontal run: ' + where);
       assert.ok(res.input.run_mm >= 0 && res.input.run_mm <= 2000, 'run in range: ' + where);
-      if (joined && res.input.run_mm > 0) {
+      if (runPossible && res.input.run_mm > 0) {
         const cov = horiz.reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
         assert.ok(cov >= res.input.run_mm && cov <= res.input.run_mm + 200 && cov <= 2000, 'run covered within the tolerance and the 2000 mm maximum: ' + where);
       }

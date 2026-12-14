@@ -217,7 +217,7 @@
     "q_connection": "Where does the smoke leave the appliance?",
     "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up, a collar on the back or side needs a 90° turn at the bottom.",
     "run": "Horizontal pipe from the appliance to the tee",
-    "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney, whose base element already takes the connection.",
+    "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
     "horizontal_section": "horizontal section",
     "shaft_needed": "Enter the width of the existing shaft, 80 to 600 mm."
   },

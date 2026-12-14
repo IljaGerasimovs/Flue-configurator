@@ -164,7 +164,9 @@
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
       // the horizontal pipe from the appliance to the tee: at least the length asked for, with the tolerance of the vertical part but never above the manufacturer's maximum
       var runPick = null;
-      if (sideTee && o.run_mm > 0) {
+      // a liner hangs inside an existing chimney: the pipe from the appliance to it is a connecting pipe, which the catalog does not have
+      var runPossible = sideTee && sys.element !== 'liner';
+      if (runPossible && o.run_mm > 0) {
         runPick = pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, params.max_run_mm - o.run_mm), true);
         if (!runPick) return { ok: false, missing: [{ combo: true, height: o.run_mm }] };
       }
@@ -264,11 +266,13 @@
 
       var notes = [];
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
-      if (inspect || connectTee) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
+      if (inspect || connectTee || sys.start_has_hatch) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
+      if (o.connection === 'back' && sideTee && !runPossible) notes.push(msg('run_not_in_catalog', {}));
+      if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
       if (runPick && o.run_assumed) notes.push(msg('assumed_run', { run: o.run_mm }));
       if (braceNote) notes.push(braceNote);
@@ -411,6 +415,8 @@
 
     function normalize(raw) {
       var inp = Object.assign({ offset_pairs: 0, shaft_mm: 200, priority: 'budget' }, raw);
+      var pairs = Number(inp.offset_pairs);
+      if (!(pairs >= 0 && pairs === Math.floor(pairs))) throw new Error('Offset pairs must be a whole number from 0');
       ['outlet_mm', 'height_mm', 'offset_pairs', 'shaft_mm'].forEach(function (k) { inp[k] = Math.round(Number(inp[k])); });
       if (!byId(rules.appliances, inp.appliance)) throw new Error('Unknown appliance: ' + inp.appliance);
       if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);

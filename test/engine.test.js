@@ -654,3 +654,37 @@ test('slope rise is worked out from the pipes that are really laid, not from the
   assert.match(horiz[0].note, new RegExp(`${covered} mm of pipe`));
   assert.match(horiz[0].note, new RegExp(`at least ${Math.ceil(covered * 20 / 1000)} mm higher`));
 });
+
+test('ceramic chimney: the cleanout door in its base element gets the hatch clearance note even on a short straight flue', () => {
+  const e = engine();
+  const cer = (inp) => e.recommend({ ...base, ...inp }).compatible.find((c) => c.system.id === 'ceramic').kit;
+  assert.ok(cer({ height_mm: 6000 }).notes.some((n) => /cleaning hatches/.test(n) && /120 kW/.test(n)));
+  assert.ok(!cer({ height_mm: 6000 }).lines.some((l) => l.part_type === 'INSPECT'));
+  // twin-wall systems without a hatch say nothing
+  assert.ok(!e.recommend({ ...base, height_mm: 6000 }).compatible.find((c) => c.system.id === 'twin-316').kit.notes.some((n) => /cleaning hatches/.test(n)));
+});
+
+test('a liner has no horizontal pipe, and a ceramic chimney neither: the person is told that the connecting pipe is not in the catalog', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner', shaft_mm: 200, connection: 'back', run_mm: 1000 };
+  const liner = e.recommend(retro).compatible.find((c) => c.system.id === 'liner-316').kit;
+  assert.equal(liner.lines.some((l) => l.horizontal), false);
+  assert.ok(liner.lines.some((l) => l.part_type === 'TEEH'), 'the tee at the foot stays');
+  assert.ok(liner.notes.some((n) => /no connecting pipe for this system/.test(n)));
+  const cer = e.recommend({ ...base, connection: 'back', run_mm: 1000 }).compatible.find((c) => c.system.id === 'ceramic').kit;
+  assert.ok(cer.notes.some((n) => /no connecting pipe for this system/.test(n)));
+  // without a length from the person, the ceramic chimney says nothing more than that its base takes the connection
+  const dflt = e.recommend({ ...base, connection: 'back' }).compatible.find((c) => c.system.id === 'ceramic').kit;
+  assert.ok(!dflt.notes.some((n) => /no connecting pipe for this system/.test(n)));
+});
+
+test('offset pairs must be a whole number from 0', () => {
+  const e = engine();
+  [-1, 1.5, 'x'].forEach((v) => assert.throws(() => e.recommend({ ...base, offset_pairs: v }), /Offset pairs/));
+  assert.doesNotThrow(() => e.recommend({ ...base, offset_pairs: 0 }));
+});
+
+test('the 200 mm tolerance of the height holds, or the shortest pipe sets the limit: the ceramic chimney at 5300 mm', () => {
+  const k = engine().recommend({ ...base, height_mm: 5300, appliance: 'gas_boiler', outlet_mm: 150 }).compatible.find((c) => c.system.id === 'ceramic');
+  if (k) assert.ok(k.kit.achieved_mm - 5300 < 250, 'the ceramic pipes come in 250 and 500 mm, so no combination is nearer than that');
+});
