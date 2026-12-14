@@ -68,7 +68,7 @@ INSERT INTO required_field VALUES
   ('sku'), ('ean'), ('system_id'), ('part_type'), ('name'), ('diameter_mm'), ('price_eur'), ('max_temp_c'), ('weight_kg');
 
 CREATE TABLE length_required_type (part_type TEXT PRIMARY KEY);
-INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP');
+INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP'), ('TEE'), ('TEEH');
 
 CREATE TABLE check_def (
   code        TEXT PRIMARY KEY,

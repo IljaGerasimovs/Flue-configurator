@@ -429,9 +429,11 @@ test('rigid roof brace: added only when more than the allowed height stands free
   // the liner stands in an existing chimney and never gets one
   const retro = e.recommend({ ...base, task: 'retrofit_liner', height_mm: 9000, roof: { kind: 'flat', surface_height_mm: 5000 } });
   retro.compatible.forEach((c) => assert.ok(!c.kit.lines.some((l) => l.part_type === 'BRACE'), c.system.id));
-  // on the facade there is no roof crossing
+  // a flue on the facade that stands above the roof edge gets the same brace (the maker's facade diagram shows it)
   const out = e.recommend({ ...base, location: 'outside', height_mm: 8000, roof: { kind: 'flat', surface_height_mm: 5000 } });
-  out.compatible.forEach((c) => assert.ok(!c.kit.lines.some((l) => l.part_type === 'BRACE'), c.system.id));
+  assert.equal(braceOf(out, 'twin-316').qty, 1);
+  const outLow = e.recommend({ ...base, location: 'outside', height_mm: 6400, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  assert.equal(braceOf(outLow, 'twin-316'), undefined);
 });
 
 test('rigid roof brace: without a roof the kit says it may be needed, and does not add it', () => {
@@ -494,7 +496,7 @@ test('systems that stand in an existing chimney or block need none of these part
 });
 
 // ---- appliance outlet at the back or side: a tee joins it to the flue -------------------------------
-test('outlet at the back or side: a tee in the kit, and for solid fuel it is the cleaning tee, once', () => {
+test('outlet at the back or side: the tee replaces the appliance adapter and counts in the height; solid fuel gets the tee with a rear hatch', () => {
   const e = engine();
   const lines = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines;
   const count = (r, id, t) => lines(r, id).filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
@@ -507,15 +509,61 @@ test('outlet at the back or side: a tee in the kit, and for solid fuel it is the
   // wood stove: the cleaning tee is the connection tee, so no plain tee and not two tees
   const wood = e.recommend({ ...base, height_mm: 9000, connection: 'back' });
   assert.equal(count(wood, 'twin-316', 'TEE'), 0);
-  assert.equal(count(wood, 'twin-316', 'INSPECT'), 1);
+  assert.equal(count(wood, 'twin-316', 'TEEH'), 1);
+  assert.equal(count(wood, 'twin-316', 'INSPECT'), 0, 'the hatch tee is the cleaning access');
+  assert.equal(count(wood, 'twin-316', 'START'), 0, 'the tee takes the place of the appliance adapter');
+  assert.equal(count(top, 'twin-316', 'START'), 1);
+  assert.equal(count(back, 'twin-316', 'START'), 0);
+  // the tee is part of the flue height
+  const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEE', 'TEEH'].includes(l.part_type));
+  const cap = lines(back, 'twin-316').find((l) => l.part_type === 'CAP').length_mm;
+  const vertical = lines(back, 'twin-316').filter((l) => l.part_type === 'PIPE' && !l.horizontal);
+  const sys316 = back.compatible.find((c) => c.system.id === 'twin-316');
+  assert.ok(foot(back).length_mm > 0);
+  assert.equal(sys316.kit.achieved_mm, foot(back).length_mm + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
   const woodTop = e.recommend({ ...base, height_mm: 9000 });
   assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
-  // a low wood stove flue needs no cleaning tee with a top outlet, but needs the tee with a back outlet
+  // a low wood stove flue needs no cleaning tee with a top outlet, but has the hatch tee with a back outlet
   assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'INSPECT'), 0);
-  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'INSPECT'), 1);
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'TEEH'), 1);
+  // offsets need cleaning access above the foot, so a second tee comes with the hatch tee
+  const offs = e.recommend({ ...base, height_mm: 6000, connection: 'back', offset_pairs: 1 });
+  assert.equal(count(offs, 'twin-316', 'TEEH'), 1);
+  assert.equal(count(offs, 'twin-316', 'INSPECT'), 1);
   // the ceramic chimney takes the connection in its base element
   const cer = e.recommend({ ...base, connection: 'back' }).compatible.find((c) => c.system.id === 'ceramic');
   assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEE'));
   assert.ok(cer.kit.notes.some((n) => /no separate tee is needed/.test(n)));
   assert.throws(() => e.recommend({ ...base, connection: 'upside down' }), /Unknown connection/);
+});
+
+// ---- the horizontal pipe from the appliance to the tee ------------------------------------------
+test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not counted in the height', () => {
+  const e = engine();
+  const gas = { ...base, appliance: 'gas_boiler', outlet_mm: 100, connection: 'back' };
+  const get = (r) => r.compatible.find((c) => c.system.id === 'twin-316');
+  const horiz = (k) => k.lines.filter((l) => l.horizontal);
+  const asked = e.recommend({ ...gas, run_mm: 1200 });
+  const k = get(asked).kit;
+  const joint = get(asked).system.joint_overlap_mm;
+  assert.ok(horiz(k).length > 0);
+  assert.ok(horiz(k).reduce((n, l) => n + l.qty * (l.length_mm - joint), 0) >= 1200, 'at least the run asked for');
+  assert.match(horiz(k)[0].note, /1200 mm/);
+  assert.match(horiz(k)[0].note, /at least 24 mm higher/, '20 mm per metre over 1.2 m');
+  assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.lines.some((l) => l.horizontal), false, '0 means the appliance plugs into the tee');
+  assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.achieved_mm, get(e.recommend({ ...gas, run_mm: 2000 })).kit.achieved_mm, 'the height does not depend on the run');
+  // not given: 500 mm and a note
+  const dflt = get(e.recommend(gas)).kit;
+  assert.ok(horiz(dflt).length > 0);
+  assert.ok(dflt.notes.some((n) => /taken as 500 mm/.test(n)));
+  assert.ok(!k.notes.some((n) => /taken as/.test(n)));
+  // above the manufacturer's 2000 mm, or not a number: ignored with a message
+  const over = e.recommend({ ...gas, run_mm: 2500 });
+  assert.equal(over.input.run_mm, 500);
+  assert.ok(over.input_issues.some((i) => /2500/.test(i.message) && /2000/.test(i.message)));
+  assert.equal(e.recommend({ ...gas, run_mm: -1 }).input.run_mm, 500);
+  // a top outlet has no horizontal pipe, and neither has the ceramic chimney (its base takes the connection)
+  assert.equal(get(e.recommend({ ...gas, connection: 'top', run_mm: 1000 })).kit.lines.some((l) => l.horizontal), false);
+  const cer = e.recommend({ ...base, connection: 'back', run_mm: 1000 }).compatible.find((c) => c.system.id === 'ceramic');
+  assert.equal(cer.kit.lines.some((l) => l.horizontal), false);
 });

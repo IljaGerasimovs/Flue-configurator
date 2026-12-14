@@ -97,7 +97,8 @@
       "PLATE": "A plate in the opening of a wall or ceiling. It keeps the flue centred and away from anything that can burn.",
       "JOIST": "Fixes the flue to the rafters or joists where it passes a ceiling and the roof.",
       "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it.",
-      "TEE": "A T-piece at the bottom of the flue. It takes the horizontal outlet of the appliance and sends the smoke up."
+      "TEE": "A T-piece at the bottom of the flue. It takes the horizontal outlet of the appliance and sends the smoke up.",
+      "TEEH": "A T-piece at the bottom of the flue with a hatch at the back. It takes the horizontal outlet of the appliance, and the hatch is the cleaning access."
     },
     "summary_none": "No system fits.",
     "summary_none_d": "The reasons are listed below.",
@@ -214,7 +215,9 @@
     "floors_hint": "Count the ceilings between the appliance and the roof. A single storey under the roof is 1. Used for a flue inside the building.",
     "unit_floors": "floors",
     "q_connection": "Where does the smoke leave the appliance?",
-    "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up, a collar on the back or side needs a 90° turn at the bottom."
+    "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up, a collar on the back or side needs a 90° turn at the bottom.",
+    "run": "Horizontal pipe from the appliance to the tee",
+    "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee."
   },
   "appliances": {
     "wood_stove": {

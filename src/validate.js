@@ -57,7 +57,7 @@
   }
 
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
-  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP'];
+  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'TEEH'];
   var LENGTH_RANGE = [50, 3000];
 
   function isBlank(v) { return v === null || v === undefined || (typeof v === 'string' && v.trim() === ''); }
@@ -75,7 +75,8 @@
     if (sys.locations.indexOf('inside') >= 0) t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
     if (sys.side_tee) t.push('TEE');
-    if (sys.max_free_above_roof_mm && sys.locations.indexOf('inside') >= 0) t.push('BRACE');
+    if (sys.side_tee && sys.fuels.indexOf('solid') >= 0) t.push('TEEH');
+    if (sys.max_free_above_roof_mm) t.push('BRACE');
     // parts for the places where the flue crosses a floor, the roof or a wall
     if (sys.crossings) t.push('PLATE');
     if (sys.crossings && sys.locations.indexOf('inside') >= 0) t.push('JOIST', 'COLLAR');

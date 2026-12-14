@@ -6,7 +6,7 @@
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, offset_pairs: 0, priority: 'budget', connection: 'top' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', wallOpen: false };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -151,7 +151,11 @@
     form.appendChild(h('fieldset', { class: 'field' },
       h('legend', null, stepTitle(3, T('q_connection'))),
       choice('connection', R.connections, inp.connection),
-      h('p', { class: 'hint' }, T('q_connection_hint'))));
+      h('p', { class: 'hint' }, T('q_connection_hint')),
+      inp.connection === 'back' ? h('div', { class: 'run-field' },
+        h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T('run'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
+        h('p', { class: 'hint' }, T('run_hint'))) : null));
 
     form.appendChild(h('fieldset', { class: 'field' },
       h('legend', null, stepTitle(4, T('q_task'))),
@@ -242,6 +246,7 @@
     state.input.roof_pitch_deg = r.kind === 'flat' ? 0 : (r.kind === 'pitched' && r.pitch !== '' ? Number(r.pitch) : null);
     state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
     state.input.floors = state.floors === '' ? null : Number(state.floors);
+    state.input.run_mm = state.run === '' ? null : Number(state.run);
   }
 
   /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
@@ -258,6 +263,7 @@
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
+    if (t.name === 'run_mm') { state.run = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
@@ -275,13 +281,13 @@
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
     else inp[t.name] = t.value;
-    if (t.name === 'appliance' || t.name === 'task') renderForm();
+    if (t.name === 'appliance' || t.name === 'task' || t.name === 'connection') renderForm();
     state.selected = null;
     update();
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'TEE', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
+  var ORDER = ['START', 'BASE', 'TEE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     if (state.lang === 'en') return l.name;
@@ -329,10 +335,11 @@
     var ow = style === 'liner' ? 76 + d * 0.2 : style === 'ceramic' ? 44 + d * 0.28 : style === 'single_wall' ? 16 + d * 0.12 : 24 + d * 0.15;
     var wallL = inside ? 44 : 128, wallR = wallL + 36;
     var cx = hasWall ? wallR + 48 + ow / 2 : 176;
-    var startPx = Math.max(14, byType.START[0].length_mm * scale);
+    var footLine = (byType.TEEH || byType.TEE || byType.START)[0];
+    var startPx = Math.max(14, footLine.length_mm * scale);
     var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
     var pipes = [];
-    (byType.PIPE || []).slice().sort(function (a, b) { return b.length_mm - a.length_mm; }).forEach(function (l) {
+    (byType.PIPE || []).filter(function (l) { return !l.horizontal; }).sort(function (a, b) { return b.length_mm - a.length_mm; }).forEach(function (l) {
       for (var i = 0; i < l.qty; i++) pipes.push(Math.max(1.5, (l.length_mm - sys.joint_overlap_mm) * scale));
     });
     var pipesPx = pipes.reduce(function (a, b) { return a + b; }, 0);
@@ -493,8 +500,9 @@
       svg.appendChild(s('rect', { x: cx - ow / 2 - 40, y: ty - 5, width: 40, height: 10, style: 'fill:var(--steel-2);' + stroke }));
       svg.appendChild(s('rect', { x: cx - ow / 2 - 3, y: ty - 9, width: ow + 6, height: 18, rx: 2, style: 'fill:var(--steel-1);' + stroke }));
       if (has('TEE')) anchors.push({ type: 'TEE', ax: cx - ow / 2 - 30, ay: ty - 5, side: 'l' });
+      if (has('TEEH')) anchors.push({ type: 'TEEH', ax: cx - ow / 2 - 30, ay: ty - 5, side: 'l' });
     }
-    anchors.push({ type: 'START', ax: style === 'liner' ? cx + 8 : right, ay: sY + startPx / 2, side: 'r' });
+    if (has('START')) anchors.push({ type: 'START', ax: style === 'liner' ? cx + 8 : right, ay: sY + startPx / 2, side: 'r' });
 
     // wall brackets, at the positions the engine calculated
     if (kit.support && hasWall) {
@@ -518,7 +526,13 @@
       anchors.push({ type: 'FLASH', ax: fx + fwid - 3, ay: flashY - 4, side: 'r' });
     }
     // rigid roof brace: two struts from the flue down to the roof, drawn above the flashing
-    if (inside && has('BRACE')) {
+    if (has('BRACE') && !inside) {
+      // on the facade the brace goes from the flue to the roof edge of the wall
+      var fy = wallTop - 34;
+      svg.appendChild(s('path', { d: 'M' + cx + ',' + fy + ' L' + wallR + ',' + (wallTop - 6) + ' M' + cx + ',' + fy + ' L' + wallR + ',' + (wallTop - 22), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8' }));
+      anchors.push({ type: 'BRACE', ax: cx + ow / 2 + 4, ay: fy + 10, side: 'r' });
+    }
+    if (has('BRACE') && inside) {
       var bx = cx + shiftAt(flashY - 36), by3 = flashY - 36;
       svg.appendChild(s('path', { d: 'M' + bx + ',' + by3 + ' L' + (bx - 34) + ',' + (flashY - 2) + ' M' + bx + ',' + by3 + ' L' + (bx + 34) + ',' + (flashY - 8), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8' }));
       anchors.push({ type: 'BRACE', ax: bx + 24, ay: by3 + 18, side: 'r' });
@@ -789,6 +803,7 @@
     state.roofOpen = false;
     state.wall = '';
     state.floors = '';
+    state.run = '';
     state.wallOpen = false;
     state.catalog = 'clean';
     state.selected = null;

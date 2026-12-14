@@ -124,7 +124,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top' }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -138,7 +138,11 @@
         return found;
       };
 
-      var start = one('START');
+      // an appliance outlet at the back or side joins the flue through a tee; the tee takes the place of the appliance adapter
+      // (for solid fuel it is the tee with a rear cleaning hatch)
+      var sideTee = o.connection === 'back' && sys.side_tee;
+      var connectTee = sideTee ? one(o.solid ? 'TEEH' : 'TEE') : null;
+      var start = connectTee || one('START');
       var cap = one('CAP');
       var base = one('BASE');
       var flash = o.location === 'inside' ? oneVariant('FLASH', o.pitch_deg) : null;
@@ -154,17 +158,24 @@
       });
       if (missing.length) return { ok: false, missing: missing };
 
+      if (missing.length) return { ok: false, missing: missing };
       var required = heightMm - start.length_mm - cap.length_mm;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
+      // the horizontal pipe from the appliance to the tee: at least the length asked for, never cut
+      var runPick = null;
+      if (sideTee && o.run_mm > 0) {
+        runPick = pickPipes(o.run_mm, options, 0);
+        if (!runPick) return { ok: false, missing: [{ combo: true, height: o.run_mm }] };
+      }
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
-      // an appliance outlet at the back or side joins the flue through a tee; for solid fuel that tee is the cleaning access
-      var sideTee = o.connection === 'back' && sys.side_tee;
-      var connectTee = sideTee ? one(o.solid ? 'INSPECT' : 'TEE') : null;
-      var inspect = connectTee && o.solid ? connectTee : (needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null);
+      // for solid fuel the hatch tee is the cleaning access at the foot; offsets need a second one above it
+      var inspect = sideTee && o.solid
+        ? (o.offset_pairs > 0 ? one('INSPECT') : null)
+        : (needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null);
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -185,14 +196,24 @@
         });
         if (typeof it.range_min === 'number') lines[lines.length - 1].variant = { min: it.range_min, max: it.range_max };
       };
-      add(start, 1);
+      add(start, 1, connectTee ? msg(o.solid ? 'tee_inspect_note' : 'tee_note', {}) : '');
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
+      var runCovered = 0;
+      if (runPick) {
+        var rise = Math.ceil(o.run_mm * params.min_run_slope_mm_per_m / 1000);
+        pipeItems.forEach(function (it, i) {
+          if (runPick.counts[i] > 0) {
+            add(it, runPick.counts[i], msg('run_note', { run: o.run_mm, covered: runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
+            lines[lines.length - 1].horizontal = true;
+          }
+        });
+        runCovered = runPick.covered;
+      }
       if (elbow) add(elbow, 2 * o.offset_pairs, msg('offset_note', { pairs: o.offset_pairs }));
       if (drain) add(drain, 1, msg('drain_note', {}));
       add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
-      if (connectTee && !o.solid) add(connectTee, 1, msg('tee_note', {}));
-      if (inspect) add(inspect, 1, msg(sideTee ? 'tee_inspect_note' : 'inspect_note', {}));
+      if (inspect) add(inspect, 1, msg(sideTee ? 'inspect_offsets_note' : 'inspect_note', {}));
       var support = null;
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
@@ -209,7 +230,7 @@
       }
       // a rigid roof brace kit when too much of the flue stands free above the roof
       var braceNote = null, assumedFloors = false;
-      if (o.location === 'inside' && sys.max_free_above_roof_mm) {
+      if (sys.max_free_above_roof_mm) {
         if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined) {
           var free = achieved - o.roof_surface_mm;
           if (free > sys.max_free_above_roof_mm) {
@@ -245,6 +266,7 @@
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
       if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
+      if (runPick && o.run_assumed) notes.push(msg('assumed_run', { run: o.run_mm }));
       if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
@@ -360,7 +382,7 @@
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
-          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }
@@ -416,6 +438,14 @@
         var fl = Number(floors);
         if (isFinite(fl) && Math.round(fl) >= 0 && Math.round(fl) <= params.max_floors) inp.floors = Math.round(fl);
         else { inp.floors_assumed = true; inp.variant_issues.push(msg('floors_invalid', { value: floors, max: params.max_floors })); }
+      }
+      var run = inp.run_mm;
+      inp.run_assumed = !given(run);
+      inp.run_mm = params.default_run_mm;
+      if (given(run)) {
+        var rn = Number(run);
+        if (isFinite(rn) && Math.round(rn) >= 0 && Math.round(rn) <= params.max_run_mm) inp.run_mm = Math.round(rn);
+        else { inp.run_assumed = true; inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
       }
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;

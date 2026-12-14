@@ -114,14 +114,24 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
 
       // the rigid roof brace kit is in the list exactly when the flue stands too far above a known roof
       const hasBrace = kit.lines.some((l) => l.part_type === 'BRACE');
-      const mustBrace = !!(res.input.roof && res.input.location === 'inside' && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
+      const mustBrace = !!(res.input.roof && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
 
       // an outlet at the back or side is joined by exactly one tee, and for solid fuel that tee is the cleaning access
-      const tees = kit.lines.filter((l) => l.part_type === 'TEE' || l.part_type === 'INSPECT').reduce((n, l) => n + l.qty, 0);
       const joined = res.input.connection === 'back' && sys.side_tee;
-      assert.equal(kit.lines.filter((l) => l.part_type === 'TEE').length, joined && R.appliances.find((x) => x.id === res.input.appliance).fuel !== 'solid' && !kit.lines.some((l) => l.part_type === 'INSPECT') ? 1 : 0, 'plain tee only when joined without a cleaning tee: ' + where);
-      if (joined) assert.equal(tees, 1, 'one tee at the connection: ' + where);
+      const solidFuel = R.appliances.find((x) => x.id === res.input.appliance).fuel === 'solid';
+      const nOf = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
+      // the tee takes the place of the appliance adapter: one foot piece, and the hatch tee for solid fuel
+      assert.equal(nOf('START') + nOf('TEE') + nOf('TEEH'), 1, 'exactly one foot piece: ' + where);
+      assert.equal(nOf('START'), joined ? 0 : 1, 'adapter only with a top outlet: ' + where);
+      assert.equal(nOf('TEE'), joined && !solidFuel ? 1 : 0, 'plain tee: ' + where);
+      assert.equal(nOf('TEEH'), joined && solidFuel ? 1 : 0, 'hatch tee: ' + where);
+      if (joined && solidFuel) assert.equal(nOf('INSPECT'), res.input.offset_pairs > 0 ? 1 : 0, 'second hatch only for offsets: ' + where);
+      // the horizontal pipe exists only with a joined back outlet, is at least the run, and is outside the height
+      const horiz = kit.lines.filter((l) => l.horizontal);
+      assert.equal(horiz.length > 0, !!joined && res.input.run_mm > 0, 'horizontal run: ' + where);
+      assert.ok(res.input.run_mm >= 0 && res.input.run_mm <= 2000, 'run in range: ' + where);
+      if (joined && res.input.run_mm > 0) assert.ok(horiz.reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0) >= res.input.run_mm, 'run covered: ' + where);
 
       // plates and supports where the flue crosses floors and walls
       const qty = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
