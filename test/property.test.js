@@ -127,6 +127,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(nOf('TEE'), joined && !solidFuel ? 1 : 0, 'plain tee: ' + where);
       assert.equal(nOf('TEEH'), joined && solidFuel ? 1 : 0, 'hatch tee: ' + where);
       if (joined && solidFuel) assert.equal(nOf('INSPECT'), res.input.offset_pairs > 0 ? 1 : 0, 'second hatch only for offsets: ' + where);
+      // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
+      const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));
+      assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);
       // the horizontal pipe exists only with a joined back outlet, is at least the run, and is outside the height
       const horiz = kit.lines.filter((l) => l.horizontal);
       assert.equal(horiz.length > 0, !!joined && res.input.run_mm > 0, 'horizontal run: ' + where);

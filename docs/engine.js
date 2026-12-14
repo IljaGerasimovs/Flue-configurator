@@ -197,16 +197,14 @@
       };
       add(start, 1, connectTee ? msg(o.solid ? 'tee_inspect_note' : 'tee_note', {}) : '');
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
-      var runCovered = 0;
       if (runPick) {
         var rise = Math.ceil(o.run_mm * params.min_run_slope_mm_per_m / 1000);
         pipeItems.forEach(function (it, i) {
           if (runPick.counts[i] > 0) {
-            add(it, runPick.counts[i], msg('run_note', { run: o.run_mm, covered: runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
+            add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg('run_note', { run: o.run_mm, covered: runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
             lines[lines.length - 1].horizontal = true;
           }
         });
-        runCovered = runPick.covered;
       }
       if (elbow) add(elbow, 2 * o.offset_pairs, msg('offset_note', { pairs: o.offset_pairs }));
       if (drain) add(drain, 1, msg('drain_note', {}));

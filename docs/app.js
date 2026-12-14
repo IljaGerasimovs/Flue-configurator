@@ -597,7 +597,7 @@
       h('div', { class: 'legend-head' }, h('h3', null, T('legend_title')), h('p', { class: 'hint' }, T('legend_hint'))),
       h('ol', { class: 'legend-list' }, present.map(function (t) {
         var ls = byType[t], qty = ls.reduce(function (a, l) { return a + l.qty; }, 0);
-        var detail = t === 'PIPE' ? ls.slice().sort(function (a, b) { return b.length_mm - a.length_mm; }).map(function (l) { return l.length_mm + ' ' + T('unit_mm') + ' × ' + l.qty; }).join(', ') : null;
+        var detail = t === 'PIPE' ? ls.slice().sort(function (a, b) { return (a.horizontal ? 1 : 0) - (b.horizontal ? 1 : 0) || b.length_mm - a.length_mm; }).map(function (l) { return l.length_mm + ' ' + T('unit_mm') + ' × ' + l.qty + (l.horizontal ? ' (' + T('horizontal_section') + ')' : ''); }).join(', ') : null;
         var note = t === 'PIPE' ? null : ls[0].note;
         return h('li', null,
           h('span', { class: 'n' }, numberOf[t]),
