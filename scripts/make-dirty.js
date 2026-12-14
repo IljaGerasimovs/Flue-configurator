@@ -62,8 +62,11 @@ items.push(Object.assign({}, get('TB-FLASH-150-P20'), { sku: 'TB-FLASH-150-P20-X
 // E12 range gap: remove the flashing for 5-20 degrees of twin-316 Ø130, so no variant is left for those roofs
 items.splice(items.findIndex((i) => i.sku === 'TT-FLASH-130-P5'), 1);
 
+// E13 the same part under another SKU: a copy of a cap with its own SKU and EAN
+items.push(Object.assign({}, get('TT-CAP-150'), { sku: 'TT-CAP-150-B', ean: '2000000009956' }));
+
 // Fix the EANs I typed by hand so they are valid (otherwise they would add E03 findings)
-['TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000', 'TB-FLASH-150-P20-X'].forEach((sku) => {
+['TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000', 'TB-FLASH-150-P20-X', 'TT-CAP-150-B'].forEach((sku) => {
   const it = get(sku);
   const body = it.ean.slice(0, 12);
   for (let d = 0; d < 10; d++) if (eanOk(body + d)) { it.ean = body + d; break; }
@@ -71,6 +74,6 @@ items.splice(items.findIndex((i) => i.sku === 'TT-FLASH-130-P5'), 1);
 
 fs.writeFileSync(
   path.join(root, 'data', 'catalog.dirty.json'),
-  JSON.stringify({ _comment: 'Clean catalog plus 15 injected defects. See scripts/make-dirty.js.', currency: clean.currency, items }, null, 1) + '\n'
+  JSON.stringify({ _comment: 'Clean catalog plus 16 injected defects. See scripts/make-dirty.js.', currency: clean.currency, items }, null, 1) + '\n'
 );
-console.log(`catalog.dirty.json: ${items.length} items (15 defects injected)`);
+console.log(`catalog.dirty.json: ${items.length} items (16 defects injected)`);

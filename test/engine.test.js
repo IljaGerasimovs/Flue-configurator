@@ -189,10 +189,15 @@ test('liner: lower support bracket above 15 m, judged on the finished height, or
   const kit = (appliance, outlet, h) => e.recommend({ ...base, appliance, outlet_mm: outlet, task: 'retrofit_liner', shaft_mm: 200, height_mm: h })
     .compatible.find((c) => c.system.id === 'liner-316').kit;
   const has = (k) => k.lines.some((l) => l.part_type === 'SUPPORT');
-  assert.equal(has(kit('gas_boiler', 100, 14800)), false); // reaches 14880 mm
-  assert.equal(has(kit('gas_boiler', 100, 14900)), true);  // asked for 14900, the parts reach 15090 mm
+  assert.equal(has(kit('gas_boiler', 100, 6000)), false);   // short and straight: no tee at the base
+  assert.equal(has(kit('gas_boiler', 100, 8000)), true);    // above 7 m every flue gets an inspection tee, which stands at the base
   assert.equal(has(kit('wood_stove', 150, 6000)), false);   // no tee at the base
   assert.equal(has(kit('wood_stove', 150, 8000)), true);    // inspection tee stands at the base
+  // the 15 m limit on its own, with the inspection tee taken out of the way
+  const noHatch = engine((d) => { d.rules.lv.cleaning_hatch_exempt_max_height_mm = 100000; });
+  const tall = (h) => noHatch.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, task: 'retrofit_liner', shaft_mm: 200, height_mm: h }).compatible.find((c) => c.system.id === 'liner-316').kit;
+  assert.equal(has(tall(14800)), false); // reaches 14880 mm
+  assert.equal(has(tall(14900)), true);  // asked for 14900, the parts reach 15090 mm
 });
 
 test('liner: condensing mode always has the drain tee at the base, so it always gets the lower support', () => {
@@ -203,15 +208,24 @@ test('liner: condensing mode always has the drain tee at the base, so it always 
   assert.match(kit.lines.find((l) => l.part_type === 'SUPPORT').note, /tee stands at the base/);
 });
 
-test('cleaning access: solid fuel above 7 m (on the finished height) or with offsets (LBN 231-15 point 53)', () => {
+test('cleaning access: above 7 m (on the finished height) or with offsets, for every fuel (LBN 231-15 point 53)', () => {
   const e = engine();
   const kit = (inp) => e.recommend({ ...base, ...inp }).compatible.find((c) => c.system.id === 'twin-316').kit;
   const has = (inp) => kit(inp).lines.some((l) => l.part_type === 'INSPECT');
   assert.equal(has({ height_mm: 6900 }), false); // parts reach 6920 mm
   assert.equal(has({ height_mm: 7000 }), true);  // parts reach 7120 mm
   assert.equal(has({ height_mm: 6000, offset_pairs: 1 }), true);
-  const gas = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 9000 });
-  assert.ok(gas.compatible.every((c) => !c.kit.lines.some((l) => l.part_type === 'INSPECT')));
+  // the norm does not name the fuel: gas and oil flues get it too, and every system has the part in the catalog
+  const hasI = (r) => r.compatible.every((c) => c.kit.lines.some((l) => l.part_type === 'INSPECT'));
+  const noI = (r) => r.compatible.every((c) => !c.kit.lines.some((l) => l.part_type === 'INSPECT'));
+  assert.ok(hasI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 9000 })));
+  assert.ok(hasI(e.recommend({ ...base, appliance: 'oil_boiler', outlet_mm: 130, height_mm: 6000, offset_pairs: 1 })));
+  assert.ok(hasI(e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, height_mm: 8000 })));
+  assert.ok(noI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 6000 })));
+  // the cleaning hatch is told its own clearance (point 54.3)
+  const withHatch = e.recommend({ ...base, height_mm: 9000 }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.ok(withHatch.notes.some((n) => /200 mm between a cleaning hatch/.test(n)));
+  assert.ok(!kit({ height_mm: 6000 }).notes.some((n) => /cleaning hatch/.test(n)));
 });
 
 test('Latvian clearance warning: shown for a new build, never for a liner, never a rejection', () => {
@@ -490,8 +504,8 @@ test('systems that stand in an existing chimney or block need none of these part
   ['ceramic', 'liner-316'].forEach((id) => { const c = r.compatible.find((x) => x.system.id === id); if (c) assert.ok(!c.kit.lines.some((l) => ['PLATE', 'JOIST', 'COLLAR'].includes(l.part_type)), id); });
   [-1, 7, 'many', 2.4].forEach((f) => {
     const x = engine().recommend({ ...base, floors: f });
-    if (f === 2.4) assert.equal(x.input.floors, 2);
-    else { assert.equal(x.input_issues.length, 1, String(f)); assert.equal(x.input.floors, 1); }
+    assert.equal(x.input_issues.length, 1, String(f));
+    assert.equal(x.input.floors, 1);
   });
 });
 
@@ -588,4 +602,46 @@ test('solid fuel under 5 m: point 63 is told to the person for pellet stoves too
   const wood = issues(e.recommend({ ...base, height_mm: 4000 }));
   assert.equal(wood.length, 1);
   assert.ok(!issues(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 4000 })).some((m) => /point 63/.test(m)));
+});
+
+test('liner: the top clamp plate is in the parts list, once, and the other systems have none', () => {
+  const e = engine();
+  const r = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 });
+  const liner = r.compatible.find((c) => c.system.id === 'liner-316').kit;
+  assert.equal(liner.lines.filter((l) => l.part_type === 'CLAMP').reduce((n, l) => n + l.qty, 0), 1);
+  const cond = e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
+  assert.equal(cond.compatible.find((c) => c.system.id === 'liner-316-p1').kit.lines.filter((l) => l.part_type === 'CLAMP').length, 1);
+  assert.ok(!e.recommend(base).compatible.some((c) => c.kit.lines.some((l) => l.part_type === 'CLAMP')));
+});
+
+test('PP condensing flue: single-wall and white, so inside only; its declared clearance is the 20 mm of its designation', () => {
+  const e = engine();
+  const pp = (inp) => e.recommend({ appliance: 'gas_condensing', task: 'new_build', outlet_mm: 80, height_mm: 4000, offset_pairs: 0, priority: 'budget', ...inp });
+  assert.deepEqual(pp({ location: 'inside' }).compatible.map((c) => c.system.id), ['pp-condens']);
+  assert.deepEqual(pp({ location: 'outside' }).compatible, []);
+  assert.ok(pp({ location: 'outside' }).rejected.find((x) => x.system.id === 'pp-condens').reasons.some((q) => q.id === 'R02'));
+  const sys = require('../data/systems.json').systems.find((s) => s.id === 'pp-condens');
+  assert.match(sys.designation, /O20/);
+  assert.equal(sys.clearance_mm, 20);
+});
+
+test('shaft width: outside 80 to 600 mm is refused for a liner instead of being used', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner' };
+  [0, 79, 601, 999, NaN].forEach((w) => assert.throws(() => e.recommend({ ...retro, shaft_mm: w }), /shaft must be 80 to 600/));
+  assert.doesNotThrow(() => e.recommend({ ...retro, shaft_mm: 80 }));
+  assert.doesNotThrow(() => e.recommend({ ...retro, shaft_mm: 600 }));
+  // a new build does not use the shaft at all
+  assert.doesNotThrow(() => e.recommend({ ...base, shaft_mm: 999 }));
+});
+
+test('slope rise is worked out from the pipes that are really laid, not from the length asked for', () => {
+  const e = engine();
+  const r = e.recommend({ appliance: 'gas_boiler', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, offset_pairs: 0, priority: 'budget', connection: 'back', run_mm: 500 });
+  const k = r.compatible.find((c) => c.system.id === 'twin-316').kit;
+  const horiz = k.lines.filter((l) => l.horizontal);
+  const covered = horiz.reduce((n, l) => n + l.qty * (l.length_mm - 50), 0);
+  assert.ok(covered > 500, 'test set-up: more pipe is laid than was asked for');
+  assert.match(horiz[0].note, new RegExp(`${covered} mm of pipe`));
+  assert.match(horiz[0].note, new RegExp(`at least ${Math.ceil(covered * 20 / 1000)} mm higher`));
 });

@@ -277,6 +277,7 @@
       return;
     }
     if (t.name === 'height_m' && (t.value === '' || isNaN(Number(t.value)))) { inp.height_mm = 0; update(); return; }
+    if (t.name === 'shaft_mm' && (t.value === '' || isNaN(Number(t.value)))) { inp.shaft_mm = 0; update(); return; }
     if (t.type === 'number' && (t.value === '' || isNaN(Number(t.value)))) return;
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
@@ -287,7 +288,7 @@
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'TEE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
+  var ORDER = ['START', 'BASE', 'TEE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CLAMP', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     return lineBaseName(l, sys, d) + (l.horizontal ? ' (' + T('horizontal_section') + ')' : '');
@@ -559,6 +560,11 @@
       svg.appendChild(s('path', { d: 'M' + (jx - ow / 2 - 14) + ',' + jy + ' H' + (jx + ow / 2 + 14), style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
       anchors.push({ type: 'JOIST', ax: jx + ow / 2 + 14, ay: jy, side: 'r' });
     }
+    if (has('CLAMP')) {
+      var cpy = topY + capPx + 3;
+      svg.appendChild(s('rect', { x: cx + shiftAt(cpy) - ow / 2 - 7, y: cpy, width: ow + 14, height: 4, rx: 1, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'CLAMP', ax: cx + shiftAt(cpy) + ow / 2 + 7, ay: cpy + 2, side: 'r' });
+    }
     if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
     if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + ow / 2, ay: py, side: 'r' }); }
     if (has('ELBOW45') && jogs.length) anchors.push({ type: 'ELBOW45', ax: cx + shiftAt(jogs[0].y) + ow / 2 + 2, ay: jogs[0].y, side: 'r' });
@@ -772,6 +778,7 @@
   function update() {
     var rec;
     if (!(state.input.height_mm >= 1000)) { $('#results').textContent = T('height_needed'); return; }
+    if (state.input.task === 'retrofit_liner' && !(state.input.shaft_mm >= 80 && state.input.shaft_mm <= 600)) { $('#results').textContent = T('shaft_needed'); return; }
     try { rec = engine.recommend(state.input); }
     catch (e) { $('#results').textContent = T('error_generic', { message: e.message }); return; }
     last = rec;

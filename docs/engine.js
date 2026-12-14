@@ -115,9 +115,8 @@
       return (rules.part_types || {})[m.type] || m.type;
     }
 
-    /** Cleaning access (LBN 231-15 point 53): solid fuel, and not a short straight flue. Judged on the finished height. */
-    function needsInspection(solid, achievedMm, offsetPairs) {
-      if (!solid) return false;
+    /** Cleaning access (LBN 231-15 point 53): every flue except a short straight one. Judged on the finished height. */
+    function needsInspection(achievedMm, offsetPairs) {
       return achievedMm > (lv.cleaning_hatch_exempt_max_height_mm || 7000) || offsetPairs > 0;
     }
 
@@ -148,6 +147,7 @@
       var flash = o.location === 'inside' ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
       var drain = o.condensing ? one('DRAIN') : null;
+      var clamp = sys.top_clamp ? one('CLAMP') : null;
       var bracketSpacing = sys.bracket_spacing_mm ? sys.bracket_spacing_mm[o.location] : null;
       var bracket = null;
 
@@ -174,7 +174,7 @@
       // for solid fuel the hatch tee is the cleaning access at the foot; offsets need a second one above it
       var inspect = sideTee && o.solid
         ? (o.offset_pairs > 0 ? one('INSPECT') : null)
-        : (needsInspection(o.solid, achieved, o.offset_pairs) ? one('INSPECT') : null);
+        : (needsInspection(achieved, o.offset_pairs) ? one('INSPECT') : null);
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -198,7 +198,7 @@
       add(start, 1, connectTee ? msg(o.solid ? 'tee_inspect_note' : 'tee_note', {}) : '');
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
       if (runPick) {
-        var rise = Math.ceil(o.run_mm * params.min_run_slope_mm_per_m / 1000);
+        var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
         pipeItems.forEach(function (it, i) {
           if (runPick.counts[i] > 0) {
             add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg('run_note', { run: o.run_mm, covered: runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
@@ -255,9 +255,12 @@
         }
       }
       if (flash) add(flash, 1);
+      if (clamp) add(clamp, 1, msg('clamp_note', {}));
       add(cap, 1);
 
       var notes = [];
+      // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
+      if (inspect || (connectTee && o.solid)) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
@@ -412,6 +415,7 @@
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
+      if (inp.task === 'retrofit_liner' && !(inp.shaft_mm >= params.min_shaft_mm && inp.shaft_mm <= params.max_shaft_mm)) throw new Error('The shaft must be ' + params.min_shaft_mm + ' to ' + params.max_shaft_mm + ' mm wide');
       if (!(inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');
       inp.roof_issue = null;
       inp.roof = normalizeRoof(inp.roof, inp);
@@ -433,7 +437,7 @@
       inp.floors = params.default_floors;
       if (given(floors)) {
         var fl = Number(floors);
-        if (isFinite(fl) && Math.round(fl) >= 0 && Math.round(fl) <= params.max_floors) inp.floors = Math.round(fl);
+        if (isFinite(fl) && fl === Math.floor(fl) && fl >= 0 && fl <= params.max_floors) inp.floors = fl;
         else { inp.floors_assumed = true; inp.variant_issues.push(msg('floors_invalid', { value: floors, max: params.max_floors })); }
       }
       var run = inp.run_mm;

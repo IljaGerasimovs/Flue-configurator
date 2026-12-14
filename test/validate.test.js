@@ -23,10 +23,10 @@ test('the dirty catalog trips every check exactly once', () => {
   const r = validate(dirty, systems);
   const counts = {};
   r.issues.forEach((i) => { counts[i.code] = (counts[i.code] || 0) + 1; });
-  const expected = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'W01', 'W02', 'W03'];
+  const expected = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'E13', 'W01', 'W02', 'W03'];
   assert.deepEqual(Object.keys(counts).sort(), expected);
   expected.forEach((c) => assert.equal(counts[c], 1, c + ' should be reported once'));
-  assert.equal(r.stats.errors, 12);
+  assert.equal(r.stats.errors, 13);
   assert.equal(r.stats.warnings, 3);
 });
 
@@ -83,4 +83,33 @@ test('E12 says where the gap is, in the unit of the measurement', () => {
   assert.match(r.issues[0].message, /Ø130: FLASH has no variant for 5–20°/);
   const g = validate(mutate((it) => { it.splice(it.findIndex((i) => i.sku === 'TT-BRACKET-130-R150'), 1); }), systems);
   assert.match(g.issues[0].message, /BRACKET has no variant for 150–250 mm/);
+});
+
+test('price and weight must be real positive numbers: text, zero, negative and infinity are errors (E04)', () => {
+  const cap = () => clean.items.find((i) => i.sku === 'TT-CAP-150');
+  const run = (patch) => validate({ ...clean, items: clean.items.map((i) => (i === cap() ? { ...i, ...patch } : i)) }, systems).issues.filter((x) => x.code === 'E04');
+  assert.equal(run({}).length, 0);
+  [['price_eur', '12.50', 'bad_price'], ['price_eur', -1, 'bad_price'], ['price_eur', Infinity, 'bad_price'], ['price_eur', 'abc', 'bad_price'],
+   ['weight_kg', 0, 'bad_weight'], ['weight_kg', -1, 'bad_weight'], ['weight_kg', 'abc', 'bad_weight'], ['weight_kg', '1.2', 'bad_weight']].forEach(([f, v, key]) => {
+    const found = run({ [f]: v });
+    assert.equal(found.length, 1, f + ' ' + v);
+    assert.equal(found[0].key, key);
+  });
+});
+
+test('two rows for the same part under different SKUs are an error, and the order of the rows must not decide the price (E13)', () => {
+  const orig = clean.items.find((i) => i.sku === 'TT-PIPE-150-1000');
+  const twin = { ...orig, sku: 'TT-PIPE-150-1000-B', ean: '2000000009957', price_eur: orig.price_eur + 5 };
+  const r = validate({ ...clean, items: clean.items.concat([twin]) }, systems);
+  const e13 = r.issues.filter((x) => x.code === 'E13');
+  assert.equal(e13.length, 1);
+  assert.equal(e13[0].sku, 'TT-PIPE-150-1000-B');
+  assert.match(e13[0].message, /TT-PIPE-150-1000/);
+  // a different length, or another variant range, is another part
+  const longer = { ...orig, sku: 'TT-PIPE-150-7', ean: '2000000009940', length_mm: orig.length_mm + 1 };
+  assert.equal(validate({ ...clean, items: clean.items.concat([longer]) }, systems).issues.filter((x) => x.code === 'E13').length, 0);
+  // a row pasted twice is the duplicate SKU (E02) and nothing more
+  const pasted = validate({ ...clean, items: clean.items.concat([{ ...orig }]) }, systems).issues;
+  assert.equal(pasted.filter((x) => x.code === 'E13').length, 0);
+  assert.equal(pasted.filter((x) => x.code === 'E02').length, 1);
 });

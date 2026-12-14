@@ -113,7 +113,7 @@ test('every part type of every system has a plain explanation and a name in both
 test('catalog findings read the same in Russian, with every value filled in', () => {
   const l = loc('ru');
   const res = V.validate(dirty, l.systems);
-  assert.equal(res.stats.errors, 12);
+  assert.equal(res.stats.errors, 13);
   assert.equal(res.stats.warnings, 3);
   res.issues.forEach((i) => {
     assert.ok(i.key && V.FINDINGS[i.key], 'issue has no template key: ' + i.code);

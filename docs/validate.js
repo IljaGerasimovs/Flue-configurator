@@ -15,7 +15,7 @@
     E01: 'Required field missing or empty',
     E02: 'Duplicate SKU',
     E03: 'EAN-13 is malformed or its check digit is wrong',
-    E04: 'Price missing, zero or negative',
+    E04: 'Price or weight is not a positive number',
     E05: 'Item points to a system that does not exist, or to a mode that owns no parts',
     E06: 'Diameter is not offered by the item\'s system',
     E07: 'Item temperature rating differs from the system rating',
@@ -24,6 +24,7 @@
     E10: 'Same EAN on different SKUs',
     E11: 'Variant range missing, empty or outside the measurement it covers',
     E12: 'Variant ranges of a part leave a gap or overlap',
+    E13: 'Two rows describe the same part',
     W01: 'A longer pipe costs less than a shorter one',
     W02: 'A larger diameter costs less than a smaller one',
     W03: 'Stray whitespace in a text field'
@@ -37,6 +38,8 @@
     bad_ean: 'EAN "{ean}" fails the EAN-13 check.',
     dup_ean: 'EAN {ean} is already used by {other}.',
     bad_price: 'Price is {price}.',
+    bad_weight: 'Weight is {weight}.',
+    same_part: 'Same part as {other}: same system, type, diameter, length and range.',
     system_is_mode: 'System "{system}" is a mode that shares the parts of "{owner}". Use "{owner}".',
     no_system: 'System "{system}" does not exist.',
     bad_diameter: 'Ø{d} mm is not offered by {system}.',
@@ -57,6 +60,8 @@
   }
 
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
+  /** A real, finite number above zero. A number written as text does not count: it would break sums and exports. */
+  function positiveNumber(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
   var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'TEEH'];
   var LENGTH_RANGE = [50, 3000];
 
@@ -85,7 +90,9 @@
     var group = (all || [sys]).filter(function (s) { return s.id === sys.id || s.catalog_system === sys.id; });
     if (group.some(function (s) { return s.condensing_ok; })) t.push('DRAIN');
     if (sys.lower_support_above_mm) t.push('SUPPORT');
-    if (sys.fuels.indexOf('solid') >= 0) t.push('INSPECT');
+    // cleaning access (LBN 231-15 point 53) is asked of every flue, not only solid-fuel ones
+    t.push('INSPECT');
+    if (sys.top_clamp) t.push('CLAMP');
     return t;
   }
 
@@ -113,7 +120,7 @@
         key: key, vars: vars || {}, message: fillText(FINDINGS[key], vars) });
     };
 
-    var seenSku = {}, seenEan = {};
+    var seenSku = {}, seenEan = {}, seenPart = {};
     items.forEach(function (it) {
       // E01 required fields
       REQUIRED.forEach(function (f) {
@@ -123,8 +130,9 @@
         add('E01', 'error', it, 'empty_length', { type: it.part_type });
       }
       // E02 duplicate SKU
+      var dupSku = false;
       if (!isBlank(it.sku)) {
-        if (seenSku[it.sku]) add('E02', 'error', it, 'dup_sku');
+        if (seenSku[it.sku]) { dupSku = true; add('E02', 'error', it, 'dup_sku'); }
         seenSku[it.sku] = true;
       }
       // E03 EAN
@@ -137,7 +145,14 @@
         if (!seenEan[it.ean]) seenEan[it.ean] = it.sku;
       }
       // E04 price
-      if (!isBlank(it.price_eur) && !(Number(it.price_eur) > 0)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
+      if (!isBlank(it.price_eur) && !positiveNumber(it.price_eur)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
+      if (!isBlank(it.weight_kg) && !positiveNumber(it.weight_kg)) add('E04', 'error', it, 'bad_weight', { weight: it.weight_kg });
+      // E13 the same part under another SKU: the engine takes the first row it finds, so the order of the rows would decide the price
+      if (!isBlank(it.system_id) && !isBlank(it.part_type) && !dupSku) {
+        var partKey = [it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].join('|');
+        if (seenPart[partKey]) add('E13', 'error', it, 'same_part', { other: seenPart[partKey] });
+        else seenPart[partKey] = it.sku;
+      }
       // E05 / E06 / E07 system checks
       var sys = systems[it.system_id];
       if (!isBlank(it.system_id) && !sys) {
@@ -216,7 +231,7 @@
     ownSystems(systemsFile).forEach(function (sys) {
       sys.diameters_mm.forEach(function (d) {
         var pipes = items.filter(function (i) {
-          return i.system_id === sys.id && i.diameter_mm === d && i.part_type === 'PIPE' && Number(i.price_eur) > 0 && i.length_mm <= LENGTH_RANGE[1];
+          return i.system_id === sys.id && i.diameter_mm === d && i.part_type === 'PIPE' && positiveNumber(i.price_eur) && i.length_mm <= LENGTH_RANGE[1];
         }).sort(function (a, b) { return a.length_mm - b.length_mm; });
         for (var k = 1; k < pipes.length; k++) {
           if (pipes[k].price_eur < pipes[k - 1].price_eur) {
@@ -225,7 +240,7 @@
         }
       });
       var groups = {};
-      items.filter(function (i) { return i.system_id === sys.id && Number(i.price_eur) > 0 && !(i.length_mm > LENGTH_RANGE[1]); }).forEach(function (i) {
+      items.filter(function (i) { return i.system_id === sys.id && positiveNumber(i.price_eur) && !(i.length_mm > LENGTH_RANGE[1]); }).forEach(function (i) {
         var key = i.part_type + '|' + (i.length_mm || '') + '|' + (i.range_min === undefined || i.range_min === null ? '' : i.range_min);
         (groups[key] || (groups[key] = [])).push(i);
       });

@@ -40,11 +40,11 @@ test('clean catalog: no findings, and the clean view returns every row unchanged
   db.close();
 });
 
-test('defective catalog: 12 errors, 3 warnings, and the clean view leaves out the bad rows', { skip }, () => {
+test('defective catalog: 13 errors, 3 warnings, and the clean view leaves out the bad rows', { skip }, () => {
   const catalog = dirty();
   const db = build(catalog);
   const f = D.findings(db);
-  assert.equal(f.filter((x) => x.severity === 'error').length, 12);
+  assert.equal(f.filter((x) => x.severity === 'error').length, 13);
   assert.equal(f.filter((x) => x.severity === 'warning').length, 3);
   const kept = new Set(D.cleanRows(db).map((r) => r.sku));
   ['TT-BRACKET-150-R50', 'LN-FLASH-100-P20', 'TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000'].forEach((sku) => assert.ok(!kept.has(sku), sku + ' should be left out'));
@@ -66,6 +66,19 @@ test('a defect planted with one statement is found by exactly its check', { skip
   assert.ok(!D.cleanRows(r.db).some((x) => x.sku === 'TT-BRACKET-150-R50'));
   // without that bracket the twin-316 Ø150 set is incomplete, so the whole set is held back
   assert.ok(!D.cleanRows(r.db).some((x) => x.system_id === 'twin-316' && x.diameter_mm === 150));
+  r.db.close();
+  // a price or weight written as text, a weight of zero, or a second row for the same part under another SKU
+  r = plant("UPDATE part_staging SET price_eur = '12.50' WHERE sku = 'TT-BRACKET-150-R50'", 'E04');
+  assert.equal(r.found[0].key, 'bad_price');
+  r.db.close();
+  r = plant("UPDATE part_staging SET weight_kg = 0 WHERE sku = 'TT-CAP-150'", 'E04');
+  assert.equal(r.found[0].key, 'bad_weight');
+  r.db.close();
+  r = plant("UPDATE part_staging SET weight_kg = 'abc' WHERE sku = 'TT-CAP-150'", 'E04');
+  assert.equal(r.found[0].key, 'bad_weight');
+  r.db.close();
+  r = plant("INSERT INTO part_staging (row_id, sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur) SELECT 9999, 'TT-CAP-150-B', '2000000009957', system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur FROM part_staging WHERE sku = 'TT-CAP-150'", 'E13');
+  assert.equal(r.found[0].vars.other, 'TT-CAP-150');
   r.db.close();
   // a missing rain cap is a coverage gap for that diameter only
   r = plant("DELETE FROM part_staging WHERE sku = 'TT-CAP-180'", 'E08');

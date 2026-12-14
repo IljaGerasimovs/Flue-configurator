@@ -1,4 +1,4 @@
--- The 15 catalog checks as queries over part_staging, and the clean view built from them.
+-- The 16 catalog checks as queries over part_staging, and the clean view built from them.
 -- Every check is a view that returns findings with the same columns:
 --   code, severity, row_id, sku, system_id, key, vars
 -- "key" names the message template and "vars" holds its values as JSON, so a page can show
@@ -37,8 +37,8 @@ CREATE VIEW v_required_part AS
   UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
               WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)
   UNION ALL SELECT id, 'SUPPORT', NULL FROM v_own_system WHERE lower_support_above_mm IS NOT NULL
-  UNION ALL SELECT s.id, 'INSPECT', NULL FROM v_own_system s
-              WHERE EXISTS (SELECT 1 FROM system_fuel f WHERE f.system_id = s.id AND f.fuel = 'solid');
+  UNION ALL SELECT id, 'INSPECT', NULL FROM v_own_system
+  UNION ALL SELECT id, 'CLAMP', NULL FROM v_own_system WHERE top_clamp = 1;
 
 -- Every field of every row, one line each, so that field checks are written once.
 CREATE VIEW v_field_value AS
@@ -145,7 +145,26 @@ CREATE VIEW f_e04 AS
   SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_price' AS key, json_object('price', p.price_eur) AS vars
   FROM part_staging p
   WHERE p.price_eur IS NOT NULL AND trim(p.price_eur, ' ' || char(9, 10, 13)) <> ''
-    AND NOT (CAST(p.price_eur AS REAL) > 0);
+    AND NOT (typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0);
+
+-- a weight that is not a positive number (a number written as text does not count)
+CREATE VIEW f_e04w AS
+  SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_weight' AS key, json_object('weight', p.weight_kg) AS vars
+  FROM part_staging p
+  WHERE p.weight_kg IS NOT NULL AND trim(p.weight_kg, ' ' || char(9, 10, 13)) <> ''
+    AND NOT (typeof(p.weight_kg) IN ('integer', 'real') AND p.weight_kg > 0);
+
+-- E13: every later row that describes a part an earlier row already describes, under another SKU
+CREATE VIEW f_e13 AS
+  SELECT 'E13' AS code, 'error' AS severity, p.row_id, 'same_part' AS key, json_object('other', f.sku) AS vars
+  FROM part_staging p
+  JOIN part_staging f ON f.row_id = (SELECT MIN(q.row_id) FROM part_staging q
+                                     WHERE q.system_id IS p.system_id AND q.part_type IS p.part_type AND q.diameter_mm IS p.diameter_mm
+                                       AND q.length_mm IS p.length_mm AND q.range_min IS p.range_min AND q.range_max IS p.range_max)
+  WHERE p.system_id IS NOT NULL AND trim(p.system_id, ' ' || char(9, 10, 13)) <> ''
+    AND p.part_type IS NOT NULL AND trim(p.part_type, ' ' || char(9, 10, 13)) <> ''
+    AND f.row_id < p.row_id AND f.sku IS NOT p.sku
+    AND NOT EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id);
 
 CREATE VIEW f_e05 AS
   SELECT 'E05' AS code, 'error' AS severity, p.row_id,
@@ -234,7 +253,7 @@ CREATE VIEW f_w01 AS
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
     JOIN system_diameter d ON d.system_id = s.id AND d.diameter_mm = p.diameter_mm
-    WHERE p.part_type = 'PIPE' AND CAST(p.price_eur AS REAL) > 0
+    WHERE p.part_type = 'PIPE' AND typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
       AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')
     WINDOW w AS (PARTITION BY p.system_id, p.diameter_mm ORDER BY p.length_mm, p.row_id)
   )
@@ -249,7 +268,7 @@ CREATE VIEW f_w02 AS
            LAG(p.diameter_mm) OVER w AS prev_d, LAG(p.price_eur) OVER w AS prev_price
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
-    WHERE CAST(p.price_eur AS REAL) > 0
+    WHERE typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
       AND NOT COALESCE(p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'), 0)
     WINDOW w AS (PARTITION BY p.system_id, p.part_type, COALESCE(p.length_mm, ''), COALESCE(p.range_min, '') ORDER BY p.diameter_mm, p.row_id)
   )
@@ -270,12 +289,14 @@ CREATE VIEW v_finding AS
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e02
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e03
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e04
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e04w
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e05
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e06
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e07
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e09
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e10
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_e11
+    UNION ALL SELECT code, severity, row_id, key, vars FROM f_e13
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w01
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w02
     UNION ALL SELECT code, severity, row_id, key, vars FROM f_w03

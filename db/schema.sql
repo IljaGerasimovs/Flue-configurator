@@ -17,6 +17,7 @@ CREATE TABLE system (
   lower_support_above_mm INTEGER,                       -- NULL: no lower support bracket needed
   side_tee INTEGER NOT NULL DEFAULT 0,                    -- 1: a tee joins an appliance outlet at the back or side to the flue
   crossings INTEGER NOT NULL DEFAULT 0,                  -- 1: needs plates where it crosses a wall or floor, and rafter and joist supports and a rain collar inside
+  top_clamp INTEGER NOT NULL DEFAULT 0,                  -- 1: hung from a clamp plate at the top, which is its own part
   max_free_above_roof_mm INTEGER,                       -- NULL: no rigid roof brace kit; else needed above this height over the roof
   condensing_ok          INTEGER NOT NULL CHECK (condensing_ok IN (0, 1))
 );
@@ -79,7 +80,7 @@ INSERT INTO check_def VALUES
   ('E01', 'error',   'Required field is empty or missing'),
   ('E02', 'error',   'Duplicate SKU'),
   ('E03', 'error',   'EAN-13 is malformed or has a wrong check digit'),
-  ('E04', 'error',   'Price is missing, zero or negative'),
+  ('E04', 'error',   'Price or weight is not a positive number'),
   ('E05', 'error',   'Item points to a system that does not exist, or to a mode that has no parts of its own'),
   ('E06', 'error',   'Diameter is not offered by the item''s system'),
   ('E07', 'error',   'Item temperature rating disagrees with its system'),
@@ -88,6 +89,7 @@ INSERT INTO check_def VALUES
   ('E10', 'error',   'Same EAN on different SKUs'),
   ('E11', 'error',   'Variant range missing, empty or outside the measurement it covers'),
   ('E12', 'error',   'Variant ranges of a part leave a gap or overlap'),
+  ('E13', 'error',   'Two rows describe the same part'),
   ('W01', 'warning', 'A longer pipe costs less than a shorter one'),
   ('W02', 'warning', 'A larger diameter costs less than a smaller one'),
   ('W03', 'warning', 'Extra spaces in a text field');

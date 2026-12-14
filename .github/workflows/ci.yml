@@ -15,11 +15,11 @@ jobs:
           npm run db
           npm run db:export
           node -e "const a=require('./dist/catalog.from-sql.json').items, b=require('./data/catalog.json').items; if (JSON.stringify(a)!==JSON.stringify(b)) { console.error('The clean view does not return the committed catalog'); process.exit(1); }"
-      - name: The defective catalog must give exactly 12 errors and 3 warnings
+      - name: The defective catalog must give exactly 13 errors and 3 warnings
         run: |
           # The CLI exits with 1 on errors, and also on a crash. Read the JSON report instead of the exit code.
           node src/validate-cli.js data/catalog.dirty.json --json > dirty.json || true
-          node -e "const s=require('./dirty.json').stats; if (s.errors!==12 || s.warnings!==3) { console.error('Expected 12 errors and 3 warnings, got', s); process.exit(1); }"
+          node -e "const s=require('./dirty.json').stats; if (s.errors!==13 || s.warnings!==3) { console.error('Expected 13 errors and 3 warnings, got', s); process.exit(1); }"
           rm dirty.json
       - name: Generated files must match what is committed
         run: git diff --exit-code
