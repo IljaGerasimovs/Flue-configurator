@@ -80,6 +80,12 @@ test('a defect planted with one statement is found by exactly its check', { skip
   r = plant("INSERT INTO part_staging (row_id, sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur) SELECT 9999, 'TT-CAP-150-B', '2000000009957', system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur FROM part_staging WHERE sku = 'TT-CAP-150'", 'E13');
   assert.equal(r.found[0].vars.other, 'TT-CAP-150');
   r.db.close();
+  // a length that is text or fractional is E09, like one outside the range (a number written as text is tested in JavaScript only: SQLite compares it as a number elsewhere)
+  ["'abc'", "1000.5"].forEach((v) => {
+    r = plant(`UPDATE part_staging SET length_mm = ${v} WHERE sku = 'TT-PIPE-150-1000'`, 'E09', ['E08']);
+    assert.equal(r.found.find((x) => x.code === 'E09').key, 'bad_length', v);
+    r.db.close();
+  });
   // a missing rain cap is a coverage gap for that diameter only
   r = plant("DELETE FROM part_staging WHERE sku = 'TT-CAP-180'", 'E08');
   assert.ok(r.found[0].vars.type === 'CAP' && r.found[0].vars.d === 180);

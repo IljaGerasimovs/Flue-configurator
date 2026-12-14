@@ -69,7 +69,7 @@ INSERT INTO required_field VALUES
   ('sku'), ('ean'), ('system_id'), ('part_type'), ('name'), ('diameter_mm'), ('price_eur'), ('max_temp_c'), ('weight_kg');
 
 CREATE TABLE length_required_type (part_type TEXT PRIMARY KEY);
-INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP'), ('TEE'), ('TEEH');
+INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP'), ('TEEH'), ('INSPECT');
 
 CREATE TABLE check_def (
   code        TEXT PRIMARY KEY,
@@ -85,7 +85,7 @@ INSERT INTO check_def VALUES
   ('E06', 'error',   'Diameter is not offered by the item''s system'),
   ('E07', 'error',   'Item temperature rating disagrees with its system'),
   ('E08', 'error',   'Coverage gap: a part the system needs for a diameter does not exist'),
-  ('E09', 'error',   'Length is outside the plausible range'),
+  ('E09', 'error',   'Length is not a whole number of millimetres in the plausible range'),
   ('E10', 'error',   'Same EAN on different SKUs'),
   ('E11', 'error',   'Variant range missing, empty or outside the measurement it covers'),
   ('E12', 'error',   'Variant ranges of a part leave a gap or overlap'),

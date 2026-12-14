@@ -224,8 +224,17 @@ test('cleaning access: above 7 m (on the finished height) or with offsets, for e
   assert.ok(noI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 6000 })));
   // the cleaning hatch is told its own clearance (point 54.3)
   const withHatch = e.recommend({ ...base, height_mm: 9000 }).compatible.find((c) => c.system.id === 'twin-316').kit;
-  assert.ok(withHatch.notes.some((n) => /200 mm between a cleaning hatch/.test(n)));
-  assert.ok(!kit({ height_mm: 6000 }).notes.some((n) => /cleaning hatch/.test(n)));
+  assert.ok(withHatch.notes.some((n) => /200 mm between combustible structures and cleaning hatches/.test(n) && /120 kW/.test(n)));
+  assert.ok(!kit({ height_mm: 6000 }).notes.some((n) => /cleaning hatches/.test(n)));
+  // the inspection tee has a height of its own: it takes the place of pipe and counts in what is reached
+  const k9 = kit({ height_mm: 9000 });
+  const insp = k9.lines.find((l) => l.part_type === 'INSPECT');
+  assert.ok(insp.length_mm > 0);
+  const sys9 = e.recommend({ ...base, height_mm: 9000 }).compatible.find((c) => c.system.id === 'twin-316');
+  const foot9 = k9.lines.find((l) => l.part_type === 'START').length_mm + k9.lines.find((l) => l.part_type === 'CAP').length_mm;
+  const pipes9 = k9.lines.filter((l) => l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys9.system.joint_overlap_mm), 0);
+  assert.equal(k9.achieved_mm, foot9 + insp.length_mm + pipes9);
+  assert.ok(k9.achieved_mm >= 9000 && k9.achieved_mm <= 9200, 'still within the 200 mm tolerance of the request');
 });
 
 test('Latvian clearance warning: shown for a new build, never for a liner, never a rejection', () => {
@@ -510,26 +519,26 @@ test('systems that stand in an existing chimney or block need none of these part
 });
 
 // ---- appliance outlet at the back or side: a tee joins it to the flue -------------------------------
-test('outlet at the back or side: the tee replaces the appliance adapter and counts in the height; solid fuel gets the tee with a rear hatch', () => {
+test('outlet at the back or side: the tee with a rear hatch replaces the appliance adapter and counts in the height, for every fuel', () => {
   const e = engine();
   const lines = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines;
   const count = (r, id, t) => lines(r, id).filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
   const top = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100 });
   const back = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, connection: 'back' });
   assert.ok(ids(back).includes('twin-316'));
-  assert.equal(count(top, 'twin-316', 'TEE'), 0);
-  assert.equal(count(back, 'twin-316', 'TEE'), 1);
+  assert.equal(count(top, 'twin-316', 'TEEH'), 0);
+  assert.equal(count(back, 'twin-316', 'TEEH'), 1, 'a flue that turns through a tee is not a short straight one');
+  assert.equal(count(back, 'twin-316', 'INSPECT'), 0, 'the hatch tee is the cleaning access, not a second tee');
   assert.ok(back.compatible.find((c) => c.system.id === 'twin-316').kit.total > top.compatible.find((c) => c.system.id === 'twin-316').kit.total);
   // wood stove: the cleaning tee is the connection tee, so no plain tee and not two tees
   const wood = e.recommend({ ...base, height_mm: 9000, connection: 'back' });
-  assert.equal(count(wood, 'twin-316', 'TEE'), 0);
   assert.equal(count(wood, 'twin-316', 'TEEH'), 1);
   assert.equal(count(wood, 'twin-316', 'INSPECT'), 0, 'the hatch tee is the cleaning access');
   assert.equal(count(wood, 'twin-316', 'START'), 0, 'the tee takes the place of the appliance adapter');
   assert.equal(count(top, 'twin-316', 'START'), 1);
   assert.equal(count(back, 'twin-316', 'START'), 0);
   // the tee is part of the flue height
-  const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEE', 'TEEH'].includes(l.part_type));
+  const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEEH'].includes(l.part_type));
   const cap = lines(back, 'twin-316').find((l) => l.part_type === 'CAP').length_mm;
   const vertical = lines(back, 'twin-316').filter((l) => l.part_type === 'PIPE' && !l.horizontal);
   const sys316 = back.compatible.find((c) => c.system.id === 'twin-316');
@@ -546,7 +555,7 @@ test('outlet at the back or side: the tee replaces the appliance adapter and cou
   assert.equal(count(offs, 'twin-316', 'INSPECT'), 1);
   // the ceramic chimney takes the connection in its base element
   const cer = e.recommend({ ...base, connection: 'back' }).compatible.find((c) => c.system.id === 'ceramic');
-  assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEE'));
+  assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEEH'));
   assert.ok(cer.kit.notes.some((n) => /no separate tee is needed/.test(n)));
   assert.throws(() => e.recommend({ ...base, connection: 'upside down' }), /Unknown connection/);
 });

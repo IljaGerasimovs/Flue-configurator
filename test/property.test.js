@@ -122,11 +122,14 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       const solidFuel = R.appliances.find((x) => x.id === res.input.appliance).fuel === 'solid';
       const nOf = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
       // the tee takes the place of the appliance adapter: one foot piece, and the hatch tee for solid fuel
-      assert.equal(nOf('START') + nOf('TEE') + nOf('TEEH'), 1, 'exactly one foot piece: ' + where);
+      assert.equal(nOf('START') + nOf('TEEH'), 1, 'exactly one foot piece: ' + where);
       assert.equal(nOf('START'), joined ? 0 : 1, 'adapter only with a top outlet: ' + where);
-      assert.equal(nOf('TEE'), joined && !solidFuel ? 1 : 0, 'plain tee: ' + where);
-      assert.equal(nOf('TEEH'), joined && solidFuel ? 1 : 0, 'hatch tee: ' + where);
-      if (joined && solidFuel) assert.equal(nOf('INSPECT'), res.input.offset_pairs > 0 ? 1 : 0, 'second hatch only for offsets: ' + where);
+      assert.equal(nOf('TEEH'), joined ? 1 : 0, 'hatch tee: ' + where);
+      if (joined) assert.equal(nOf('INSPECT'), res.input.offset_pairs > 0 ? 1 : 0, 'second hatch only for offsets: ' + where);
+      // the height reached counts every part with a height, the inspection tee too
+      const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEEH', 'CAP', 'INSPECT'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
+        + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      assert.equal(kit.achieved_mm, heightOf, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
       const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);

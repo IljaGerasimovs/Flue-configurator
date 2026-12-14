@@ -97,9 +97,8 @@
       "PLATE": "A plate in the opening of a wall or ceiling. It keeps the flue centred and away from anything that can burn.",
       "JOIST": "Fixes the flue to the rafters or joists where it passes a ceiling and the roof.",
       "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it.",
-      "TEE": "A T-piece at the bottom of the flue. It takes the horizontal outlet of the appliance and sends the smoke up.",
       "TEEH": "A T-piece at the bottom of the flue with a hatch at the back. It takes the horizontal outlet of the appliance, and the hatch is the cleaning access.",
-      "CLAMP": "A plate at the top of the chimney that the liner hangs from."
+      "CLAMP": "A clamp and plate set at the top of the chimney that the liner hangs from."
     },
     "summary_none": "No system fits.",
     "summary_none_d": "The reasons are listed below.",

@@ -137,10 +137,10 @@
         return found;
       };
 
-      // an appliance outlet at the back or side joins the flue through a tee; the tee takes the place of the appliance adapter
-      // (for solid fuel it is the tee with a rear cleaning hatch)
+      // an appliance outlet at the back or side joins the flue through a tee; the tee takes the place of the appliance adapter.
+      // It is the tee with a rear cleaning hatch for every fuel: a flue that turns through a tee is not a short straight one (point 53)
       var sideTee = o.connection === 'back' && sys.side_tee;
-      var connectTee = sideTee ? one(o.solid ? 'TEEH' : 'TEE') : null;
+      var connectTee = sideTee ? one('TEEH') : null;
       var start = connectTee || one('START');
       var cap = one('CAP');
       var base = one('BASE');
@@ -171,10 +171,14 @@
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
-      // for solid fuel the hatch tee is the cleaning access at the foot; offsets need a second one above it
-      var inspect = sideTee && o.solid
-        ? (o.offset_pairs > 0 ? one('INSPECT') : null)
-        : (needsInspection(achieved, o.offset_pairs) ? one('INSPECT') : null);
+      // the hatch tee at the foot is the cleaning access when the outlet is at the back; offsets need a second one above it
+      var inspect = (sideTee ? o.offset_pairs > 0 : needsInspection(achieved, o.offset_pairs)) ? one('INSPECT') : null;
+      if (inspect && inspect.length_mm) {
+        // the inspection tee has a height of its own and takes the place of pipe: pick the pipes again for what is left
+        pick = pickPipes(required - inspect.length_mm, options, params.height_tolerance_mm);
+        if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
+        achieved = start.length_mm + cap.length_mm + inspect.length_mm + pick.covered;
+      }
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -195,7 +199,7 @@
         });
         if (typeof it.range_min === 'number') lines[lines.length - 1].variant = { min: it.range_min, max: it.range_max };
       };
-      add(start, 1, connectTee ? msg(o.solid ? 'tee_inspect_note' : 'tee_note', {}) : '');
+      add(start, 1, connectTee ? msg('tee_inspect_note', {}) : '');
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
       if (runPick) {
         var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
@@ -260,7 +264,7 @@
 
       var notes = [];
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
-      if (inspect || (connectTee && o.solid)) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
+      if (inspect || connectTee) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
@@ -486,7 +490,7 @@
       if (input.height_mm < app.min_height_mm) {
         input_issues.push({
           field: 'height_mm',
-          message: msg('min_height', { short: app.short, min: app.min_height_mm })
+          message: msg('min_height', { short: app.short, min: app.min_height_mm }) + (app.fuel === 'solid' && app.min_height_mm >= lv.min_total_height_solid_mm ? ' ' + msg('min_height_grate_note', {}) : '')
         });
       }
 

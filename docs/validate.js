@@ -20,7 +20,7 @@
     E06: 'Diameter is not offered by the item\'s system',
     E07: 'Item temperature rating differs from the system rating',
     E08: 'Coverage gap: a part the system needs is missing for a diameter',
-    E09: 'Length outside the plausible range',
+    E09: 'Length is not a whole number of millimetres in the plausible range',
     E10: 'Same EAN on different SKUs',
     E11: 'Variant range missing, empty or outside the measurement it covers',
     E12: 'Variant ranges of a part leave a gap or overlap',
@@ -44,7 +44,7 @@
     no_system: 'System "{system}" does not exist.',
     bad_diameter: 'Ø{d} mm is not offered by {system}.',
     bad_temp: 'Item says {item} °C, the system is rated {rated} °C.',
-    bad_length: 'Length {len} mm is outside {min}–{max} mm.',
+    bad_length: 'Length {len} is not a whole number of mm from {min} to {max}.',
     spaces: 'Field "{field}" has leading, trailing or double spaces.',
     gap_pipe: '{system} Ø{d}: pipe {len} mm is missing.',
     gap_part: '{system} Ø{d}: {type} is missing.',
@@ -62,7 +62,7 @@
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
   /** A real, finite number above zero. A number written as text does not count: it would break sums and exports. */
   function positiveNumber(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
-  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'TEEH'];
+  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEEH', 'INSPECT'];
   var LENGTH_RANGE = [50, 3000];
 
   function isBlank(v) { return v === null || v === undefined || (typeof v === 'string' && v.trim() === ''); }
@@ -79,8 +79,7 @@
     var t = ['START', 'PIPE', 'BASE', 'CAP'];
     if (sys.locations.indexOf('inside') >= 0) t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
-    if (sys.side_tee) t.push('TEE');
-    if (sys.side_tee && sys.fuels.indexOf('solid') >= 0) t.push('TEEH');
+    if (sys.side_tee) t.push('TEEH');
     if (sys.max_free_above_roof_mm) t.push('BRACE');
     // parts for the places where the flue crosses a floor, the roof or a wall
     if (sys.crossings) t.push('PLATE');
@@ -167,7 +166,7 @@
         }
       }
       // E09 length
-      if (!isBlank(it.length_mm) && (it.length_mm < LENGTH_RANGE[0] || it.length_mm > LENGTH_RANGE[1])) {
+      if (!isBlank(it.length_mm) && !(typeof it.length_mm === 'number' && isFinite(it.length_mm) && Math.floor(it.length_mm) === it.length_mm && it.length_mm >= LENGTH_RANGE[0] && it.length_mm <= LENGTH_RANGE[1])) {
         add('E09', 'error', it, 'bad_length', { len: it.length_mm, min: LENGTH_RANGE[0], max: LENGTH_RANGE[1] });
       }
       // E11 variant range

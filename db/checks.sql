@@ -30,9 +30,7 @@ CREATE VIEW v_required_part AS
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
   UNION ALL SELECT l.system_id, 'COLLAR', 'inside'
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
-  UNION ALL SELECT id, 'TEE', NULL FROM v_own_system WHERE side_tee = 1
-  UNION ALL SELECT s.id, 'TEEH', NULL FROM v_own_system s
-              WHERE s.side_tee = 1 AND EXISTS (SELECT 1 FROM system_fuel f WHERE f.system_id = s.id AND f.fuel = 'solid')
+  UNION ALL SELECT id, 'TEEH', NULL FROM v_own_system WHERE side_tee = 1
   UNION ALL SELECT id, 'ELBOW45', NULL FROM v_own_system WHERE max_offset_pairs > 0
   UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
               WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)
@@ -203,8 +201,9 @@ CREATE VIEW f_e09 AS
                      'max', (SELECT value FROM check_param WHERE name = 'length_max_mm')) AS vars
   FROM part_staging p
   WHERE p.length_mm IS NOT NULL AND trim(p.length_mm, ' ' || char(9, 10, 13)) <> ''
-    AND (p.length_mm < (SELECT value FROM check_param WHERE name = 'length_min_mm')
-      OR p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'));
+    AND NOT (typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
+             AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
+             AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm'));
 
 -- E11: a part with variants needs a usable range
 CREATE VIEW f_e11 AS

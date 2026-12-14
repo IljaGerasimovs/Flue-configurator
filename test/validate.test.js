@@ -113,3 +113,12 @@ test('two rows for the same part under different SKUs are an error, and the orde
   assert.equal(pasted.filter((x) => x.code === 'E13').length, 0);
   assert.equal(pasted.filter((x) => x.code === 'E02').length, 1);
 });
+
+test('a length must be a whole number of millimetres: text, fractions and the wrong type are errors (E09), for every part with a length', () => {
+  const run = (sku, v) => validate({ ...clean, items: clean.items.map((i) => (i.sku === sku ? { ...i, length_mm: v } : i)) }, systems).issues.filter((x) => x.code === 'E09');
+  ['TT-PIPE-150-1000', 'TT-START-150', 'TT-CAP-150', 'TT-TEEH-150', 'TT-INSPECT-150'].forEach((sku) => {
+    assert.ok(clean.items.some((i) => i.sku === sku), 'catalog has ' + sku);
+    assert.equal(run(sku, clean.items.find((i) => i.sku === sku).length_mm).length, 0, sku);
+    ['abc', '1000', 1000.5, NaN, Infinity, 0, -5, 100000].forEach((v) => assert.equal(run(sku, v).length, 1, sku + ' ' + v));
+  });
+});

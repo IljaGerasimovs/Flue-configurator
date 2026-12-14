@@ -11,12 +11,12 @@ const root = path.join(__dirname, '..');
 const systemsFile = JSON.parse(fs.readFileSync(path.join(root, 'data', 'systems.json'), 'utf8'));
 
 // Base prices in EUR for Ø100 mm, multiplier 1.0
-const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BRACE: 48, TEE: 41, TEEH: 58, CLAMP: 31, PLATE: 11, JOIST: 9, COLLAR: 8, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36 };
-const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, TEE: 0.9, TEEH: 1.1, CLAMP: 0.8, PLATE: 0.7, JOIST: 0.5, COLLAR: 0.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6 };
+const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BRACE: 48, TEEH: 58, CLAMP: 31, PLATE: 11, JOIST: 9, COLLAR: 8, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36 };
+const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, TEEH: 1.1, CLAMP: 0.8, PLATE: 0.7, JOIST: 0.5, COLLAR: 0.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6 };
 const START_HEIGHT_MM = 150;
 const CAP_HEIGHT_MM = 120;
-// construction heights of the two tees: invented for this demo, a real catalog states them per product
-const TEE_HEIGHT_MM = 300;
+// construction heights of the two tees with a hatch: invented for this demo, a real catalog states them per product
+const INSPECT_HEIGHT_MM = 300;
 const TEEH_HEIGHT_MM = 350;
 
 const GENERIC_LABELS = {
@@ -26,9 +26,8 @@ const GENERIC_LABELS = {
   BRACKET: 'Wall bracket',
   FLASH: 'Roof flashing',
   BRACE: 'Rigid roof brace kit',
-  TEE: '90° tee with adapter',
   TEEH: '90° tee with rear inspection hatch and adapter',
-  CLAMP: 'Top clamp plate',
+  CLAMP: 'Top clamp and plate set',
   PLATE: 'Square wall and ceiling plate',
   JOIST: 'Rafter and joist support',
   COLLAR: 'Rain collar',
@@ -84,7 +83,7 @@ for (const sys of systems()) {
       const lengths = type === 'PIPE' ? sys.pipe_lengths_mm
         : type === 'START' ? [START_HEIGHT_MM]
         : type === 'CAP' ? [CAP_HEIGHT_MM]
-        : type === 'TEE' ? [TEE_HEIGHT_MM]
+        : type === 'INSPECT' ? [INSPECT_HEIGHT_MM]
         : type === 'TEEH' ? [TEEH_HEIGHT_MM]
         : [null];
       // a part with variants gets one row per step of its axis; the others get one row

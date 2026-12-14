@@ -288,7 +288,7 @@
   }
 
   // --- part names --------------------------------------------------------------
-  var ORDER = ['START', 'BASE', 'TEE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CLAMP', 'CAP'];
+  var ORDER = ['START', 'BASE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CLAMP', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
     return lineBaseName(l, sys, d) + (l.horizontal ? ' (' + T('horizontal_section') + ')' : '');
@@ -339,7 +339,7 @@
     var ow = style === 'liner' ? 76 + d * 0.2 : style === 'ceramic' ? 44 + d * 0.28 : style === 'single_wall' ? 16 + d * 0.12 : 24 + d * 0.15;
     var wallL = inside ? 44 : 128, wallR = wallL + 36;
     var cx = hasWall ? wallR + 48 + ow / 2 : 176;
-    var footLine = (byType.TEEH || byType.TEE || byType.START)[0];
+    var footLine = (byType.TEEH || byType.START)[0];
     var startPx = Math.max(14, footLine.length_mm * scale);
     var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
     var pipes = [];
@@ -503,7 +503,6 @@
       var ty = sY + startPx * 0.35;
       svg.appendChild(s('rect', { x: cx - ow / 2 - 40, y: ty - 5, width: 40, height: 10, style: 'fill:var(--steel-2);' + stroke }));
       svg.appendChild(s('rect', { x: cx - ow / 2 - 3, y: ty - 9, width: ow + 6, height: 18, rx: 2, style: 'fill:var(--steel-1);' + stroke }));
-      if (has('TEE')) anchors.push({ type: 'TEE', ax: cx - ow / 2 - 30, ay: ty - 5, side: 'l' });
       if (has('TEEH')) anchors.push({ type: 'TEEH', ax: cx - ow / 2 - 30, ay: ty - 5, side: 'l' });
     }
     if (has('START')) anchors.push({ type: 'START', ax: style === 'liner' ? cx + 8 : right, ay: sY + startPx / 2, side: 'r' });
