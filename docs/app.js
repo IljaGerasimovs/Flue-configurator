@@ -290,6 +290,9 @@
   var ORDER = ['START', 'BASE', 'TEE', 'TEEH', 'DRAIN', 'SUPPORT', 'INSPECT', 'PIPE', 'ELBOW45', 'BRACKET', 'PLATE', 'JOIST', 'BRACE', 'FLASH', 'COLLAR', 'CAP'];
   function partTitle(type, sys) { return cap((sys.part_names && sys.part_names[type]) || LZ.rules.part_types[type] || type); }
   function lineName(l, sys, d) {
+    return lineBaseName(l, sys, d) + (l.horizontal ? ' (' + T('horizontal_section') + ')' : '');
+  }
+  function lineBaseName(l, sys, d) {
     if (state.lang === 'en') return l.name;
     if (l.part_type === 'PIPE') return cap(sys.pipe_label) + ' Ø' + d + ' × ' + l.length_mm + ' ' + T('unit_mm');
     var variant = l.variant ? ', ' + FlueLocalize.fill(LZ.rules.messages['variant_' + l.part_type], l.variant) : '';

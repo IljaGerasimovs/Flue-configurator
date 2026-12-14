@@ -158,15 +158,14 @@
       });
       if (missing.length) return { ok: false, missing: missing };
 
-      if (missing.length) return { ok: false, missing: missing };
       var required = heightMm - start.length_mm - cap.length_mm;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
-      // the horizontal pipe from the appliance to the tee: at least the length asked for, never cut
+      // the horizontal pipe from the appliance to the tee: at least the length asked for, with the same tolerance and the fewest joints as the vertical part
       var runPick = null;
       if (sideTee && o.run_mm > 0) {
-        runPick = pickPipes(o.run_mm, options, 0);
+        runPick = pickPipes(o.run_mm, options, params.height_tolerance_mm);
         if (!runPick) return { ok: false, missing: [{ combo: true, height: o.run_mm }] };
       }
 
@@ -445,7 +444,7 @@
       if (given(run)) {
         var rn = Number(run);
         if (isFinite(rn) && Math.round(rn) >= 0 && Math.round(rn) <= params.max_run_mm) inp.run_mm = Math.round(rn);
-        else { inp.run_assumed = true; inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
+        else { inp.run_assumed = true; if (inp.connection === 'back') inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
       }
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;

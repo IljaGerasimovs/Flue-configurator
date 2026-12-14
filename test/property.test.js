@@ -131,7 +131,10 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       const horiz = kit.lines.filter((l) => l.horizontal);
       assert.equal(horiz.length > 0, !!joined && res.input.run_mm > 0, 'horizontal run: ' + where);
       assert.ok(res.input.run_mm >= 0 && res.input.run_mm <= 2000, 'run in range: ' + where);
-      if (joined && res.input.run_mm > 0) assert.ok(horiz.reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0) >= res.input.run_mm, 'run covered: ' + where);
+      if (joined && res.input.run_mm > 0) {
+        const cov = horiz.reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+        assert.ok(cov >= res.input.run_mm && cov <= res.input.run_mm + 200, 'run covered within the tolerance: ' + where);
+      }
 
       // plates and supports where the flue crosses floors and walls
       const qty = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);

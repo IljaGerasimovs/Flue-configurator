@@ -548,6 +548,10 @@ test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not 
   const joint = get(asked).system.joint_overlap_mm;
   assert.ok(horiz(k).length > 0);
   assert.ok(horiz(k).reduce((n, l) => n + l.qty * (l.length_mm - joint), 0) >= 1200, 'at least the run asked for');
+  assert.ok(horiz(k).reduce((n, l) => n + l.qty * (l.length_mm - joint), 0) <= 1200 + 200, 'within the same 200 mm tolerance as the height');
+  // few joints: a metre of horizontal pipe is one 1250 mm pipe, not a row of short ones
+  assert.equal(horiz(get(e.recommend({ ...gas, run_mm: 1000 })).kit).reduce((n, l) => n + l.qty, 0), 1);
+  assert.equal(horiz(get(e.recommend({ ...gas, run_mm: 500 })).kit).reduce((n, l) => n + l.qty, 0), 2);
   assert.match(horiz(k)[0].note, /1200 mm/);
   assert.match(horiz(k)[0].note, /at least 24 mm higher/, '20 mm per metre over 1.2 m');
   assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.lines.some((l) => l.horizontal), false, '0 means the appliance plugs into the tee');
