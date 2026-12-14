@@ -437,7 +437,8 @@
     "run_note": "Horizontal run of {run} mm from the appliance to the tee, made of {covered} mm of pipe. The manufacturer allows at most {max} mm and a slope of at least {slope} mm per metre, so the tee connection must stand at least {rise} mm higher than the appliance outlet.",
     "assumed_run": "The horizontal run to the tee was taken as {run} mm. Fill in the real length to change it.",
     "run_invalid": "The horizontal run must be a number of millimetres from 0 to {max}. {value} was ignored and {run} mm was assumed.",
-    "inspect_offsets_note": "The offsets need cleaning access above the tee, so a second inspection tee is added."
+    "inspect_offsets_note": "The offsets need cleaning access above the tee, so a second inspection tee is added.",
+    "min_height_solid_lv": "Latvian rule LBN 231-15 point 63 asks for a total height of at least {min} mm from the ash-pit grate to the outlet, and names no exception for {short}. The point measures from the grate and this form from the appliance outlet, so the two numbers differ a little. Ask the stove maker and the fire service (VUGD)."
   },
   "part_types": {
     "START": "appliance adapter",

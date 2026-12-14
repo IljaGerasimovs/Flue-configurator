@@ -136,7 +136,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.ok(res.input.run_mm >= 0 && res.input.run_mm <= 2000, 'run in range: ' + where);
       if (joined && res.input.run_mm > 0) {
         const cov = horiz.reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
-        assert.ok(cov >= res.input.run_mm && cov <= res.input.run_mm + 200, 'run covered within the tolerance: ' + where);
+        assert.ok(cov >= res.input.run_mm && cov <= res.input.run_mm + 200 && cov <= 2000, 'run covered within the tolerance and the 2000 mm maximum: ' + where);
       }
 
       // plates and supports where the flue crosses floors and walls

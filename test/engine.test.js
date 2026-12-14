@@ -552,6 +552,12 @@ test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not 
   // few joints: a metre of horizontal pipe is one 1250 mm pipe, not a row of short ones
   assert.equal(horiz(get(e.recommend({ ...gas, run_mm: 1000 })).kit).reduce((n, l) => n + l.qty, 0), 1);
   assert.equal(horiz(get(e.recommend({ ...gas, run_mm: 500 })).kit).reduce((n, l) => n + l.qty, 0), 2);
+  // the manufacturer's 2000 mm is a hard limit: asking for the limit never gives more than the limit
+  [1900, 1950, 1999, 2000].forEach((run) => {
+    const hk = get(e.recommend({ ...gas, run_mm: run })).kit;
+    const cov = hk.lines.filter((l) => l.horizontal).reduce((n, l) => n + l.qty * (l.length_mm - joint), 0);
+    assert.ok(cov >= run && cov <= 2000, `run ${run} covered by ${cov}`);
+  });
   assert.match(horiz(k)[0].note, /1200 mm/);
   assert.match(horiz(k)[0].note, /at least 24 mm higher/, '20 mm per metre over 1.2 m');
   assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.lines.some((l) => l.horizontal), false, '0 means the appliance plugs into the tee');
@@ -570,4 +576,16 @@ test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not 
   assert.equal(get(e.recommend({ ...gas, connection: 'top', run_mm: 1000 })).kit.lines.some((l) => l.horizontal), false);
   const cer = e.recommend({ ...base, connection: 'back', run_mm: 1000 }).compatible.find((c) => c.system.id === 'ceramic');
   assert.equal(cer.kit.lines.some((l) => l.horizontal), false);
+});
+
+test('solid fuel under 5 m: point 63 is told to the person for pellet stoves too', () => {
+  const e = engine();
+  const issues = (r) => r.input_issues.map((i) => i.message);
+  const pellet = e.recommend({ ...base, appliance: 'pellet_stove', height_mm: 4000 });
+  assert.ok(issues(pellet).some((m) => /point 63/.test(m)), 'pellet stove at 4 m');
+  assert.ok(!issues(e.recommend({ ...base, appliance: 'pellet_stove', height_mm: 5000 })).some((m) => /point 63/.test(m)));
+  // the wood stove already has its own minimum of 5 m, and gets one message, not two
+  const wood = issues(e.recommend({ ...base, height_mm: 4000 }));
+  assert.equal(wood.length, 1);
+  assert.ok(!issues(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 4000 })).some((m) => /point 63/.test(m)));
 });

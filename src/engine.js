@@ -29,7 +29,7 @@
    * options: [{ eff }]  effective length of each piece (length minus joint overlap)
    * returns { counts: number[], covered: number } or null
    */
-  function pickPipes(required, options, tol) {
+  function pickPipes(required, options, tol, strict) {
     if (required <= 0) return { counts: options.map(function () { return 0; }), covered: 0 };
     var maxEff = Math.max.apply(null, options.map(function (o) { return o.eff; }));
     var maxT = required + 2 * maxEff + tol;
@@ -47,7 +47,7 @@
     for (t = required; t <= required + tol && t <= maxT; t++) {
       if (best[t] < Infinity && (pick < 0 || best[t] < best[pick])) pick = t;
     }
-    if (pick < 0) {
+    if (pick < 0 && !strict) {
       for (t = required + tol + 1; t <= maxT; t++) {
         if (best[t] < Infinity) { pick = t; break; }
       }
@@ -162,10 +162,10 @@
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
-      // the horizontal pipe from the appliance to the tee: at least the length asked for, with the same tolerance and the fewest joints as the vertical part
+      // the horizontal pipe from the appliance to the tee: at least the length asked for, with the tolerance of the vertical part but never above the manufacturer's maximum
       var runPick = null;
       if (sideTee && o.run_mm > 0) {
-        runPick = pickPipes(o.run_mm, options, params.height_tolerance_mm);
+        runPick = pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, params.max_run_mm - o.run_mm), true);
         if (!runPick) return { ok: false, missing: [{ combo: true, height: o.run_mm }] };
       }
 
@@ -484,6 +484,11 @@
           field: 'height_mm',
           message: msg('min_height', { short: app.short, min: app.min_height_mm })
         });
+      }
+
+      // point 63 measures from the ash-pit grate and does not name the fuel; the appliance minimum is lower for pellet stoves
+      if (app.fuel === 'solid' && input.height_mm < lv.min_total_height_solid_mm && app.min_height_mm < lv.min_total_height_solid_mm) {
+        input_issues.push({ field: 'height_mm', message: msg('min_height_solid_lv', { short: app.short, min: lv.min_total_height_solid_mm }) });
       }
 
       input.variant_issues.forEach(function (m) { input_issues.push({ field: 'variant', message: m }); });
