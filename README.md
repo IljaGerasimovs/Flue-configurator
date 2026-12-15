@@ -4,6 +4,12 @@ A small rule-based configurator that picks a chimney (flue) system for a given a
 
 **Live demo:** https://iljagerasimovs.github.io/Flue-configurator/
 
+![The configurator: the form, the systems that fit with the reasons, and the numbered drawing of the kit](docs/img/configurator.png)
+
+The catalog check tab, here with the optional test catalog: 13 errors and 3 warnings found in 478 rows.
+
+![The catalog check with 16 planted defects: a table of findings and the list of the 16 checks](docs/img/catalog-check.png)
+
 The page always starts on a clean, working catalog. If you are curious how the catalog check behaves, there is an optional test catalog with 16 planted defects on the *Catalog check* tab. It is off by default and only for that purpose; see [The catalog check](#the-catalog-check).
 
 The brand ("Fluewise") and the products are fictional and generated. The technical rules follow public standards and manufacturer documents where I found a source, and are marked as assumptions where I did not. See [Where the values come from](#where-the-values-come-from) and the [Disclaimer](#disclaimer).
