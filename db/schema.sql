@@ -94,6 +94,11 @@ INSERT INTO check_def VALUES
   ('W02', 'warning', 'A larger diameter costs less than a smaller one'),
   ('W03', 'warning', 'Extra spaces in a text field');
 
+-- What counts as whitespace in a text field. The same characters as JavaScript's trim() and \s: tab, line breaks, space,
+-- no-break space, the Unicode spaces and the byte order mark. SQLite's trim() only knows the space unless it is told.
+CREATE TABLE whitespace (chars TEXT NOT NULL);
+INSERT INTO whitespace VALUES (char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279));
+
 -- The catalog as delivered. No types, no constraints, no keys beyond the load order.
 CREATE TABLE part_staging (
   row_id INTEGER PRIMARY KEY,

@@ -191,7 +191,9 @@ test('JS and SQL agree when a field holds text, blank, zero or out-of-range valu
   const catalog = clean();
   const fields = ['sku', 'ean', 'name', 'material', 'diameter_mm', 'length_mm', 'range_min', 'range_max', 'max_temp_c', 'price_eur', 'weight_kg', 'system_id', 'part_type'];
   const values = [['\'150\'', '150'], ['\'1000\'', '1000'], ['\' 1000\'', ' 1000'], ['1000.0', 1000], ['\'1000.0\'', '1000.0'], ['\'\'', ''], ['NULL', null],
-    ['\'abc\'', 'abc'], ['1000.5', 1000.5], ['-5', -5], ['0', 0], ['3001', 3001], ['49', 49], ['\'a  b\'', 'a  b'], ['\'PIPE\'', 'PIPE'], ['\'twin-316\'', 'twin-316'], ['\'__proto__\'', '__proto__'], ['\'constructor\'', 'constructor']];
+    ['\'abc\'', 'abc'], ['1000.5', 1000.5], ['-5', -5], ['0', 0], ['3001', 3001], ['49', 49], ['\'a  b\'', 'a  b'], ['\'PIPE\'', 'PIPE'], ['\'twin-316\'', 'twin-316'], ['\'__proto__\'', '__proto__'], ['\'constructor\'', 'constructor'],
+    ["'a' || char(9, 9) || 'b'", 'a\t\tb'], ['char(160)', '\u00a0'], ["'x' || char(160)", 'x\u00a0'], ["'a' || char(160, 160) || 'b'", 'a\u00a0\u00a0b'],
+    ["char(160) || 'x'", '\u00a0x'], ["'a' || char(65279) || 'b'", 'a\ufeffb'], ["'a' || char(8203, 8203) || 'b'", 'a\u200b\u200bb'], ["'a' || char(9, 32) || 'b'", 'a\t b']];
   const seen = new Set();
   const targets = catalog.items.filter((i) => { const k = i.system_id + i.part_type; if (seen.has(k)) return false; seen.add(k); return true; });
   let seed = 7;
@@ -225,6 +227,27 @@ test('JS and SQL agree on duplicates when the same value is a number in one row 
     db = build(cat);
     assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(cat, systems()).issues), field + ': number twice');
     assert.ok(V.validate(cat, systems()).issues.some((i) => i.code === (field === 'sku' ? 'E02' : 'E10')), field);
+    db.close();
+  });
+});
+
+test('JS and SQL agree when the first row of a duplicate has no SKU', { skip }, () => {
+  [null, '', undefined, ' ', '\u00a0'].forEach((blank) => {
+    // same EAN, the first row without a SKU
+    let cat = clean();
+    cat.items[1].sku = blank;
+    cat.items[2].ean = cat.items[1].ean;
+    let db = build(cat);
+    assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(cat, systems()).issues), 'E10 after a blank SKU: ' + JSON.stringify(blank));
+    db.close();
+    // the same part twice, the first row without a SKU
+    cat = clean();
+    const first = cat.items[1];
+    first.sku = blank;
+    cat.items.push(Object.assign({}, first, { sku: 'TT-COPY-1', ean: '2000000009957' }));
+    db = build(cat);
+    const js = V.validate(cat, systems()).issues;
+    assert.deepEqual(sorted(D.findings(db)), sorted(js), 'E13 after a blank SKU: ' + JSON.stringify(blank));
     db.close();
   });
 });

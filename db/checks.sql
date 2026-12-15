@@ -38,6 +38,9 @@ CREATE VIEW v_required_part AS
   UNION ALL SELECT id, 'INSPECT', NULL FROM v_own_system
   UNION ALL SELECT id, 'CLAMP', NULL FROM v_own_system WHERE top_clamp = 1;
 
+-- Whitespace: the same characters as JavaScript's trim() and \s, kept in the table `whitespace` (schema.sql) and used in
+-- every trim() below. W03 also turns them into plain spaces before it looks for two in a row.
+
 -- Every field of every row, one line each, so that field checks are written once.
 CREATE VIEW v_field_value AS
             SELECT row_id, 'sku' AS field, sku AS value FROM part_staging
@@ -114,44 +117,44 @@ CREATE VIEW f_e01 AS
   FROM v_field_value v
   JOIN part_staging p ON p.row_id = v.row_id
   WHERE v.field IN (SELECT field FROM required_field)
-    AND (v.value IS NULL OR (typeof(v.value) = 'text' AND trim(v.value, ' ' || char(9, 10, 13)) = ''))
+    AND (v.value IS NULL OR (typeof(v.value) = 'text' AND trim(v.value, (SELECT chars FROM whitespace)) = ''))
   UNION ALL
   SELECT 'E01', 'error', p.row_id, 'empty_length', json_object('type', p.part_type)
   FROM part_staging p
   WHERE p.part_type IN (SELECT part_type FROM length_required_type)
-    AND (p.length_mm IS NULL OR (typeof(p.length_mm) = 'text' AND trim(p.length_mm, ' ' || char(9, 10, 13)) = ''));
+    AND (p.length_mm IS NULL OR (typeof(p.length_mm) = 'text' AND trim(p.length_mm, (SELECT chars FROM whitespace)) = ''));
 
 -- every later row with a SKU that an earlier row already has
 CREATE VIEW f_e02 AS
   SELECT 'E02' AS code, 'error' AS severity, p.row_id, 'dup_sku' AS key, '{}' AS vars
   FROM part_staging p
-  WHERE p.sku IS NOT NULL AND trim(p.sku, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.sku IS NOT NULL AND trim(p.sku, (SELECT chars FROM whitespace)) <> ''
     AND EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id);
 
 CREATE VIEW f_e03 AS
   SELECT 'E03' AS code, 'error' AS severity, p.row_id, 'bad_ean' AS key, json_object('ean', p.ean) AS vars
   FROM part_staging p JOIN v_ean_status e ON e.row_id = p.row_id
-  WHERE p.ean IS NOT NULL AND trim(p.ean, ' ' || char(9, 10, 13)) <> '' AND e.ok = 0;
+  WHERE p.ean IS NOT NULL AND trim(p.ean, (SELECT chars FROM whitespace)) <> '' AND e.ok = 0;
 
 -- the first row that has an EAN owns it; a later row with another SKU is the duplicate
 CREATE VIEW f_e10 AS
   SELECT 'E10' AS code, 'error' AS severity, p.row_id, 'dup_ean' AS key, json_object('ean', p.ean, 'other', f.sku) AS vars
   FROM part_staging p
   JOIN part_staging f ON f.row_id = (SELECT MIN(q.row_id) FROM part_staging q WHERE q.ean = p.ean)
-  WHERE p.ean IS NOT NULL AND trim(p.ean, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.ean IS NOT NULL AND trim(p.ean, (SELECT chars FROM whitespace)) <> ''
     AND f.row_id < p.row_id AND f.sku IS NOT p.sku;
 
 CREATE VIEW f_e04 AS
   SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_price' AS key, json_object('price', p.price_eur) AS vars
   FROM part_staging p
-  WHERE p.price_eur IS NOT NULL AND trim(p.price_eur, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.price_eur IS NOT NULL AND trim(p.price_eur, (SELECT chars FROM whitespace)) <> ''
     AND NOT (typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0);
 
 -- a weight that is not a positive number (a number written as text does not count)
 CREATE VIEW f_e04w AS
   SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_weight' AS key, json_object('weight', p.weight_kg) AS vars
   FROM part_staging p
-  WHERE p.weight_kg IS NOT NULL AND trim(p.weight_kg, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.weight_kg IS NOT NULL AND trim(p.weight_kg, (SELECT chars FROM whitespace)) <> ''
     AND NOT (typeof(p.weight_kg) IN ('integer', 'real') AND p.weight_kg > 0);
 
 -- E13: every later row that describes a part an earlier row already describes, under another SKU
@@ -161,8 +164,8 @@ CREATE VIEW f_e13 AS
   JOIN part_staging f ON f.row_id = (SELECT MIN(q.row_id) FROM part_staging q
                                      WHERE q.system_id IS p.system_id AND q.part_type IS p.part_type AND q.diameter_mm IS p.diameter_mm
                                        AND q.length_mm IS p.length_mm AND q.range_min IS p.range_min AND q.range_max IS p.range_max)
-  WHERE p.system_id IS NOT NULL AND trim(p.system_id, ' ' || char(9, 10, 13)) <> ''
-    AND p.part_type IS NOT NULL AND trim(p.part_type, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.system_id IS NOT NULL AND trim(p.system_id, (SELECT chars FROM whitespace)) <> ''
+    AND p.part_type IS NOT NULL AND trim(p.part_type, (SELECT chars FROM whitespace)) <> ''
     AND f.row_id < p.row_id AND f.sku IS NOT p.sku
     AND NOT EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id);
 
@@ -174,19 +177,19 @@ CREATE VIEW f_e05 AS
   FROM part_staging p
   LEFT JOIN v_own_system s ON s.id = p.system_id
   LEFT JOIN system m ON m.id = p.system_id AND m.catalog_system IS NOT NULL
-  WHERE p.system_id IS NOT NULL AND trim(p.system_id, ' ' || char(9, 10, 13)) <> '' AND s.id IS NULL;
+  WHERE p.system_id IS NOT NULL AND trim(p.system_id, (SELECT chars FROM whitespace)) <> '' AND s.id IS NULL;
 
 CREATE VIEW f_e06 AS
   SELECT 'E06' AS code, 'error' AS severity, p.row_id, 'bad_diameter' AS key, json_object('d', p.diameter_mm, 'system', s.name) AS vars
   FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
-  WHERE p.diameter_mm IS NOT NULL AND trim(p.diameter_mm, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.diameter_mm IS NOT NULL AND trim(p.diameter_mm, (SELECT chars FROM whitespace)) <> ''
     AND NOT (typeof(p.diameter_mm) IN ('integer', 'real')
              AND EXISTS (SELECT 1 FROM system_diameter d WHERE d.system_id = s.id AND d.diameter_mm = p.diameter_mm));
 
 CREATE VIEW f_e07 AS
   SELECT 'E07' AS code, 'error' AS severity, p.row_id, 'bad_temp' AS key, json_object('item', p.max_temp_c, 'rated', s.max_flue_temp_c) AS vars
   FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
-  WHERE p.max_temp_c IS NOT NULL AND trim(p.max_temp_c, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.max_temp_c IS NOT NULL AND trim(p.max_temp_c, (SELECT chars FROM whitespace)) <> ''
     AND p.max_temp_c IS NOT s.max_flue_temp_c;
 
 CREATE VIEW f_e08 AS
@@ -203,7 +206,7 @@ CREATE VIEW f_e09 AS
                      'min', (SELECT value FROM check_param WHERE name = 'length_min_mm'),
                      'max', (SELECT value FROM check_param WHERE name = 'length_max_mm')) AS vars
   FROM part_staging p
-  WHERE p.length_mm IS NOT NULL AND trim(p.length_mm, ' ' || char(9, 10, 13)) <> ''
+  WHERE p.length_mm IS NOT NULL AND trim(p.length_mm, (SELECT chars FROM whitespace)) <> ''
     AND NOT (typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
              AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
              AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm'));
@@ -213,14 +216,14 @@ CREATE VIEW f_e11 AS
   SELECT 'E11' AS code, 'error' AS severity, p.row_id, 'range_missing' AS key,
          json_object('type', p.part_type, 'param', a.param) AS vars
   FROM part_staging p JOIN variant_axis a ON a.part_type = p.part_type
-  WHERE p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, ' ' || char(9, 10, 13)) = '')
-     OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, ' ' || char(9, 10, 13)) = '')
+  WHERE p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, (SELECT chars FROM whitespace)) = '')
+     OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, (SELECT chars FROM whitespace)) = '')
   UNION ALL
   SELECT 'E11', 'error', p.row_id, 'range_invalid',
          json_object('min', p.range_min, 'max', p.range_max, 'unit', a.unit, 'axis_min', a.min_value, 'axis_max', a.max_value)
   FROM part_staging p JOIN variant_axis a ON a.part_type = p.part_type
-  WHERE NOT (p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, ' ' || char(9, 10, 13)) = '')
-          OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, ' ' || char(9, 10, 13)) = ''))
+  WHERE NOT (p.range_min IS NULL OR (typeof(p.range_min) = 'text' AND trim(p.range_min, (SELECT chars FROM whitespace)) = '')
+          OR p.range_max IS NULL OR (typeof(p.range_max) = 'text' AND trim(p.range_max, (SELECT chars FROM whitespace)) = ''))
     AND NOT (typeof(p.range_min) IN ('integer', 'real') AND typeof(p.range_max) IN ('integer', 'real')
              AND p.range_min < p.range_max AND p.range_min >= a.min_value AND p.range_max <= a.max_value);
 
@@ -286,7 +289,8 @@ CREATE VIEW f_w03 AS
   SELECT 'W03' AS code, 'warning' AS severity, v.row_id, 'spaces' AS key, json_object('field', v.field) AS vars
   FROM v_field_value v
   WHERE v.field IN ('sku', 'name', 'material') AND typeof(v.value) = 'text'
-    AND (v.value <> trim(v.value, ' ' || char(9, 10, 13)) OR instr(v.value, '  ') > 0);
+    AND (v.value <> trim(v.value, (SELECT chars FROM whitespace))
+         OR instr(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(v.value, char(9), ' '), char(10), ' '), char(11), ' '), char(12), ' '), char(13), ' '), char(160), ' '), char(5760), ' '), char(8192), ' '), char(8193), ' '), char(8194), ' '), char(8195), ' '), char(8196), ' '), char(8197), ' '), char(8198), ' '), char(8199), ' '), char(8200), ' '), char(8201), ' '), char(8202), ' '), char(8232), ' '), char(8233), ' '), char(8239), ' '), char(8287), ' '), char(12288), ' '), char(65279), ' '), '  ') > 0);
 
 -- ---------------------------------------------------------------- all findings together
 

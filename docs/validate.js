@@ -142,11 +142,10 @@
       if (!isBlank(it.ean) && !eanOk(it.ean)) add('E03', 'error', it, 'bad_ean', { ean: it.ean });
       // E10 duplicate EAN
       if (!isBlank(it.ean)) {
-        var firstSku = seenEan.get(it.ean);
-        if (firstSku && firstSku !== it.sku) {
-          add('E10', 'error', it, 'dup_ean', { ean: it.ean, other: firstSku });
-        }
-        if (!firstSku) seenEan.set(it.ean, it.sku);
+        // has(), not the truthiness of the stored SKU: the first row may have no SKU at all
+        if (seenEan.has(it.ean)) {
+          if (seenEan.get(it.ean) !== it.sku) add('E10', 'error', it, 'dup_ean', { ean: it.ean, other: seenEan.get(it.ean) });
+        } else seenEan.set(it.ean, it.sku);
       }
       // E04 price
       if (!isBlank(it.price_eur) && !positiveNumber(it.price_eur)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
@@ -155,7 +154,7 @@
       if (!isBlank(it.system_id) && !isBlank(it.part_type) && !dupSku) {
         // type-sensitive, like the SQL IS comparison: the number 150 and the text '150' are different values
         var partKey = JSON.stringify([it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].map(function (v) { return v === undefined ? null : v; }));
-        if (seenPart.get(partKey)) add('E13', 'error', it, 'same_part', { other: seenPart.get(partKey) });
+        if (seenPart.has(partKey)) add('E13', 'error', it, 'same_part', { other: seenPart.get(partKey) });
         else seenPart.set(partKey, it.sku);
       }
       // E05 / E06 / E07 system checks
