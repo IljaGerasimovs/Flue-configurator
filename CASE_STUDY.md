@@ -23,7 +23,7 @@ A chimney is not one product but a kit: a start piece, pipes, brackets, a flashi
 
 ## Numbers
 
-474 parts in 6 systems, 16 rules, 16 catalog checks, 94 automated tests including a property test over 10,000 random requests, GitHub Actions on every push, the demo on GitHub Pages with no build step and no dependencies.
+474 parts in 6 systems, 16 rules, 16 catalog checks, 94 automated tests including a property test over 10,000 random requests, GitHub Actions on every push, a static front end with no framework and no runtime dependencies, built by a script and deployed to GitHub Pages.
 
 ## Honest limits
 

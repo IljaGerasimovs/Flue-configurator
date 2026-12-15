@@ -122,3 +122,18 @@ test('a length must be a whole number of millimetres: text, fractions and the wr
     ['abc', '1000', 1000.5, NaN, Infinity, 0, -5, 100000].forEach((v) => assert.equal(run(sku, v).length, 1, sku + ' ' + v));
   });
 });
+
+test('ids that are also built-in property names (__proto__, constructor, toString) are ordinary unknown values', () => {
+  ['__proto__', 'constructor', 'toString', 'hasOwnProperty'].forEach((name) => {
+    const cat = JSON.parse(JSON.stringify(clean));
+    cat.items[5].system_id = name;
+    cat.items[6].part_type = name;
+    cat.items[0].sku = name; // the first row with this SKU is not a duplicate
+    cat.items[1].ean = name;
+    const r = validate(cat, systems);
+    assert.ok(r.issues.some((i) => i.code === 'E05' && i.vars.system === name), name + ' as a system');
+    assert.ok(!r.issues.some((i) => i.code === 'E02'), name + ' as a first SKU');
+    assert.ok(!r.issues.some((i) => i.code === 'E10'), name + ' as a first EAN');
+    assert.ok(!r.issues.some((i) => i.code === 'E11' && i.sku === cat.items[6].sku), name + ' as a part type has no variant axis');
+  });
+});

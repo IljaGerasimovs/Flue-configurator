@@ -191,7 +191,7 @@ test('JS and SQL agree when a field holds text, blank, zero or out-of-range valu
   const catalog = clean();
   const fields = ['sku', 'ean', 'name', 'material', 'diameter_mm', 'length_mm', 'range_min', 'range_max', 'max_temp_c', 'price_eur', 'weight_kg', 'system_id', 'part_type'];
   const values = [['\'150\'', '150'], ['\'1000\'', '1000'], ['\' 1000\'', ' 1000'], ['1000.0', 1000], ['\'1000.0\'', '1000.0'], ['\'\'', ''], ['NULL', null],
-    ['\'abc\'', 'abc'], ['1000.5', 1000.5], ['-5', -5], ['0', 0], ['3001', 3001], ['49', 49], ['\'a  b\'', 'a  b'], ['\'PIPE\'', 'PIPE'], ['\'twin-316\'', 'twin-316']];
+    ['\'abc\'', 'abc'], ['1000.5', 1000.5], ['-5', -5], ['0', 0], ['3001', 3001], ['49', 49], ['\'a  b\'', 'a  b'], ['\'PIPE\'', 'PIPE'], ['\'twin-316\'', 'twin-316'], ['\'__proto__\'', '__proto__'], ['\'constructor\'', 'constructor']];
   const seen = new Set();
   const targets = catalog.items.filter((i) => { const k = i.system_id + i.part_type; if (seen.has(k)) return false; seen.add(k); return true; });
   let seed = 7;
@@ -208,4 +208,23 @@ test('JS and SQL agree when a field holds text, blank, zero or out-of-range valu
     cases++;
   })));
   assert.ok(cases > 100, 'the sample must not be empty: ' + cases);
+});
+
+test('JS and SQL agree on duplicates when the same value is a number in one row and text in another', { skip }, () => {
+  ['sku', 'ean'].forEach((field) => {
+    const cat = clean();
+    cat.items[1][field] = 123456;
+    cat.items[2][field] = '123456';
+    let db = build(cat);
+    assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(cat, systems()).issues), field + ': number and text');
+    // 123456 and '123456' are different values in both, so neither says "duplicate"
+    assert.ok(!V.validate(cat, systems()).issues.some((i) => i.code === (field === 'sku' ? 'E02' : 'E10')), field);
+    db.close();
+    // the same number twice is a duplicate in both
+    cat.items[2][field] = 123456;
+    db = build(cat);
+    assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(cat, systems()).issues), field + ': number twice');
+    assert.ok(V.validate(cat, systems()).issues.some((i) => i.code === (field === 'sku' ? 'E02' : 'E10')), field);
+    db.close();
+  });
 });

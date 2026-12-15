@@ -112,8 +112,9 @@
 
   function validate(catalog, systemsFile) {
     var items = catalog.items;
-    var axes = systemsFile.variant_axes || {};
-    var systems = {}, modes = {};
+    // Dictionaries without a prototype: a system_id or part_type such as "constructor" or "__proto__" must not find a built-in property.
+    var axes = Object.assign(Object.create(null), systemsFile.variant_axes || {});
+    var systems = Object.create(null), modes = Object.create(null);
     systemsFile.systems.forEach(function (s) { if (s.catalog_system) modes[s.id] = s.catalog_system; else systems[s.id] = s; });
     var issues = [];
     var add = function (code, severity, item, key, vars) {
@@ -121,7 +122,8 @@
         key: key, vars: vars || {}, message: fillText(FINDINGS[key], vars) });
     };
 
-    var seenSku = {}, seenEan = {}, seenPart = {};
+    // Maps keep the type of a key, like the SQL comparison: the number 123 and the text '123' are different SKUs
+    var seenSku = new Map(), seenEan = new Map(), seenPart = new Map();
     items.forEach(function (it) {
       // E01 required fields
       REQUIRED.forEach(function (f) {
@@ -133,17 +135,18 @@
       // E02 duplicate SKU
       var dupSku = false;
       if (!isBlank(it.sku)) {
-        if (seenSku[it.sku]) { dupSku = true; add('E02', 'error', it, 'dup_sku'); }
-        seenSku[it.sku] = true;
+        if (seenSku.has(it.sku)) { dupSku = true; add('E02', 'error', it, 'dup_sku'); }
+        seenSku.set(it.sku, true);
       }
       // E03 EAN
       if (!isBlank(it.ean) && !eanOk(it.ean)) add('E03', 'error', it, 'bad_ean', { ean: it.ean });
       // E10 duplicate EAN
       if (!isBlank(it.ean)) {
-        if (seenEan[it.ean] && seenEan[it.ean] !== it.sku) {
-          add('E10', 'error', it, 'dup_ean', { ean: it.ean, other: seenEan[it.ean] });
+        var firstSku = seenEan.get(it.ean);
+        if (firstSku && firstSku !== it.sku) {
+          add('E10', 'error', it, 'dup_ean', { ean: it.ean, other: firstSku });
         }
-        if (!seenEan[it.ean]) seenEan[it.ean] = it.sku;
+        if (!firstSku) seenEan.set(it.ean, it.sku);
       }
       // E04 price
       if (!isBlank(it.price_eur) && !positiveNumber(it.price_eur)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
@@ -152,8 +155,8 @@
       if (!isBlank(it.system_id) && !isBlank(it.part_type) && !dupSku) {
         // type-sensitive, like the SQL IS comparison: the number 150 and the text '150' are different values
         var partKey = JSON.stringify([it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].map(function (v) { return v === undefined ? null : v; }));
-        if (seenPart[partKey]) add('E13', 'error', it, 'same_part', { other: seenPart[partKey] });
-        else seenPart[partKey] = it.sku;
+        if (seenPart.get(partKey)) add('E13', 'error', it, 'same_part', { other: seenPart.get(partKey) });
+        else seenPart.set(partKey, it.sku);
       }
       // E05 / E06 / E07 system checks
       var sys = systems[it.system_id];
@@ -241,7 +244,7 @@
           }
         }
       });
-      var groups = {};
+      var groups = Object.create(null);
       items.filter(function (i) {
         return i.system_id === sys.id && positiveNumber(i.price_eur) && typeof i.diameter_mm === 'number' && isFinite(i.diameter_mm) &&
           (i.length_mm === undefined || i.length_mm === null || validLength(i.length_mm)) &&

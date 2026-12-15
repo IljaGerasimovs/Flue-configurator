@@ -83,9 +83,9 @@
     var byId = function (list, id) { return list.filter(function (x) { return x.id === id; })[0]; };
 
     // index catalog: system -> part type -> items
-    var idx = {};
+    var idx = Object.create(null); // no prototype: a part_type or system_id like "constructor" is only a name
     data.catalog.items.forEach(function (it) {
-      var s = idx[it.system_id] || (idx[it.system_id] = {});
+      var s = idx[it.system_id] || (idx[it.system_id] = Object.create(null));
       (s[it.part_type] || (s[it.part_type] = [])).push(it);
     });
     // A system can be a mode of another system's parts (the liner has a natural-draught and a condensing mode).

@@ -717,3 +717,13 @@ test('the ceramic base element has a cleanout door: a tall straight chimney need
   const twin = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 150, height_mm: 8000 }).compatible.find((c) => c.system.id === 'twin-316');
   assert.equal(hasInspect(twin), true);
 });
+
+test('a catalog row whose part_type or system_id is a built-in property name does not break the engine', () => {
+  const cat = JSON.parse(JSON.stringify(require('../data/catalog.json')));
+  ['constructor', '__proto__', 'toString'].forEach((name) => {
+    cat.items[5].part_type = name;
+    cat.items[6].system_id = name;
+    const e = createEngine({ systems: require('../data/systems.json'), rules: require('../data/rules.json'), catalog: cat });
+    assert.doesNotThrow(() => e.recommend(base), name);
+  });
+});
