@@ -174,7 +174,9 @@
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
       // the hatch tee at the foot is the cleaning access when the outlet is at the back; offsets need a second one above it
-      var inspect = (sideTee ? o.offset_pairs > 0 : needsInspection(achieved, o.offset_pairs)) ? one('INSPECT') : null;
+      // a hatch at the foot (the hatch tee, or the ceramic base element with its cleanout door) already is the cleaning access, so only offsets need a second one
+      var footHatch = !!sideTee || !!sys.start_has_hatch;
+      var inspect = (footHatch ? o.offset_pairs > 0 : needsInspection(achieved, o.offset_pairs)) ? one('INSPECT') : null;
       if (inspect && inspect.length_mm) {
         // the inspection tee has a height of its own and takes the place of pipe: pick the pipes again for what is left
         pick = pickPipes(required - inspect.length_mm, options, params.height_tolerance_mm);
@@ -271,7 +273,7 @@
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
-      if (o.connection === 'back' && sideTee && !runPossible) notes.push(msg('run_not_in_catalog', {}));
+      if (o.connection === 'back' && sideTee && !runPossible && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
       if (runPick && o.run_assumed) notes.push(msg('assumed_run', { run: o.run_mm }));
@@ -416,7 +418,7 @@
     function normalize(raw) {
       var inp = Object.assign({ offset_pairs: 0, shaft_mm: 200, priority: 'budget' }, raw);
       var pairs = Number(inp.offset_pairs);
-      if (!(pairs >= 0 && pairs === Math.floor(pairs))) throw new Error('Offset pairs must be a whole number from 0');
+      if (!(Number.isInteger(pairs) && pairs >= 0)) throw new Error('Offset pairs must be a whole number from 0');
       ['outlet_mm', 'height_mm', 'offset_pairs', 'shaft_mm'].forEach(function (k) { inp[k] = Math.round(Number(inp[k])); });
       if (!byId(rules.appliances, inp.appliance)) throw new Error('Unknown appliance: ' + inp.appliance);
       if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);
@@ -424,9 +426,9 @@
       inp.connection = inp.connection || 'top';
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
-      if (!(inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
+      if (!(isFinite(inp.outlet_mm) && inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
       if (inp.task === 'retrofit_liner' && !(inp.shaft_mm >= params.min_shaft_mm && inp.shaft_mm <= params.max_shaft_mm)) throw new Error('The shaft must be ' + params.min_shaft_mm + ' to ' + params.max_shaft_mm + ' mm wide');
-      if (!(inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');
+      if (!(isFinite(inp.height_mm) && inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');
       inp.roof_issue = null;
       inp.roof = normalizeRoof(inp.roof, inp);
       // roof pitch for the flashing, gap to the wall for the brackets; a usual value when not given

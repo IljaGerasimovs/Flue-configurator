@@ -84,8 +84,9 @@ CREATE VIEW v_required_slot AS
 CREATE VIEW v_coverage_gap AS
   SELECT x.* FROM v_required_slot x
   WHERE NOT EXISTS (SELECT 1 FROM part_staging p
-                    WHERE p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
-                      AND (x.length_mm IS NULL OR p.length_mm = x.length_mm));
+                    WHERE p.system_id = x.system_id AND p.part_type = x.part_type
+                      AND typeof(p.diameter_mm) IN ('integer', 'real') AND p.diameter_mm = x.diameter_mm
+                      AND (x.length_mm IS NULL OR (typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = x.length_mm)));
 
 -- The rows of parts with variants whose range is usable, for every slot that needs them.
 -- Usable: two numbers, from < up to, inside the measurement the part covers.
@@ -94,7 +95,8 @@ CREATE VIEW v_range_row AS
          a.min_value AS axis_min, a.max_value AS axis_max, p.range_min AS lo, p.range_max AS hi
   FROM v_required_slot x
   JOIN variant_axis a ON a.part_type = x.part_type
-  JOIN part_staging p ON p.system_id = x.system_id AND p.diameter_mm = x.diameter_mm AND p.part_type = x.part_type
+  JOIN part_staging p ON p.system_id = x.system_id AND p.part_type = x.part_type
+                     AND typeof(p.diameter_mm) IN ('integer', 'real') AND p.diameter_mm = x.diameter_mm
   WHERE typeof(p.range_min) IN ('integer', 'real') AND typeof(p.range_max) IN ('integer', 'real')
     AND p.range_min < p.range_max AND p.range_min >= a.min_value AND p.range_max <= a.max_value;
 
@@ -178,7 +180,8 @@ CREATE VIEW f_e06 AS
   SELECT 'E06' AS code, 'error' AS severity, p.row_id, 'bad_diameter' AS key, json_object('d', p.diameter_mm, 'system', s.name) AS vars
   FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
   WHERE p.diameter_mm IS NOT NULL AND trim(p.diameter_mm, ' ' || char(9, 10, 13)) <> ''
-    AND NOT EXISTS (SELECT 1 FROM system_diameter d WHERE d.system_id = s.id AND d.diameter_mm = p.diameter_mm);
+    AND NOT (typeof(p.diameter_mm) IN ('integer', 'real')
+             AND EXISTS (SELECT 1 FROM system_diameter d WHERE d.system_id = s.id AND d.diameter_mm = p.diameter_mm));
 
 CREATE VIEW f_e07 AS
   SELECT 'E07' AS code, 'error' AS severity, p.row_id, 'bad_temp' AS key, json_object('item', p.max_temp_c, 'rated', s.max_flue_temp_c) AS vars
@@ -251,8 +254,10 @@ CREATE VIEW f_w01 AS
            LAG(p.length_mm) OVER w AS prev_len, LAG(p.price_eur) OVER w AS prev_price
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
-    JOIN system_diameter d ON d.system_id = s.id AND d.diameter_mm = p.diameter_mm
+    JOIN system_diameter d ON d.system_id = s.id AND typeof(p.diameter_mm) IN ('integer', 'real') AND d.diameter_mm = p.diameter_mm
     WHERE p.part_type = 'PIPE' AND typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
+      AND typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
+      AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
       AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')
     WINDOW w AS (PARTITION BY p.system_id, p.diameter_mm ORDER BY p.length_mm, p.row_id)
   )
@@ -268,7 +273,11 @@ CREATE VIEW f_w02 AS
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
     WHERE typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
-      AND NOT COALESCE(p.length_mm > (SELECT value FROM check_param WHERE name = 'length_max_mm'), 0)
+      AND typeof(p.diameter_mm) IN ('integer', 'real')
+      AND (p.length_mm IS NULL OR (typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
+           AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
+           AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')))
+      AND (p.range_min IS NULL OR typeof(p.range_min) IN ('integer', 'real'))
     WINDOW w AS (PARTITION BY p.system_id, p.part_type, COALESCE(p.length_mm, ''), COALESCE(p.range_min, '') ORDER BY p.diameter_mm, p.row_id)
   )
   WHERE prev_d IS NOT NULL AND diameter_mm > prev_d AND price_eur < prev_price;

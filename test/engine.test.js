@@ -686,5 +686,34 @@ test('offset pairs must be a whole number from 0', () => {
 
 test('the 200 mm tolerance of the height holds, or the shortest pipe sets the limit: the ceramic chimney at 5300 mm', () => {
   const k = engine().recommend({ ...base, height_mm: 5300, appliance: 'gas_boiler', outlet_mm: 150 }).compatible.find((c) => c.system.id === 'ceramic');
-  if (k) assert.ok(k.kit.achieved_mm - 5300 < 250, 'the ceramic pipes come in 250 and 500 mm, so no combination is nearer than that');
+  assert.ok(k, 'the ceramic chimney must be offered at 5300 mm');
+  assert.equal(k.kit.achieved_mm, 5520, 'the nearest combination of ceramic pipes above 5300 mm');
+});
+
+test('offset pairs and the numbers of the form must be finite: Infinity is refused like any other bad value', () => {
+  const e = engine();
+  [Infinity, -Infinity, NaN].forEach((v) => assert.throws(() => e.recommend({ ...base, offset_pairs: v }), /Offset pairs/));
+  assert.throws(() => e.recommend({ ...base, height_mm: Infinity }), /Height/);
+  assert.throws(() => e.recommend({ ...base, outlet_mm: Infinity }), /Outlet/);
+});
+
+test('no "no connecting pipe" note for a liner when the person asked for no horizontal run (0 mm)', () => {
+  const e = engine();
+  const note = (run) => {
+    const r = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 250, connection: 'back', run_mm: run });
+    return r.compatible.find((c) => c.system.id === 'liner-316').kit.notes.some((n) => /connecting pipe/.test(n));
+  };
+  assert.equal(note(0), false);
+  assert.equal(note(500), true);
+});
+
+test('the ceramic base element has a cleanout door: a tall straight chimney needs no second access, offsets still add one', () => {
+  const e = engine();
+  const cer = (extra) => e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 150, height_mm: 8000, ...extra }).compatible.find((c) => c.system.id === 'ceramic');
+  const hasInspect = (k) => k.kit.lines.some((l) => l.part_type === 'INSPECT');
+  assert.equal(hasInspect(cer({})), false);
+  assert.equal(hasInspect(cer({ offset_pairs: 1 })), true);
+  // the twin-wall chimney of the same height has no hatch at its foot and gets the inspection tee
+  const twin = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 150, height_mm: 8000 }).compatible.find((c) => c.system.id === 'twin-316');
+  assert.equal(hasInspect(twin), true);
 });

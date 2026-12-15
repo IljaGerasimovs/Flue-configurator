@@ -80,8 +80,9 @@ test('a defect planted with one statement is found by exactly its check', { skip
   r = plant("INSERT INTO part_staging (row_id, sku, ean, system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur) SELECT 9999, 'TT-CAP-150-B', '2000000009957', system_id, part_type, name, diameter_mm, length_mm, material, max_temp_c, weight_kg, price_eur FROM part_staging WHERE sku = 'TT-CAP-150'", 'E13');
   assert.equal(r.found[0].vars.other, 'TT-CAP-150');
   r.db.close();
-  // a length that is text or fractional is E09, like one outside the range (a number written as text is caught too: the staging table keeps it as text)
-  [["'abc'", ['E08']], ['1000.5', ['E08']], ["'1000'", ['W01']]].forEach(([v, extra]) => {
+  // a length that is text or fractional is E09, like one outside the range. A number written as text is not a number
+  // in either validator: the row is E09 and does not fill the pipe slot, so E08 follows (the staging table keeps it as text)
+  [["'abc'", ['E08']], ['1000.5', ['E08']], ["'1000'", ['E08']]].forEach(([v, extra]) => {
     r = plant(`UPDATE part_staging SET length_mm = ${v} WHERE sku = 'TT-PIPE-150-1000'`, 'E09', extra);
     assert.equal(r.found.find((x) => x.code === 'E09').key, 'bad_length', v);
     r.db.close();
@@ -183,4 +184,28 @@ test('clean view: a variant that is left out or leaves a gap holds back the whol
   const db3 = build(clean());
   assert.equal(D.cleanRows(db3).length, clean().items.length);
   db3.close();
+});
+
+// The two validators must agree on defective values of any kind, not only on the planted defects.
+test('JS and SQL agree when a field holds text, blank, zero or out-of-range values instead of a number', { skip }, () => {
+  const catalog = clean();
+  const fields = ['sku', 'ean', 'name', 'material', 'diameter_mm', 'length_mm', 'range_min', 'range_max', 'max_temp_c', 'price_eur', 'weight_kg', 'system_id', 'part_type'];
+  const values = [['\'150\'', '150'], ['\'1000\'', '1000'], ['\' 1000\'', ' 1000'], ['1000.0', 1000], ['\'1000.0\'', '1000.0'], ['\'\'', ''], ['NULL', null],
+    ['\'abc\'', 'abc'], ['1000.5', 1000.5], ['-5', -5], ['0', 0], ['3001', 3001], ['49', 49], ['\'a  b\'', 'a  b'], ['\'PIPE\'', 'PIPE'], ['\'twin-316\'', 'twin-316']];
+  const seen = new Set();
+  const targets = catalog.items.filter((i) => { const k = i.system_id + i.part_type; if (seen.has(k)) return false; seen.add(k); return true; });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  let cases = 0;
+  targets.forEach((t) => fields.forEach((f) => values.forEach(([sqlValue, jsValue]) => {
+    if (rnd() > 0.08) return;
+    const cat = JSON.parse(JSON.stringify(catalog));
+    cat.items.find((i) => i.sku === t.sku)[f] = jsValue;
+    const db = build(cat);
+    db.exec(`UPDATE part_staging SET ${f} = ${sqlValue} WHERE sku = '${t.sku}'`);
+    assert.deepEqual(sorted(D.findings(db)), sorted(V.validate(cat, systems()).issues), `${t.sku} ${f} = ${sqlValue}`);
+    db.close();
+    cases++;
+  })));
+  assert.ok(cases > 100, 'the sample must not be empty: ' + cases);
 });

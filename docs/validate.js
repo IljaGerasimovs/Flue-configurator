@@ -65,6 +65,8 @@
   var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEEH', 'INSPECT'];
   var LENGTH_RANGE = [50, 3000];
 
+  // A length that E09 accepts: a whole number inside the range. W01 and W02 only compare such lengths.
+  function validLength(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= LENGTH_RANGE[0] && v <= LENGTH_RANGE[1]; }
   function isBlank(v) { return v === null || v === undefined || (typeof v === 'string' && v.trim() === ''); }
 
   function eanOk(ean) {
@@ -115,7 +117,7 @@
     systemsFile.systems.forEach(function (s) { if (s.catalog_system) modes[s.id] = s.catalog_system; else systems[s.id] = s; });
     var issues = [];
     var add = function (code, severity, item, key, vars) {
-      issues.push({ severity: severity, code: code, sku: item ? item.sku || '(no SKU)' : '', system_id: item ? item.system_id || '' : '',
+      issues.push({ severity: severity, code: code, sku: item ? item.sku || '(no SKU)' : '', system_id: item && item.system_id !== null && item.system_id !== undefined ? item.system_id : '',
         key: key, vars: vars || {}, message: fillText(FINDINGS[key], vars) });
     };
 
@@ -148,7 +150,8 @@
       if (!isBlank(it.weight_kg) && !positiveNumber(it.weight_kg)) add('E04', 'error', it, 'bad_weight', { weight: it.weight_kg });
       // E13 the same part under another SKU: the engine takes the first row it finds, so the order of the rows would decide the price
       if (!isBlank(it.system_id) && !isBlank(it.part_type) && !dupSku) {
-        var partKey = [it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].join('|');
+        // type-sensitive, like the SQL IS comparison: the number 150 and the text '150' are different values
+        var partKey = JSON.stringify([it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].map(function (v) { return v === undefined ? null : v; }));
         if (seenPart[partKey]) add('E13', 'error', it, 'same_part', { other: seenPart[partKey] });
         else seenPart[partKey] = it.sku;
       }
@@ -166,7 +169,7 @@
         }
       }
       // E09 length
-      if (!isBlank(it.length_mm) && !(typeof it.length_mm === 'number' && isFinite(it.length_mm) && Math.floor(it.length_mm) === it.length_mm && it.length_mm >= LENGTH_RANGE[0] && it.length_mm <= LENGTH_RANGE[1])) {
+      if (!isBlank(it.length_mm) && !validLength(it.length_mm)) {
         add('E09', 'error', it, 'bad_length', { len: it.length_mm, min: LENGTH_RANGE[0], max: LENGTH_RANGE[1] });
       }
       // E11 variant range
@@ -230,7 +233,7 @@
     ownSystems(systemsFile).forEach(function (sys) {
       sys.diameters_mm.forEach(function (d) {
         var pipes = items.filter(function (i) {
-          return i.system_id === sys.id && i.diameter_mm === d && i.part_type === 'PIPE' && positiveNumber(i.price_eur) && i.length_mm <= LENGTH_RANGE[1];
+          return i.system_id === sys.id && i.diameter_mm === d && i.part_type === 'PIPE' && positiveNumber(i.price_eur) && validLength(i.length_mm);
         }).sort(function (a, b) { return a.length_mm - b.length_mm; });
         for (var k = 1; k < pipes.length; k++) {
           if (pipes[k].price_eur < pipes[k - 1].price_eur) {
@@ -239,8 +242,12 @@
         }
       });
       var groups = {};
-      items.filter(function (i) { return i.system_id === sys.id && positiveNumber(i.price_eur) && !(i.length_mm > LENGTH_RANGE[1]); }).forEach(function (i) {
-        var key = i.part_type + '|' + (i.length_mm || '') + '|' + (i.range_min === undefined || i.range_min === null ? '' : i.range_min);
+      items.filter(function (i) {
+        return i.system_id === sys.id && positiveNumber(i.price_eur) && typeof i.diameter_mm === 'number' && isFinite(i.diameter_mm) &&
+          (i.length_mm === undefined || i.length_mm === null || validLength(i.length_mm)) &&
+          (i.range_min === undefined || i.range_min === null || typeof i.range_min === 'number');
+      }).forEach(function (i) {
+        var key = i.part_type + '|' + (i.length_mm === undefined || i.length_mm === null ? '' : i.length_mm) + '|' + (i.range_min === undefined || i.range_min === null ? '' : i.range_min);
         (groups[key] || (groups[key] = [])).push(i);
       });
       Object.keys(groups).forEach(function (key) {
