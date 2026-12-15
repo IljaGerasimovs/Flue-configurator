@@ -16,6 +16,8 @@ The brand ("Fluewise") and the products are fictional and generated. The technic
 
 ## Why I built it
 
+A shorter write-up is in [CASE_STUDY.md](CASE_STUDY.md).
+
 On an e-commerce site I worked on, a three-question quiz helped visitors choose a chimney system. It worked as a lead form: five answers for the first question, then up to two more, ending on one of seven pre-written recommendation cards and a contact form. Nothing in it touched the product catalog, so it could not say which exact parts a customer needed, and it could not say why one system was wrong.
 
 This project asks the same question, *which flue system fits?*, as a data problem:
