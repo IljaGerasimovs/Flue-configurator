@@ -67,6 +67,7 @@
 
   // A length that E09 accepts: a whole number inside the range. W01 and W02 only compare such lengths.
   function validLength(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= LENGTH_RANGE[0] && v <= LENGTH_RANGE[1]; }
+  var FIELDS = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'length_mm', 'material', 'max_temp_c', 'weight_kg', 'price_eur', 'range_min', 'range_max'];
   function isBlank(v) { return v === null || v === undefined || (typeof v === 'string' && v.trim() === ''); }
 
   function eanOk(ean) {
@@ -111,7 +112,12 @@
   }
 
   function validate(catalog, systemsFile) {
-    var items = catalog.items;
+    // A missing field and null are the same thing (the SQL loader turns both into NULL)
+    var items = catalog.items.map(function (it) {
+      var c = Object.assign({}, it);
+      FIELDS.forEach(function (f) { if (c[f] === undefined) c[f] = null; });
+      return c;
+    });
     // Dictionaries without a prototype: a system_id or part_type such as "constructor" or "__proto__" must not find a built-in property.
     var axes = Object.assign(Object.create(null), systemsFile.variant_axes || {});
     var systems = Object.create(null), modes = Object.create(null);
@@ -150,11 +156,12 @@
       // E04 price
       if (!isBlank(it.price_eur) && !positiveNumber(it.price_eur)) add('E04', 'error', it, 'bad_price', { price: it.price_eur });
       if (!isBlank(it.weight_kg) && !positiveNumber(it.weight_kg)) add('E04', 'error', it, 'bad_weight', { weight: it.weight_kg });
-      // E13 the same part under another SKU: the engine takes the first row it finds, so the order of the rows would decide the price
-      if (!isBlank(it.system_id) && !isBlank(it.part_type) && !dupSku) {
+      // E13 the same part twice (a repeated SKU is E02 instead): the engine takes the first row it finds, so the order of the rows would decide the price
+      if (!isBlank(it.system_id) && !isBlank(it.part_type)) {
         // type-sensitive, like the SQL IS comparison: the number 150 and the text '150' are different values
         var partKey = JSON.stringify([it.system_id, it.part_type, it.diameter_mm, it.length_mm, it.range_min, it.range_max].map(function (v) { return v === undefined ? null : v; }));
-        if (seenPart.has(partKey)) add('E13', 'error', it, 'same_part', { other: seenPart.get(partKey) });
+        // every row is remembered, a row that repeats a SKU as well (that one is E02); a blank SKU repeats nothing
+        if (seenPart.has(partKey)) { if (!dupSku) add('E13', 'error', it, 'same_part', { other: seenPart.get(partKey) }); }
         else seenPart.set(partKey, it.sku);
       }
       // E05 / E06 / E07 system checks
@@ -220,13 +227,15 @@
           var report = function (key, from, to) {
             add('E12', 'error', { sku: '', system_id: sys.id }, key, { system: sys.name, d: d, type: type, from: from, to: to, unit: axis.unit });
           };
+          // `cover` is how far all the rows so far reach: a range inside an earlier one must not hide what that one still covers
+          var cover = null;
           rows.forEach(function (r, k) {
-            var prev = rows[k - 1];
-            if (!prev) { if (r.lo > axis.min) report('range_gap', axis.min, r.lo); return; }
-            if (r.lo > prev.hi) report('range_gap', prev.hi, r.lo);
-            else if (r.lo < prev.hi) report('range_overlap', r.lo, prev.hi);
+            if (k === 0) { if (r.lo > axis.min) report('range_gap', axis.min, r.lo); }
+            else if (r.lo > cover) report('range_gap', cover, r.lo);
+            else if (r.lo < cover) report('range_overlap', r.lo, Math.min(r.hi, cover));
+            cover = k === 0 ? r.hi : Math.max(cover, r.hi);
           });
-          if (rows.length && rows[rows.length - 1].hi < axis.max) report('range_gap', rows[rows.length - 1].hi, axis.max);
+          if (rows.length && cover < axis.max) report('range_gap', cover, axis.max);
         });
       });
     });

@@ -51,10 +51,26 @@ function create(db, systemsFile) {
 }
 
 /** Loads catalog rows into part_staging exactly as they are. */
+/**
+ * What the loader accepts: a string, a finite number or null (a missing field is null). The staging table keeps these as they
+ * are, with no column types, so the checks can see "1000" written as text. Anything else is refused with a message
+ * that names the row and the field, because SQLite has no way to hold it (NaN would silently become NULL, a list or an
+ * object cannot be bound at all). The JavaScript validator still judges such values: it reports them as wrong types.
+ */
+function bindable(value, row, column) {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  const kind = typeof value === 'number' ? String(value) : Array.isArray(value) ? 'a list' : typeof value === 'object' ? 'an object' : 'a ' + typeof value;
+  throw new Error('Catalog item ' + row + ', field "' + column + '": ' + kind + ' cannot be loaded into SQLite. Allowed: text, a finite number or null.');
+}
+
 function load(db, catalog) {
   const ins = db.prepare('INSERT INTO part_staging (row_id, ' + COLUMNS.join(', ') + ') VALUES (?, ' + COLUMNS.map(() => '?').join(', ') + ')');
+  // convert everything first, so that a refused value leaves the table untouched
+  const rows = catalog.items.map((it, i) => COLUMNS.map((c) => bindable(it[c], i + 1, c)));
   db.exec('BEGIN');
-  catalog.items.forEach((it, i) => ins.run(i + 1, ...COLUMNS.map((c) => (it[c] === undefined ? null : it[c]))));
+  rows.forEach((values, i) => ins.run(i + 1, ...values));
   db.exec('COMMIT');
 }
 

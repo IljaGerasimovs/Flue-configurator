@@ -251,3 +251,167 @@ test('JS and SQL agree when the first row of a duplicate has no SKU', { skip }, 
     db.close();
   });
 });
+
+const codesOf = (issues) => issues.map((i) => i.code);
+const sameInBoth = (cat, label) => {
+  const db = build(cat);
+  const js = V.validate(cat, systems()).issues;
+  assert.deepEqual(sorted(D.findings(db)), sorted(js), label);
+  db.close();
+  return js;
+};
+
+test('E07: a rating written as text ("600") is not the number 600, in both validators', { skip }, () => {
+  const cat = clean();
+  const row = cat.items.find((i) => i.sku === 'TT-CAP-150');
+  const rating = systems().systems.find((x) => x.id === 'twin-316').max_flue_temp_c;
+  row.max_temp_c = String(rating);
+  const js = sameInBoth(cat, 'text rating');
+  assert.ok(js.some((i) => i.code === 'E07' && i.sku === 'TT-CAP-150'));
+  row.max_temp_c = rating; // the same value as a number is fine
+  assert.deepEqual(codesOf(sameInBoth(cat, 'number rating')), []);
+});
+
+test('E04: infinity is not a price or a weight; the loader refuses values SQLite cannot hold', { skip }, () => {
+  const cat = clean();
+  cat.items.find((i) => i.sku === 'TT-CAP-150').price_eur = Infinity;
+  cat.items.find((i) => i.sku === 'TT-CAP-180').weight_kg = -Infinity;
+  const js = V.validate(cat, systems()).issues;
+  assert.ok(js.some((i) => i.code === 'E04' && i.sku === 'TT-CAP-150' && i.key === 'bad_price'));
+  assert.ok(js.some((i) => i.code === 'E04' && i.sku === 'TT-CAP-180' && i.key === 'bad_weight'));
+  // SQL: infinity can only get in by a statement, 9e999 is infinity in SQLite
+  const db = build(clean());
+  db.exec("UPDATE part_staging SET price_eur = 9e999 WHERE sku = 'TT-CAP-150'");
+  db.exec("UPDATE part_staging SET weight_kg = 9e999 WHERE sku = 'TT-CAP-180'");
+  const keys = db.prepare("SELECT sku, key FROM v_finding WHERE code = 'E04' ORDER BY sku").all().map((r) => r.sku + ':' + r.key);
+  assert.deepEqual(keys, ['TT-CAP-150:bad_price', 'TT-CAP-180:bad_weight']);
+  // an infinite price must not take part in the price-order warnings either
+  assert.ok(!db.prepare("SELECT 1 FROM v_finding WHERE code IN ('W01', 'W02')").get());
+  db.close();
+});
+
+test('the SQL loader gives a clear message for a value it cannot hold, and loads nothing', { skip }, () => {
+  [[NaN, /NaN/], [Infinity, /Infinity/], [true, /boolean/], [[1], /a list/], [{ a: 1 }, /an object/]].forEach(([value, pattern]) => {
+    const cat = clean();
+    cat.items[3].price_eur = value;
+    const db = D.open(':memory:');
+    D.create(db, systems());
+    assert.throws(() => D.load(db, cat), (e) => pattern.test(e.message) && /item 4/.test(e.message) && /price_eur/.test(e.message));
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM part_staging').get().n, 0);
+    db.close();
+    // the JavaScript validator still judges the same value
+    assert.ok(V.validate(cat, systems()).issues.some((i) => i.code === 'E04'), String(value));
+  });
+});
+
+test('E10: a missing SKU and a null SKU are the same thing in both validators', { skip }, () => {
+  const rows = (a, b) => {
+    const cat = clean();
+    cat.items[1].ean = cat.items[2].ean;
+    if (a === 'missing') delete cat.items[1].sku; else cat.items[1].sku = a;
+    if (b === 'missing') delete cat.items[2].sku; else cat.items[2].sku = b;
+    return cat;
+  };
+  assert.ok(!codesOf(sameInBoth(rows('missing', null), 'missing then null')).includes('E10'));
+  assert.ok(!codesOf(sameInBoth(rows(null, 'missing'), 'null then missing')).includes('E10'));
+  assert.ok(codesOf(sameInBoth(rows('missing', 'TT-OTHER-1'), 'missing then a SKU')).includes('E10'));
+  assert.ok(codesOf(sameInBoth(rows('', 'TT-OTHER-2'), 'empty then a SKU')).includes('E10'));
+  assert.ok(codesOf(sameInBoth(rows(' ', 'TT-OTHER-3'), 'blank then a SKU')).includes('E10'));
+});
+
+test('E13: the same part twice, for every kind of SKU pair', { skip }, () => {
+  const e13 = (a, b, extra) => {
+    const cat = clean();
+    const first = cat.items.find((i) => i.sku === 'TT-CAP-150');
+    const at = cat.items.indexOf(first);
+    if (a === 'missing') delete first.sku; else first.sku = a;
+    const copy = Object.assign({}, first, { ean: '2000000009957' });
+    if (b === 'missing') delete copy.sku; else copy.sku = b;
+    cat.items.push(copy);
+    if (extra) extra(cat, at);
+    return sameInBoth(cat, JSON.stringify([a, b]));
+  };
+  const has = (js, code) => js.some((i) => i.code === code);
+  // another SKU: E13
+  assert.ok(has(e13('TT-CAP-150', 'TT-CAP-150-B'), 'E13'));
+  // the same SKU: that is E02, and E13 does not repeat it
+  const same = e13('TT-CAP-150', 'TT-CAP-150');
+  assert.ok(has(same, 'E02') && !has(same, 'E13'));
+  // no SKU on either row: nothing repeats, so E13 says it (and E01 says the SKU is missing)
+  [['missing', 'missing'], [null, null], ['', ''], [' ', ' '], ['', null], ['missing', '\u00a0']].forEach(([a, b]) => {
+    const js = e13(a, b);
+    assert.ok(has(js, 'E13'), JSON.stringify([a, b]));
+    assert.ok(has(js, 'E01'), JSON.stringify([a, b]));
+    assert.ok(!has(js, 'E02'), JSON.stringify([a, b]));
+  });
+  // the first row without a SKU, the copy with one
+  assert.ok(has(e13(null, 'TT-CAP-150-B'), 'E13'));
+  // the copy takes a SKU that another part already has: E02, and not E13
+  const used = e13('TT-CAP-150', 'TT-CAP-180');
+  assert.ok(has(used, 'E02') && !has(used, 'E13'));
+  // the first row of the part is itself a repeated SKU (a different part has it earlier): a later copy is still E13
+  const viaDup = e13('TT-CAP-150', 'TT-CAP-150-B', (cat) => {
+    const other = cat.items.find((i) => i.sku === 'TT-CAP-180');
+    const first = cat.items.find((i) => i.sku === 'TT-CAP-150' && i !== other);
+    other.sku = 'TT-CAP-150'; // now the earlier row's SKU is taken twice
+    return first;
+  });
+  assert.ok(has(viaDup, 'E02'));
+});
+
+test('E12: a range inside an earlier one hides nothing and reports no gap that does not exist', { skip }, () => {
+  const set = (ranges) => {
+    const cat = clean();
+    ['P0', 'P5', 'P20', 'P35'].forEach((tag, i) => {
+      const row = cat.items.find((x) => x.sku === 'TT-FLASH-150-' + tag);
+      row.range_min = ranges[i][0];
+      row.range_max = ranges[i][1];
+    });
+    return sameInBoth(cat, JSON.stringify(ranges)).filter((i) => i.code === 'E12').map((i) => i.key + ' ' + i.vars.from + '-' + i.vars.to);
+  };
+  // 5-45 holds 10-20 and 30-40; 45-50 follows it
+  assert.deepEqual(set([[5, 45], [10, 20], [30, 40], [45, 50]]), ['range_gap 0-5', 'range_overlap 10-20', 'range_overlap 30-40']);
+  // 0-50 holds everything: only the overlaps, no gap at the end
+  assert.deepEqual(set([[0, 50], [10, 20], [20, 30], [30, 40]]), ['range_overlap 10-20', 'range_overlap 20-30', 'range_overlap 30-40']);
+  // adjacent ranges, a real gap, a real overlap, and a gap at the start and the end
+  assert.deepEqual(set([[0, 5], [5, 20], [20, 35], [35, 50]]), []);
+  assert.deepEqual(set([[0, 5], [10, 20], [20, 35], [35, 50]]), ['range_gap 5-10']);
+  assert.deepEqual(set([[0, 5], [5, 25], [20, 35], [35, 50]]), ['range_overlap 20-25']);
+  assert.deepEqual(set([[5, 10], [10, 20], [20, 35], [35, 45]]), ['range_gap 0-5', 'range_gap 45-50']);
+});
+
+test('every one of the 16 checks is found by both validators on the defective catalog', { skip }, () => {
+  const cat = dirty();
+  const db = build(cat);
+  const sqlCodes = [...new Set(D.findings(db).map((f) => f.code))].sort();
+  const jsCodes = [...new Set(V.validate(cat, systems()).issues.map((f) => f.code))].sort();
+  const all = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'E13', 'W01', 'W02', 'W03'];
+  assert.deepEqual(sqlCodes, all);
+  assert.deepEqual(jsCodes, all);
+  db.close();
+});
+
+// Rows that interact: the same SKU, EAN or part in two rows, each field in a normal or a defective form.
+test('JS and SQL agree on pairs of rows that share a SKU, an EAN or the description of a part', { skip }, () => {
+  const kinds = [(v) => v, () => null, () => undefined, () => '', () => ' ', () => '\u00a0', (v) => (typeof v === 'string' ? v + ' ' : v), (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v)];
+  let seed = 11;
+  const rnd = (n) => { seed = (seed * 1664525 + 1013904223) % 4294967296; return Math.floor((seed / 4294967296) * n); };
+  const shared = [['sku'], ['ean'], ['system_id', 'part_type', 'diameter_mm', 'length_mm', 'range_min', 'range_max'], ['sku', 'ean'], ['sku', 'system_id', 'part_type', 'diameter_mm', 'length_mm', 'range_min', 'range_max']];
+  for (let n = 0; n < 300; n++) {
+    const cat = clean();
+    const a = rnd(cat.items.length);
+    let b = rnd(cat.items.length);
+    if (b === a) b = (b + 1) % cat.items.length;
+    const [first, second] = a < b ? [a, b] : [b, a];
+    const fields = shared[rnd(shared.length)];
+    const form = kinds[rnd(kinds.length)];
+    const exact = rnd(2) === 0; // half of the pairs copy the value exactly, the others a different form of it
+    fields.forEach((f) => {
+      const value = form(cat.items[first][f]);
+      if (value === undefined) delete cat.items[first][f]; else cat.items[first][f] = value;
+      const other = exact ? cat.items[first][f] : kinds[rnd(kinds.length)](cat.items[first][f]);
+      if (other === undefined) delete cat.items[second][f]; else cat.items[second][f] = other;
+    });
+    sameInBoth(cat, 'pair ' + n + ' ' + JSON.stringify([cat.items[first], cat.items[second]]));
+  }
+});

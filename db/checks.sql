@@ -103,9 +103,13 @@ CREATE VIEW v_range_row AS
   WHERE typeof(p.range_min) IN ('integer', 'real') AND typeof(p.range_max) IN ('integer', 'real')
     AND p.range_min < p.range_max AND p.range_min >= a.min_value AND p.range_max <= a.max_value;
 
--- the same rows in order, each with the end of the one before and the start of the one after
+-- the same rows in order, each with how far the rows before it reach (the largest end so far, not the end of the one
+-- right before: a range inside an earlier one must not hide what that earlier one still covers), the start of the one
+-- after, and how far all of them reach
 CREATE VIEW v_range_edge AS
-  SELECT *, LAG(hi) OVER w AS prev_hi, LEAD(lo) OVER w AS next_lo
+  SELECT *, MAX(hi) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_hi,
+         LEAD(lo) OVER w AS next_lo,
+         MAX(hi) OVER (PARTITION BY system_id, diameter_mm, part_type) AS total_hi
   FROM v_range_row
   WINDOW w AS (PARTITION BY system_id, diameter_mm, part_type ORDER BY lo, hi, row_id);
 
@@ -148,16 +152,16 @@ CREATE VIEW f_e04 AS
   SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_price' AS key, json_object('price', p.price_eur) AS vars
   FROM part_staging p
   WHERE p.price_eur IS NOT NULL AND trim(p.price_eur, (SELECT chars FROM whitespace)) <> ''
-    AND NOT (typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0);
+    AND NOT (typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0 AND p.price_eur < 1e999);
 
--- a weight that is not a positive number (a number written as text does not count)
+-- a weight that is not a positive finite number (a number written as text does not count; 1e999 is infinity in SQLite)
 CREATE VIEW f_e04w AS
   SELECT 'E04' AS code, 'error' AS severity, p.row_id, 'bad_weight' AS key, json_object('weight', p.weight_kg) AS vars
   FROM part_staging p
   WHERE p.weight_kg IS NOT NULL AND trim(p.weight_kg, (SELECT chars FROM whitespace)) <> ''
-    AND NOT (typeof(p.weight_kg) IN ('integer', 'real') AND p.weight_kg > 0);
+    AND NOT (typeof(p.weight_kg) IN ('integer', 'real') AND p.weight_kg > 0 AND p.weight_kg < 1e999);
 
--- E13: every later row that describes a part an earlier row already describes, under another SKU
+-- E13: every later row that describes a part an earlier row already describes (a row that repeats a SKU is E02 instead)
 CREATE VIEW f_e13 AS
   SELECT 'E13' AS code, 'error' AS severity, p.row_id, 'same_part' AS key, json_object('other', f.sku) AS vars
   FROM part_staging p
@@ -166,8 +170,10 @@ CREATE VIEW f_e13 AS
                                        AND q.length_mm IS p.length_mm AND q.range_min IS p.range_min AND q.range_max IS p.range_max)
   WHERE p.system_id IS NOT NULL AND trim(p.system_id, (SELECT chars FROM whitespace)) <> ''
     AND p.part_type IS NOT NULL AND trim(p.part_type, (SELECT chars FROM whitespace)) <> ''
-    AND f.row_id < p.row_id AND f.sku IS NOT p.sku
-    AND NOT EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id);
+    AND f.row_id < p.row_id
+    -- a row that repeats a SKU is already E02; a blank SKU repeats nothing, so two blank-SKU rows of one part are reported
+    AND NOT (p.sku IS NOT NULL AND trim(p.sku, (SELECT chars FROM whitespace)) <> ''
+             AND EXISTS (SELECT 1 FROM part_staging q WHERE q.sku = p.sku AND q.row_id < p.row_id));
 
 CREATE VIEW f_e05 AS
   SELECT 'E05' AS code, 'error' AS severity, p.row_id,
@@ -190,7 +196,7 @@ CREATE VIEW f_e07 AS
   SELECT 'E07' AS code, 'error' AS severity, p.row_id, 'bad_temp' AS key, json_object('item', p.max_temp_c, 'rated', s.max_flue_temp_c) AS vars
   FROM part_staging p JOIN v_own_system s ON s.id = p.system_id
   WHERE p.max_temp_c IS NOT NULL AND trim(p.max_temp_c, (SELECT chars FROM whitespace)) <> ''
-    AND p.max_temp_c IS NOT s.max_flue_temp_c;
+    AND NOT (typeof(p.max_temp_c) IN ('integer', 'real') AND p.max_temp_c = s.max_flue_temp_c);
 
 CREATE VIEW f_e08 AS
   SELECT 'E08' AS code, 'error' AS severity, NULL AS row_id,
@@ -241,11 +247,11 @@ CREATE VIEW f_e12 AS
     SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap', prev_hi, lo
       FROM v_range_edge WHERE prev_hi IS NOT NULL AND lo > prev_hi
     UNION ALL
-    SELECT system_id, system_name, diameter_mm, part_type, unit, 'overlap', lo, prev_hi
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'overlap', lo, MIN(hi, prev_hi)
       FROM v_range_edge WHERE prev_hi IS NOT NULL AND lo < prev_hi
     UNION ALL
-    SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap', hi, axis_max
-      FROM v_range_edge WHERE next_lo IS NULL AND hi < axis_max
+    SELECT system_id, system_name, diameter_mm, part_type, unit, 'gap', total_hi, axis_max
+      FROM v_range_edge WHERE next_lo IS NULL AND total_hi < axis_max
   );
 
 -- W01: in one system and diameter, a longer pipe must not cost less than the next shorter one
@@ -258,7 +264,7 @@ CREATE VIEW f_w01 AS
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
     JOIN system_diameter d ON d.system_id = s.id AND typeof(p.diameter_mm) IN ('integer', 'real') AND d.diameter_mm = p.diameter_mm
-    WHERE p.part_type = 'PIPE' AND typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
+    WHERE p.part_type = 'PIPE' AND typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0 AND p.price_eur < 1e999
       AND typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
       AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
       AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')
@@ -275,8 +281,8 @@ CREATE VIEW f_w02 AS
            LAG(p.diameter_mm) OVER w AS prev_d, LAG(p.price_eur) OVER w AS prev_price
     FROM part_staging p
     JOIN v_own_system s ON s.id = p.system_id
-    WHERE typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0
-      AND typeof(p.diameter_mm) IN ('integer', 'real')
+    WHERE typeof(p.price_eur) IN ('integer', 'real') AND p.price_eur > 0 AND p.price_eur < 1e999
+      AND typeof(p.diameter_mm) IN ('integer', 'real') AND abs(p.diameter_mm) < 1e999
       AND (p.length_mm IS NULL OR (typeof(p.length_mm) IN ('integer', 'real') AND p.length_mm = CAST(p.length_mm AS INTEGER)
            AND p.length_mm >= (SELECT value FROM check_param WHERE name = 'length_min_mm')
            AND p.length_mm <= (SELECT value FROM check_param WHERE name = 'length_max_mm')))
