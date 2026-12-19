@@ -395,6 +395,8 @@
     var roofX = cx + shiftAt(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
     var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
+    // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
+    if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, y0 - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
     var rx2 = clamp(roofX + (roofCross - 40) / Math.max(slope, 0.05), fRight + 44, 330);
     var tyArm = sY + startPx * 0.35;                         // height of the tee arm
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
@@ -603,14 +605,21 @@
     // wall brackets, at the positions the engine calculated
     if (kit.support && hasWall) {
       var pos = kit.support.positions_mm;
+      // The engine counts brackets by the spacing rule along the whole flue. It does not know where the walls and the roof are, so the drawing mounts each one on
+      // what is there: on the wall below the top of the wall, on a rafter under the sloping roof, and none above the roof, where the flue stands free
+      var mounted = [];
       pos.forEach(function (mm) {
-        var by2 = y0 - mm * scale, sh = shiftAt(by2);
-        svg.appendChild(s('rect', { x: wallR, y: by2 - 2.5, width: cx + sh - ow / 2 - wallR, height: 5, style: 'fill:var(--ink);opacity:0.8' }));
-        svg.appendChild(s('rect', { x: cx + sh - ow / 2 - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8' }));
+        var by2 = y0 - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
+        if (by2 >= wallTop) armL = wallR;
+        else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
+        if (armL === null) return;
+        mounted.push({ y: by2, x: armL === wallR ? wallL + 8 : armL });
+        if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8' }));
+        svg.appendChild(s('rect', { x: pipeL - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8' }));
       });
-      if (pos.length) {
-        var mid = pos[Math.floor(pos.length / 2)], my = y0 - mid * scale;
-        anchors.push({ type: 'BRACKET', ax: wallL + 8, ay: my, side: 'l' });
+      if (mounted.length) {
+        var mid = mounted[Math.floor(mounted.length / 2)];
+        anchors.push({ type: 'BRACKET', ax: mid.x, ay: mid.y, side: 'l' });
       }
     }
 
