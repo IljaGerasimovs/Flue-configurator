@@ -34,8 +34,19 @@ function randomInput(r) {
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
     connection: r() < 0.5 ? 'top' : 'back',
     floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
-    wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far']))
+    wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far'])),
+    shaft_shape: r() < 0.75 ? 'rect' : 'round',
+    shaft_depth_mm: r() < 0.4 ? null : between(r, 100, 400)
   };
+}
+
+// a chosen flue diameter: usually one the form offers for this appliance and outlet, sometimes nonsense
+function withFlueChoice(r, inp) {
+  const k = r();
+  if (k < 0.5) return inp;
+  const opts = engine.flueOptions(inp.appliance, inp.outlet_mm).map((o) => o.mm);
+  inp.flue_mm = k < 0.9 && opts.length ? pick(r, opts) : pick(r, [0, 40, 99999, -150, 'wide', 155.4]);
+  return inp;
 }
 
 // about half of the requests carry a roof, some of them nonsense (a ridge below the covering, a negative distance)
@@ -54,7 +65,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
   const systemIds = data.systems.systems.map((s) => s.id).sort();
   let kits = 0;
   for (let n = 0; n < N; n++) {
-    const inp = randomInput(r);
+    const inp = withFlueChoice(r, randomInput(r));
     const where = JSON.stringify(inp);
     const res = engine.recommend(inp);
 
@@ -69,6 +80,17 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(c.rank, i + 1, 'ranks follow the order: ' + where);
       assert.ok(c.score >= 0 && c.score <= 100, 'score in range: ' + where);
       assert.ok(sys.diameters_mm.includes(c.diameter), 'diameter belongs to the system: ' + where);
+      // the diameter is the one chosen, or the smallest the form allows; a choice the form does not allow was ignored with a note
+      const range = engine.flueRange(res.appliance, res.input.outlet_mm);
+      assert.ok(c.diameter >= range.lower && c.diameter <= range.max, 'diameter inside the allowed range: ' + where);
+      if (res.input.flue_mm) assert.equal(c.diameter, res.input.flue_mm, 'the chosen diameter is the one used: ' + where);
+      else assert.equal(c.diameter, Math.min(...sys.diameters_mm.filter((d) => d >= range.lower && d <= range.max)), 'without a choice, the smallest allowed: ' + where);
+      if (inp.flue_mm !== undefined && !res.input.flue_mm && inp.flue_mm !== null) assert.ok(res.input_issues.some((i) => i.field === 'variant'), 'an impossible choice is reported: ' + where);
+      // a liner or a pipe in an existing shaft must fit through its narrowest side
+      if (res.input.task === 'retrofit_liner') {
+        const side = res.input.shaft_shape === 'round' ? res.input.shaft_mm : Math.min(res.input.shaft_mm, res.input.shaft_depth_mm);
+        assert.ok(c.diameter + sys.outer_extra_mm + R.params.shaft_clearance_mm <= side, 'fits the narrowest side of the shaft: ' + where);
+      }
       assert.ok(kit.achieved_mm >= inp.height_mm, `the parts reach the requested height (${kit.achieved_mm} < ${inp.height_mm}): ` + where);
       assert.ok(kit.achieved_mm <= sys.max_height_mm, 'and not more than the system allows: ' + where);
       // above the request by the 200 mm tolerance, or, where the pipes cannot make that, by less than the shortest pipe of the system

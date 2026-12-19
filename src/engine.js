@@ -96,6 +96,32 @@
     var lv = rules.lv || {};
     var M = rules.messages;
     function msg(key, vars) { return fill(M[key], vars); }
+
+    /**
+     * The flue diameters the form allows for an appliance and its outlet: never narrower than the outlet or the
+     * legal minimum, and at most `max_step_up_mm` wider than the outlet (a design choice, not a standard).
+     */
+    function flueRange(app, outletMm) {
+      var lower = Math.max(outletMm, app.min_flue_diameter_mm || 0);
+      return { lower: lower, max: Math.max(lower, outletMm + params.max_step_up_mm) };
+    }
+
+    /** The sizes a person can choose for the flue: every size of every system inside the allowed range. */
+    function flueOptions(applianceId, outletMm) {
+      var app = byId(rules.appliances, applianceId);
+      var outlet = Math.round(Number(outletMm));
+      if (!app || !(isFinite(outlet) && outlet > 0)) return [];
+      var range = flueRange(app, outlet);
+      var found = new Map();
+      systems.forEach(function (s) {
+        s.diameters_mm.forEach(function (d) {
+          if (d < range.lower || d > range.max) return;
+          if (!found.has(d)) found.set(d, []);
+          found.get(d).push(s.id);
+        });
+      });
+      return Array.from(found.keys()).sort(function (a, b) { return a - b; }).map(function (d) { return { mm: d, systems: found.get(d) }; });
+    }
     /**
      * The variant of a part that covers a value, or undefined. A value belongs to the step where
      * from <= value < up to, and the last step also takes its upper end.
@@ -327,32 +353,44 @@
       },
       diameter: function (c) {
         var outlet = c.input.outlet_mm;
-        var minimum = Math.max(outlet, c.app.min_flue_diameter_mm || 0); // never narrower than the outlet or the legal minimum
-        var max = Math.max(minimum, outlet + params.max_step_up_mm);
+        var range = flueRange(c.app, outlet);
+        var minimum = range.lower, max = range.max;
         var sizes = c.sys.diameters_mm.slice().sort(function (a, b) { return a - b; });
         var fits = sizes.filter(function (d) { return d >= minimum && d <= max; });
         var above = sizes.filter(function (d) { return d >= minimum; });
-        if (fits.length) c.diameter = fits[0];
+        // Without a choice the smallest allowed size is taken. With a choice, that exact size or nothing.
+        var chosen = c.input.flue_mm || null;
+        var pool = chosen ? fits.filter(function (d) { return d === chosen; }) : fits;
+        if (pool.length) c.diameter = pool[0];
         return {
-          ok: fits.length > 0,
+          ok: pool.length > 0,
+          variant: chosen && fits.length ? 'chosen' : undefined,
           vars: {
-            diameter: fits[0], outlet: outlet, lower: minimum, max: max,
+            diameter: pool[0], outlet: outlet, lower: minimum, max: max, chosen: chosen,
             minimum: c.app.min_flue_diameter_mm || outlet,
-            nearest: above.length ? msg('size', { d: above[0] }) : msg('none', {})
+            nearest: above.length ? msg('size', { d: above[0] }) : msg('none', {}),
+            available: fits.length ? fits.map(function (d) { return msg('size', { d: d }); }).join(', ') : msg('none', {})
           }
         };
       },
       shaft_fit: function (c) {
         if (c.input.task !== 'retrofit_liner' || !c.diameter) return { na: true };
+        var inp = c.input;
         var need = c.diameter + c.sys.outer_extra_mm + params.shaft_clearance_mm;
+        // a round pipe goes through the narrowest side; fitting it across the diagonal of a square channel is not counted on
+        var round = inp.shaft_shape === 'round';
+        var side = round ? inp.shaft_mm : Math.min(inp.shaft_mm, inp.shaft_depth_mm);
+        var channel = round ? msg('channel_round', { d: inp.shaft_mm })
+          : inp.shaft_mm === inp.shaft_depth_mm ? msg('channel_square', { w: inp.shaft_mm })
+            : msg('channel_rect', { w: inp.shaft_mm, d: inp.shaft_depth_mm });
         return {
-          ok: need <= c.input.shaft_mm,
-          vars: { shaft: c.input.shaft_mm, need: need, diameter: c.diameter, extra: c.sys.outer_extra_mm, clearance: params.shaft_clearance_mm }
+          ok: need <= side,
+          vars: { channel: channel, side: side, need: need, diameter: c.diameter, extra: c.sys.outer_extra_mm, clearance: params.shaft_clearance_mm }
         };
       },
       offsets: function (c) {
         if (!c.input.offset_pairs) return { na: true };
-        return { ok: c.input.offset_pairs <= c.sys.max_offset_pairs, vars: { pairs: c.input.offset_pairs, max: c.sys.max_offset_pairs } };
+        return { ok: c.input.offset_pairs <= c.sys.max_offset_pairs, vars: { pairs: c.input.offset_pairs, elbows: 2 * c.input.offset_pairs, max: c.sys.max_offset_pairs } };
       },
       height_max: function (c) {
         return { ok: c.input.height_mm <= c.sys.max_height_mm, vars: { max_h: c.sys.max_height_mm, height: c.input.height_mm } };
@@ -420,6 +458,11 @@
       var pairs = Number(inp.offset_pairs);
       if (!(Number.isInteger(pairs) && pairs >= 0)) throw new Error('Offset pairs must be a whole number from 0');
       ['outlet_mm', 'height_mm', 'offset_pairs', 'shaft_mm'].forEach(function (k) { inp[k] = Math.round(Number(inp[k])); });
+      var given = function (v) { return v !== undefined && v !== null && v !== ''; };
+      // the existing channel: rectangular or square (width and depth; no depth means square) or round (one diameter)
+      inp.shaft_shape = given(inp.shaft_shape) ? inp.shaft_shape : 'rect';
+      var depth = Math.round(Number(inp.shaft_depth_mm));
+      inp.shaft_depth_mm = inp.shaft_shape === 'round' || !given(inp.shaft_depth_mm) ? inp.shaft_mm : depth;
       if (!byId(rules.appliances, inp.appliance)) throw new Error('Unknown appliance: ' + inp.appliance);
       if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
@@ -427,7 +470,11 @@
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(isFinite(inp.outlet_mm) && inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
-      if (inp.task === 'retrofit_liner' && !(inp.shaft_mm >= params.min_shaft_mm && inp.shaft_mm <= params.max_shaft_mm)) throw new Error('The shaft must be ' + params.min_shaft_mm + ' to ' + params.max_shaft_mm + ' mm wide');
+      if (inp.task === 'retrofit_liner') {
+        if (inp.shaft_shape !== 'rect' && inp.shaft_shape !== 'round') throw new Error('Unknown shaft shape: ' + inp.shaft_shape);
+        if (!(inp.shaft_mm >= params.min_shaft_mm && inp.shaft_mm <= params.max_shaft_mm)) throw new Error('The shaft must be ' + params.min_shaft_mm + ' to ' + params.max_shaft_mm + ' mm wide');
+        if (!(inp.shaft_depth_mm >= params.min_shaft_mm && inp.shaft_depth_mm <= params.max_shaft_mm)) throw new Error('The shaft depth must be ' + params.min_shaft_mm + ' to ' + params.max_shaft_mm + ' mm');
+      }
       if (!(isFinite(inp.height_mm) && inp.height_mm >= params.min_height_floor_mm)) throw new Error('Height must be at least ' + params.min_height_floor_mm + ' mm');
       inp.roof_issue = null;
       inp.roof = normalizeRoof(inp.roof, inp);
@@ -436,7 +483,6 @@
       var pitch = inp.roof_pitch_deg;
       if (inp.roof && inp.roof.kind === 'flat' && (pitch === undefined || pitch === null || pitch === '')) pitch = 0;
       var gap = inp.wall_gap_mm;
-      var given = function (v) { return v !== undefined && v !== null && v !== ''; };
       inp.pitch_assumed = !given(pitch);
       inp.pitch_deg = params.default_roof_pitch_deg;
       if (given(pitch)) {
@@ -460,6 +506,15 @@
         if (isFinite(rn) && Math.round(rn) >= 0 && Math.round(rn) <= params.max_run_mm) inp.run_mm = Math.round(rn);
         else { inp.run_assumed = true; if (inp.connection === 'back') inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
       }
+      // the flue diameter is chosen by the person or, without a choice, the smallest allowed size is taken
+      var flue = inp.flue_mm;
+      inp.flue_mm = null;
+      if (given(flue)) {
+        var fr = flueRange(byId(rules.appliances, inp.appliance), inp.outlet_mm);
+        var fn = Math.round(Number(flue));
+        if (isFinite(Number(flue)) && fn >= fr.lower && fn <= fr.max) inp.flue_mm = fn;
+        else inp.variant_issues.push(msg('flue_invalid', { value: flue, outlet: inp.outlet_mm, lower: fr.lower, max: fr.max }));
+      }
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;
       if (given(gap)) {
@@ -476,7 +531,9 @@
       rules.rules.forEach(function (rule) {
         var res = KINDS[rule.kind](ctx);
         if (res.na) return;
-        var text = fill(res.ok ? rule.pass : rule.fail, res.vars);
+        // a rule can have a text of its own for a variant of the case, such as pass_chosen
+        var key = (res.ok ? 'pass' : 'fail') + (res.variant ? '_' + res.variant : '');
+        var text = fill(rule[key] !== undefined ? rule[key] : (res.ok ? rule.pass : rule.fail), res.vars);
         if (!res.ok && rule.level) { warnings.push({ id: rule.id, label: rule.label, text: text, level: rule.level, status: rule.status }); return; }
         if (res.ok) { if (text) passed.push({ id: rule.id, label: rule.label, text: text }); }
         else { ctx.failed++; failed.push({ id: rule.id, label: rule.label, text: text }); }
@@ -544,6 +601,8 @@
     return {
       recommend: recommend,
       buildKit: buildKit,
+      flueOptions: flueOptions,
+      flueRange: flueRange,
       systems: systems,
       rules: rules,
       appliances: rules.appliances

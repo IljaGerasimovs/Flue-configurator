@@ -252,15 +252,17 @@
       "label": "Diameter",
       "pass": "Ø{diameter} mm fits: outlet Ø{outlet} mm, smallest allowed flue Ø{minimum} mm.",
       "fail": "No diameter from Ø{lower} to Ø{max} mm (outlet Ø{outlet} mm, smallest allowed flue Ø{minimum} mm). Next size up: {nearest}.",
+      "pass_chosen": "Ø{diameter} mm, the size you chose: outlet Ø{outlet} mm, smallest allowed flue Ø{minimum} mm.",
+      "fail_chosen": "Not made in Ø{chosen} mm. Within Ø{lower} to Ø{max} mm this system comes in: {available}.",
       "status": "sourced",
-      "source": "LBN 231-15 point 40 (minimum diameter); the 30 mm step-up is a design choice"
+      "source": "LBN 231-15 point 40 (minimum diameter); the 30 mm step-up is a design choice. Without a choice by the user, the smallest allowed size is used"
     },
     {
       "id": "R09",
       "kind": "shaft_fit",
       "label": "Fit in the existing shaft",
-      "pass": "Fits the {shaft} mm shaft: Ø{diameter} + {extra} mm casing + {clearance} mm clearance = {need} mm.",
-      "fail": "Does not fit the {shaft} mm shaft. It needs {need} mm: Ø{diameter} + {extra} mm casing + {clearance} mm clearance.",
+      "pass": "Fits the existing shaft ({channel}): Ø{diameter} + {extra} mm casing + {clearance} mm clearance = {need} mm, and the narrowest inside size is {side} mm.",
+      "fail": "Does not fit the existing shaft ({channel}): it needs {need} mm (Ø{diameter} + {extra} mm casing + {clearance} mm clearance), and the narrowest inside size is {side} mm.",
       "status": "assumption",
       "source": "Casing and clearance values are estimates"
     },
@@ -268,8 +270,8 @@
       "id": "R10",
       "kind": "offsets",
       "label": "Offsets",
-      "pass": "Supports your offset ({pairs} elbow pair(s), maximum {max}).",
-      "fail": "You asked for {pairs} elbow pair(s). The maximum is {max}.",
+      "pass": "Allows your {pairs} offset(s) ({elbows} elbows at 45°). Maximum: {max}.",
+      "fail": "You asked for {pairs} offset(s) ({elbows} elbows at 45°). This system allows at most {max}.",
       "status": "sourced",
       "source": "Schiedel ICS manual: at most four changes of direction of 45 degrees"
     },
@@ -397,7 +399,7 @@
     "oil": "oil"
   },
   "messages": {
-    "offset_note": "Offset: {pairs} pair(s) of elbows",
+    "offset_note": "{pairs} offset(s), two 45° elbows each",
     "drain_note": "Condensate drain for the condensing boiler",
     "lower_support_note": "Lower support bracket, because {why}",
     "lower_why_tall": "the liner is taller than {mm} mm",
@@ -447,7 +449,11 @@
     "clamp_note": "The set holds the clamp and the plate at the top of the chimney. The liner hangs from it, and it carries the weight of the whole liner.",
     "hatch_clearance_note": "Point 54.3 of LBN 231-15 asks 200 mm between combustible structures and cleaning hatches and other elements, for appliances up to 120 kW in all. The appliance power is not asked here and the distance is not checked. Look at every hatch, including any built into the base element.",
     "min_height_grate_note": "Point 63 of LBN 231-15 measures the 5 m from the ash-pit grate. This form measures from the appliance outlet, so it is the more careful of the two.",
-    "run_not_in_catalog": "The pipe between the appliance and the chimney is a connecting pipe. The catalog has no connecting pipe for this system, so it is not in the parts list and its length is not used."
+    "run_not_in_catalog": "The pipe between the appliance and the chimney is a connecting pipe. The catalog has no connecting pipe for this system, so it is not in the parts list and its length is not used.",
+    "channel_rect": "{w} × {d} mm",
+    "channel_square": "square, {w} mm",
+    "channel_round": "round, Ø{d} mm",
+    "flue_invalid": "The chimney diameter Ø{value} mm is not possible here: with an outlet of Ø{outlet} mm it can be Ø{lower} to Ø{max} mm. The smallest size that fits was used."
   },
   "part_types": {
     "START": "appliance adapter",

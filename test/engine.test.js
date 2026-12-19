@@ -727,3 +727,114 @@ test('a catalog row whose part_type or system_id is a built-in property name doe
     assert.doesNotThrow(() => e.recommend(base), name);
   });
 });
+
+// ---- the flue diameter can be chosen ----------------------------------------------------------------
+
+test('without a choice the smallest allowed flue diameter is used, as before', () => {
+  const r = engine().recommend(base);
+  assert.equal(r.input.flue_mm, null);
+  assert.equal(r.compatible.find((c) => c.system.id === 'twin-316').diameter, 150);
+  assert.ok(r.compatible.find((c) => c.system.id === 'twin-316').why.some((w) => /Ø150 mm fits/.test(w.text)));
+});
+
+test('a chosen diameter is used exactly, and a system that is not made in it is ruled out with the sizes it has', () => {
+  const e = engine();
+  const r = e.recommend({ ...base, flue_mm: 180 });
+  assert.equal(r.input.flue_mm, 180);
+  r.compatible.forEach((c) => assert.equal(c.diameter, 180));
+  assert.ok(ids(r).includes('twin-316'));
+  assert.ok(r.compatible.find((c) => c.system.id === 'twin-316').why.some((w) => /Ø180 mm, the size you chose/.test(w.text)));
+  // the ceramic system has a Ø160 and a Ø180: a choice of Ø160 leaves out twin-316, which has no Ø160
+  const r160 = e.recommend({ ...base, flue_mm: 160 });
+  assert.deepEqual(ids(r160), ['ceramic']);
+  const why = r160.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R08');
+  assert.match(why.text, /Not made in Ø160 mm/);
+  assert.match(why.text, /Ø150 mm, Ø180 mm/);
+});
+
+test('a chosen diameter outside what the form allows is ignored with a note, and the automatic choice is used', () => {
+  const e = engine();
+  [140, 190, 0, -150, 'wide'].forEach((v) => {
+    const r = e.recommend({ ...base, flue_mm: v });
+    assert.equal(r.input.flue_mm, null, String(v));
+    assert.ok(r.input_issues.some((i) => /not possible here/.test(i.message)), String(v));
+    assert.equal(r.compatible.find((c) => c.system.id === 'twin-316').diameter, 150);
+  });
+  // empty values mean "no choice" and say nothing
+  [undefined, null, ''].forEach((v) => assert.equal(e.recommend({ ...base, flue_mm: v }).input_issues.length, 0));
+});
+
+test('the sizes offered for choice are the sizes of all systems inside the allowed range', () => {
+  const e = engine();
+  assert.deepEqual(e.flueOptions('wood_stove', 150).map((o) => o.mm), [150, 155, 160, 180]);
+  assert.deepEqual(e.flueOptions('wood_stove', 150).find((o) => o.mm === 160).systems, ['ceramic']);
+  // never narrower than the legal minimum of the appliance, never more than 30 mm wider than the outlet
+  assert.deepEqual(e.flueOptions('open_fireplace', 200).map((o) => o.mm).filter((d) => d < 200 || d > 230), []);
+  assert.deepEqual(e.flueOptions('nothing', 150), []);
+  assert.deepEqual(e.flueOptions('wood_stove', 'x'), []);
+});
+
+test('a chosen diameter decides the fit in the existing shaft', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner', shaft_mm: 185 };
+  assert.ok(ids(e.recommend(retro)).includes('liner-316'));
+  const wide = e.recommend({ ...retro, flue_mm: 180 });
+  assert.ok(!ids(wide).includes('liner-316'));
+  assert.ok(rejectedIds(wide, 'liner-316').includes('R09'));
+});
+
+// ---- the existing channel: rectangular, square or round ---------------------------------------------
+
+test('a rectangular channel is judged by its narrower side, in either order', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner' };
+  assert.ok(ids(e.recommend({ ...retro, shaft_mm: 300, shaft_depth_mm: 260 })).includes('twin-316'));
+  const narrow = e.recommend({ ...retro, shaft_mm: 400, shaft_depth_mm: 150 });
+  assert.ok(!ids(narrow).includes('twin-316'));
+  assert.ok(rejectedIds(narrow, 'twin-316').includes('R09'));
+  assert.deepEqual(ids(e.recommend({ ...retro, shaft_mm: 150, shaft_depth_mm: 400 })), ids(narrow));
+  const text = narrow.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R09').text;
+  assert.match(text, /400 × 150 mm/);
+  assert.match(text, /narrowest inside size is 150 mm/);
+});
+
+test('no depth means a square channel, and a round one takes its diameter and ignores any depth', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner' };
+  const square = e.recommend({ ...retro, shaft_mm: 200 });
+  assert.equal(square.input.shaft_depth_mm, 200);
+  assert.match(square.compatible.find((c) => c.system.id === 'liner-316').why.find((w) => w.id === 'R09').text, /square, 200 mm/);
+  const round = e.recommend({ ...retro, shaft_mm: 200, shaft_shape: 'round', shaft_depth_mm: 100 });
+  assert.equal(round.input.shaft_depth_mm, 200);
+  assert.deepEqual(ids(round), ids(square));
+  assert.match(round.compatible.find((c) => c.system.id === 'liner-316').why.find((w) => w.id === 'R09').text, /round, Ø200 mm/);
+});
+
+test('the depth of the channel is checked like its width, for a liner only', () => {
+  const e = engine();
+  const retro = { ...base, task: 'retrofit_liner', shaft_mm: 200 };
+  [0, 79, 601, NaN, 'deep'].forEach((v) => assert.throws(() => e.recommend({ ...retro, shaft_depth_mm: v }), /shaft depth must be 80 to 600/, String(v)));
+  assert.doesNotThrow(() => e.recommend({ ...retro, shaft_depth_mm: 80 }));
+  assert.doesNotThrow(() => e.recommend({ ...retro, shaft_depth_mm: 600 }));
+  // a round channel has no depth, and a new build does not use the channel
+  assert.doesNotThrow(() => e.recommend({ ...retro, shaft_shape: 'round', shaft_depth_mm: 5 }));
+  assert.doesNotThrow(() => e.recommend({ ...base, shaft_depth_mm: 5 }));
+  assert.throws(() => e.recommend({ ...retro, shaft_shape: 'oval' }), /Unknown shaft shape: oval/);
+  assert.doesNotThrow(() => e.recommend({ ...base, shaft_shape: 'oval' }));
+});
+
+// ---- offsets are counted in offsets, and each is two elbows -------------------------------------------
+
+test('an offset is two 45 degree elbows: the parts list, the rule text and the note say so', () => {
+  const e = engine();
+  [1, 2].forEach((n) => {
+    const r = e.recommend({ ...base, offset_pairs: n });
+    const k = r.compatible.find((c) => c.system.id === 'twin-316');
+    const elbows = k.kit.lines.find((l) => l.part_type === 'ELBOW45');
+    assert.equal(elbows.qty, 2 * n);
+    assert.match(elbows.note, new RegExp(`^${n} offset\\(s\\), two 45° elbows each`));
+    assert.match(k.why.find((w) => w.id === 'R10').text, new RegExp(`${n} offset\\(s\\) \\(${2 * n} elbows at 45°\\)`));
+  });
+  const three = e.recommend({ ...base, offset_pairs: 3 });
+  assert.match(three.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R10').text, /3 offset\(s\) \(6 elbows at 45°\).*at most 2/);
+});

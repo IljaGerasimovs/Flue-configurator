@@ -22,19 +22,28 @@
     "q_appliance_hint": "The appliance that makes the smoke or exhaust gas.",
     "q_outlet": "Outlet diameter on the appliance",
     "q_outlet_hint": "The round collar where the flue connects. It is on the nameplate or in the manual. Only common sizes for this appliance are listed.",
+    "q_flue": "Chimney diameter",
+    "q_flue_hint": "Automatic takes the smallest size that suits the outlet. You can choose a larger one, up to {n} mm wider than the outlet, never a narrower one. A system that is not made in that size is ruled out.",
+    "flue_auto": "Automatic (smallest that fits)",
     "q_task": "What is the job?",
     "q_location": "Where does the flue run?",
-    "q_location_retro": "A liner always goes inside the existing chimney.",
-    "q_shaft": "Inside size of the existing chimney",
-    "q_shaft_hint": "The smallest width of the empty channel, measured inside the brick.",
+    "q_location_retro": "The new flue goes inside the existing chimney.",
+    "q_shaft": "Inside size of the existing chimney channel",
+    "q_shaft_hint": "Measure the empty channel inside the brick. Many are rectangular or square, and then the smaller side decides.",
+    "shaft_shape": "Shape of the channel",
+    "shaft_shape_rect": "Rectangular or square",
+    "shaft_shape_round": "Round",
+    "shaft_width": "Width",
+    "shaft_depth": "Depth",
+    "shaft_diameter": "Diameter",
     "q_height": "How tall must the flue be?",
     "q_height_hint": "Measure from the appliance outlet to the top of the cap, in metres.",
     "q_height_help": "Not sure? A rough guide: one storey about 5 m, two storeys about 8 m, three storeys about 11 m.",
-    "q_offsets": "Does the flue have to jog sideways?",
-    "q_offsets_hint": "A jog (offset) is made with two elbows. Straight is simpler and cheaper.",
-    "offsets_0": "No, straight up",
-    "offsets_1": "Once (2 elbows)",
-    "offsets_2": "Twice (4 elbows)",
+    "q_offsets": "How many sideways offsets does the route need?",
+    "q_offsets_hint": "One offset is made with two 45° elbows. A straight vertical flue is simpler and usually cheaper.",
+    "offsets_0": "None, straight up",
+    "offsets_1": "1 offset (2 elbows at 45°)",
+    "offsets_2": "2 offsets (4 elbows at 45°)",
     "q_priority": "What matters most to you?",
     "unit_m": "m",
     "unit_mm": "mm",
@@ -75,7 +84,7 @@
       },
       {
         "t": "Shaft",
-        "d": "The empty vertical channel of an existing chimney."
+        "d": "The empty vertical channel of an existing chimney. Many are rectangular or square, some are round."
       },
       {
         "t": "Offset",
@@ -119,22 +128,22 @@
     "check_before": "Check before you rely on this",
     "install": "Installation",
     "trade_offs": "Trade-offs",
-    "clear_none": "The manufacturer declares no clearance to combustible material.",
+    "clear_none": "The manufacturer declares a clearance of 0 mm to combustible material.",
     "clear_mm": "The manufacturer declares {n} mm clearance to combustible material.",
-    "support_every": "Support the flue at least every {n} mm. At most {top} mm may stand free at the top.",
+    "support_every": "Keep supports no more than {n} mm apart. At most {top} mm may stand free at the top.",
     "decode_title": "What does {code} mean?",
     "decode_intro": "The code on the label is a short description of what the product can take.",
     "dec_T": "Handles flue gas up to {n} °C.",
     "dec_N": "{code}: natural draught. No fan, the flue is under slight suction.",
     "dec_P": "{code}: can carry exhaust under positive pressure, when a fan pushes it out.",
-    "dec_W": "{code}: wet. Works with condensate and is acid-resistant.",
+    "dec_W": "{code}: wet. Rated to run with condensate. Acid resistance also depends on the V class and the material.",
     "dec_D": "{code}: dry. Not for condensing boilers.",
-    "dec_V": "{code}: corrosion resistance class. A higher number resists harsher condensate and fuels.",
-    "dec_L": "{code}: the wall is metal of grade class {a}, {t} mm thick.",
+    "dec_V": "{code}: corrosion resistance class. V1 covers the lightest duty (gas), V3 the heaviest (solid fuel and high-sulphur oil), Vm is declared by the manufacturer. The class must suit the fuel.",
+    "dec_L": "{code}: the inner tube is metal, material code {a}, wall {t} mm thick.",
     "dec_G": "G: survives a soot fire.",
     "dec_G_mm": "{code}: survives a soot fire. Keep {n} mm from anything that can burn.",
-    "dec_O": "O: not tested for a soot fire, so not for solid fuel.",
-    "dec_O_mm": "{code}: not tested for a soot fire. Keep {n} mm from anything that can burn.",
+    "dec_O": "O: not resistant to a soot fire. Only for appliances that do not need class G.",
+    "dec_O_mm": "{code}: not resistant to a soot fire. Keep {n} mm from anything that can burn.",
     "dec_unknown": "{code}: see the manufacturer's documents.",
     "show_drawing": "Show in the drawing",
     "shown_drawing": "Shown in the drawing",
@@ -158,6 +167,8 @@
     "svg_aria": "{name}, Ø{d} mm, {mm} mm tall",
     "svg_wall": "Wall",
     "svg_roof": "Roof",
+    "svg_roof_pitch": "Roof {n}°",
+    "svg_roof_assumed": "Roof ~{n}°",
     "svg_floor": "Floor",
     "svg_masonry": "Brick chimney",
     "svg_casing": "Concrete casing",
@@ -212,14 +223,14 @@
     "unit_deg": "°",
     "height_needed": "Enter the height of the flue, at least 1 m.",
     "floors": "Floors the flue passes through",
-    "floors_hint": "Count the ceilings between the appliance and the roof. A single storey under the roof is 1. Used for a flue inside the building.",
+    "floors_hint": "Count the floors (ceiling slabs) between the appliance and the roof. A single storey under the roof is 1. Used for a flue inside the building.",
     "unit_floors": "floors",
     "q_connection": "Where does the smoke leave the appliance?",
-    "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up, a collar on the back or side needs a 90° turn at the bottom.",
+    "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up. With a collar on the back or side, the flue joins through a tee at the bottom.",
     "run": "Horizontal pipe from the appliance to the tee",
     "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
     "horizontal_section": "horizontal section",
-    "shaft_needed": "Enter the width of the existing shaft, 80 to 600 mm."
+    "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm."
   },
   "appliances": {
     "wood_stove": {
@@ -246,7 +257,7 @@
       "hint": "There is no chimney yet, or you are building a new one."
     },
     "retrofit_liner": {
-      "hint": "You already have a brick chimney and want a steel or plastic tube fitted inside it."
+      "hint": "You already have a brick chimney. The new flue is fitted inside its channel, as a liner or as another system that fits in it."
     }
   },
   "locations": {
@@ -297,7 +308,7 @@
       "hint": "The flue goes straight up from the appliance."
     },
     "back": {
-      "hint": "The flue turns up through a tee at the bottom. For wood and coal the same tee is the cleaning access."
+      "hint": "The flue turns up through a tee at the bottom. The hatch on the tee is also the cleaning access."
     }
   }
 }

@@ -105,6 +105,10 @@ main { max-width: 1560px; margin: 0 auto; padding: 18px 16px 8px; }
 .field .step { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font: 700 13px/22px var(--head); text-align: center; }
 .field .hint { color: var(--muted); font-size: 14px; line-height: 1.35; }
 .field select, .field input[type="number"] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.field .sub-lbl { margin-top: 8px; font-weight: 600; font-size: 14px; }
+.dim-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.dim { display: grid; gap: 4px; }
+.dim label { color: var(--muted); font-size: 14px; }
 .unit-wrap { position: relative; }
 .unit-wrap input { padding-right: 44px; }
 .unit-wrap span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }

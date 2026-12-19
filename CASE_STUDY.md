@@ -8,7 +8,7 @@ A chimney is not one product but a kit: a start piece, pipes, brackets, a flashi
 
 ## What I built
 
-- **A rule engine** that takes the installation (appliance, task, outlet diameter, height, offsets, roof, connection) and returns the systems that fit, each with the reasons, and the systems ruled out with the rule that stopped them. 16 rules; each one can explain itself in plain language.
+- **A rule engine** that takes the installation (appliance, task, outlet and flue diameter, height, offsets, existing channel, roof, connection) and returns the systems that fit, each with the reasons, and the systems ruled out with the rule that stopped them. 16 rules; each one can explain itself in plain language.
 - **A bill of materials** per system: the parts, counts and total price, built from the catalog and checked against the target height (within 200 mm, or by less than the shortest pipe where the pipes cannot do better).
 - **A numbered drawing** of the chosen kit that matches the parts list, with the roof, wall brackets, tee and cap.
 - **A catalog check** with 16 rules (empty fields, duplicate SKUs and EANs, EAN-13 check digit, prices, ratings, missing parts for a diameter, gaps and overlaps in variant ranges, duplicate parts, price order). It runs in JavaScript and as SQL views over SQLite, and the two must give identical findings.
@@ -23,8 +23,8 @@ A chimney is not one product but a kit: a start piece, pipes, brackets, a flashi
 
 ## Numbers
 
-474 parts in 6 systems, 16 rules, 16 catalog checks, almost 100 automated tests including a property test over 10,000 random requests, GitHub Actions on every push, a static front end with no framework and no runtime dependencies, built by a script and deployed to GitHub Pages.
+474 parts in 6 systems, 16 rules, 16 catalog checks, an automated test suite, including a property test over 10,000 generated requests, GitHub Actions on every push, a static front end with no framework and no runtime dependencies, built by a script and deployed to GitHub Pages.
 
 ## Honest limits
 
-The catalog is generated. The rules follow the Latvian chimney norm (LBN 231-15) and manufacturer manuals where I found a source and are marked as assumptions where I did not. There is no draft calculation, no elbow geometry and no real product data; the README lists what the model does not do.
+The catalog is generated. The rules follow the Latvian chimney norm (LBN 231-15) and manufacturer manuals where I found a source and are marked as assumptions where I did not. There is no flue-draught calculation, no elbow geometry and no real product data; the README lists what the model does not do.
