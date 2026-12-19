@@ -47,7 +47,7 @@ test('defective catalog: 13 errors, 3 warnings, and the clean view leaves out th
   assert.equal(f.filter((x) => x.severity === 'error').length, 13);
   assert.equal(f.filter((x) => x.severity === 'warning').length, 3);
   const kept = new Set(D.cleanRows(db).map((r) => r.sku));
-  ['TT-BRACKET-150-R50', 'LN-FLASH-100-P20', 'TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000'].forEach((sku) => assert.ok(!kept.has(sku), sku + ' should be left out'));
+  ['TT-BRACKET-150-R50', 'LN-CLAMP-100', 'TT-CAP-130-X', 'PP-BASE-90', 'TT-PIPE-200-10000'].forEach((sku) => assert.ok(!kept.has(sku), sku + ' should be left out'));
   // warnings alone do not remove a row
   assert.ok(kept.has('PP-CAP-100'));
   db.close();
@@ -155,7 +155,7 @@ test('variant ranges: SQL and JavaScript report the same findings for every way 
     (it, get) => { get('TT-FLASH-150-P20').range_min = 25; },
     (it, get) => { get('TT-FLASH-150-P20').range_min = 5; get('TT-FLASH-150-P20').range_max = 20; },
     (it, get) => { get('TT-CAP-150').range_min = 'x'; },
-    (it) => { it.filter((i) => i.system_id === 'liner-316' && i.part_type === 'FLASH').forEach((i) => { i.range_min = null; }); }
+    (it) => { it.filter((i) => i.system_id === 'twin-black' && i.part_type === 'FLASH').forEach((i) => { i.range_min = null; }); }
   ];
   cases.forEach((fn, n) => {
     const catalog = mutate(fn);

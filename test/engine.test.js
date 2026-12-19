@@ -865,10 +865,15 @@ test('PP condensing pipe in an existing chimney: no free-standing fixings, and i
   assert.ok(retro.total < fresh.total);
 });
 
+const catalogHas = (system, type) => load('catalog.json').items.some((i) => i.system_id === system && i.part_type === type);
+
 test('a liner keeps its own kit in an existing chimney, with no masonry note', () => {
   const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
   const liner = r.compatible.find((c) => c.system.id === 'liner-316-p1').kit;
   const types = liner.lines.map((l) => l.part_type);
   ['SUPPORT', 'CLAMP', 'CAP'].forEach((t) => assert.ok(types.includes(t), t));
+  // the existing chimney has its own roof passage, so a liner has no roof flashing, and the catalog has none for it
+  assert.ok(!types.includes('FLASH'));
+  assert.ok(!catalogHas('liner-316', 'FLASH') && catalogHas('twin-316', 'FLASH'));
   assert.ok(!liner.notes.some((n) => /existing masonry chimney.*no wall brackets/.test(n)));
 });

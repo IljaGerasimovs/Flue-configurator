@@ -80,7 +80,8 @@
   /** Part types a system needs for every diameter it offers. */
   function requiredTypes(sys, all) {
     var t = ['START', 'PIPE', 'BASE', 'CAP'];
-    if (sys.locations.indexOf('inside') >= 0) t.push('FLASH');
+    // a liner hangs inside an existing chimney that has its own roof passage, so it has no roof flashing; a top plate and clamp hold it instead
+    if (sys.locations.indexOf('inside') >= 0 && sys.element !== 'liner') t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
     if (sys.side_tee) t.push('TEEH');
     if (sys.max_free_above_roof_mm) t.push('BRACE');

@@ -24,7 +24,7 @@ function open(file) {
 function create(db, systemsFile) {
   db.exec(readSql('schema.sql'));
   const put = {
-    system: db.prepare('INSERT INTO system (id, catalog_system, name, max_flue_temp_c, max_offset_pairs, lower_support_above_mm, max_free_above_roof_mm, crossings, side_tee, top_clamp, condensing_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    system: db.prepare('INSERT INTO system (id, catalog_system, name, max_flue_temp_c, max_offset_pairs, lower_support_above_mm, max_free_above_roof_mm, crossings, side_tee, top_clamp, is_liner, condensing_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     fuel: db.prepare('INSERT INTO system_fuel (system_id, fuel) VALUES (?, ?)'),
     location: db.prepare('INSERT INTO system_location (system_id, location, bracket_spacing_mm) VALUES (?, ?, ?)'),
     diameter: db.prepare('INSERT INTO system_diameter (system_id, diameter_mm) VALUES (?, ?)'),
@@ -39,7 +39,7 @@ function create(db, systemsFile) {
   // owners first, so that a mode can point at its owner
   const ordered = systems.filter((s) => !s.catalog_system).concat(systems.filter((s) => s.catalog_system));
   ordered.forEach((s) => {
-    put.system.run(s.id, s.catalog_system || null, s.name, s.max_flue_temp_c, s.max_offset_pairs || 0, s.lower_support_above_mm || null, s.max_free_above_roof_mm || null, s.crossings ? 1 : 0, s.side_tee ? 1 : 0, s.top_clamp ? 1 : 0, s.condensing_ok ? 1 : 0);
+    put.system.run(s.id, s.catalog_system || null, s.name, s.max_flue_temp_c, s.max_offset_pairs || 0, s.lower_support_above_mm || null, s.max_free_above_roof_mm || null, s.crossings ? 1 : 0, s.side_tee ? 1 : 0, s.top_clamp ? 1 : 0, s.element === 'liner' ? 1 : 0, s.condensing_ok ? 1 : 0);
     s.fuels.forEach((f) => put.fuel.run(s.id, f));
     s.locations.forEach((loc) => put.location.run(s.id, loc, s.bracket_spacing_mm && s.bracket_spacing_mm[loc] ? s.bracket_spacing_mm[loc] : null));
     if (!s.catalog_system) {

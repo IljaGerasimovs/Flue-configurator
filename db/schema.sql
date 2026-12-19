@@ -18,6 +18,7 @@ CREATE TABLE system (
   side_tee INTEGER NOT NULL DEFAULT 0,                    -- 1: a tee joins an appliance outlet at the back or side to the flue
   crossings INTEGER NOT NULL DEFAULT 0,                  -- 1: needs plates where it crosses a wall or floor, and rafter and joist supports and a rain collar inside
   top_clamp INTEGER NOT NULL DEFAULT 0,                  -- 1: hung from a clamp plate at the top, which is its own part
+  is_liner INTEGER NOT NULL DEFAULT 0,                   -- 1: a liner in an existing chimney, which has its own roof passage, so no roof flashing
   max_free_above_roof_mm INTEGER,                       -- NULL: no rigid roof brace kit; else needed above this height over the roof
   condensing_ok          INTEGER NOT NULL CHECK (condensing_ok IN (0, 1))
 );

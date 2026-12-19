@@ -173,7 +173,8 @@
       // a single-wall pipe inside an existing masonry chimney (not a liner, which has its own kit) is carried by the masonry: the brick passes the
       // floors and the roof and holds the pipe, so there are no wall brackets, plates, joist supports, rain collar, roof brace or flashing
       var inMasonry = !!o.in_existing_chimney && sys.element !== 'liner';
-      var flash = o.location === 'inside' && !inMasonry ? oneVariant('FLASH', o.pitch_deg) : null;
+      // a liner has no flashing either: the existing chimney has its own roof passage, and the top clamp and plate hold the liner
+      var flash = o.location === 'inside' && !inMasonry && sys.element !== 'liner' ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
       var drain = o.condensing ? one('DRAIN') : null;
       var clamp = sys.top_clamp ? one('CLAMP') : null;
