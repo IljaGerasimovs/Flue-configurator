@@ -447,6 +447,7 @@
     "inspect_offsets_note": "The offsets need cleaning access above the tee, so a second inspection tee is added.",
     "min_height_solid_lv": "Latvian rule LBN 231-15 point 63 asks for a total height of at least {min} mm from the ash-pit grate to the outlet, and names no exception for {short}. The point measures from the grate and this form from the appliance outlet, so the two numbers differ a little. Ask the stove maker and the fire service (VUGD).",
     "clamp_note": "The set holds the clamp and the plate at the top of the chimney. The liner hangs from it, and it carries the weight of the whole liner.",
+    "in_masonry_note": "The pipe stands inside the existing masonry chimney, which carries it and passes the floors and the roof. So the set has no wall brackets, plates, joist supports, rain collar or roof flashing.",
     "hatch_clearance_note": "Point 54.3 of LBN 231-15 asks 200 mm between combustible structures and cleaning hatches and other elements, for appliances up to 120 kW in all. The appliance power is not asked here and the distance is not checked. Look at every hatch, including any built into the base element.",
     "min_height_grate_note": "Point 63 of LBN 231-15 measures the 5 m from the ash-pit grate. This form measures from the appliance outlet, so it is the more careful of the two.",
     "run_not_in_catalog": "The pipe between the appliance and the chimney is a connecting pipe. The catalog has no connecting pipe for this system, so it is not in the parts list and its length is not used.",

@@ -846,3 +846,29 @@ test('an offset is two 45 degree elbows: the parts list, the rule text and the n
   const three = e.recommend({ ...base, offset_pairs: 3 });
   assert.match(three.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R10').text, /3 offset\(s\) \(6 elbows at 45°\).*at most 2/);
 });
+
+// ---- a single-wall pipe in an existing masonry chimney is carried by the masonry ---------------------------
+
+test('PP condensing pipe in an existing chimney: no free-standing fixings, and it says why', () => {
+  const e = engine();
+  const gas = { ...base, appliance: 'gas_condensing', outlet_mm: 80, shaft_mm: 150, height_mm: 4000 };
+  const kit = (input) => e.recommend(input).compatible.find((c) => c.system.id === 'pp-condens').kit;
+  const types = (k) => k.lines.map((l) => l.part_type);
+  const retro = kit({ ...gas, task: 'retrofit_liner' });
+  ['BRACKET', 'PLATE', 'JOIST', 'COLLAR', 'BRACE', 'FLASH'].forEach((t) => assert.ok(!types(retro).includes(t), t));
+  ['START', 'PIPE', 'DRAIN', 'BASE', 'CAP'].forEach((t) => assert.ok(types(retro).includes(t), t));
+  assert.ok(retro.notes.some((n) => /existing masonry chimney.*no wall brackets/.test(n)));
+  // a new build keeps the free-standing set
+  const fresh = kit({ ...gas, task: 'new_build' });
+  ['BRACKET', 'PLATE', 'JOIST', 'COLLAR', 'FLASH'].forEach((t) => assert.ok(types(fresh).includes(t), t));
+  assert.ok(!fresh.notes.some((n) => /existing masonry chimney/.test(n)));
+  assert.ok(retro.total < fresh.total);
+});
+
+test('a liner keeps its own kit in an existing chimney, with no masonry note', () => {
+  const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 4000 });
+  const liner = r.compatible.find((c) => c.system.id === 'liner-316-p1').kit;
+  const types = liner.lines.map((l) => l.part_type);
+  ['SUPPORT', 'CLAMP', 'CAP'].forEach((t) => assert.ok(types.includes(t), t));
+  assert.ok(!liner.notes.some((n) => /existing masonry chimney.*no wall brackets/.test(n)));
+});

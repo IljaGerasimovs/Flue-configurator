@@ -170,11 +170,14 @@
       var start = connectTee || one('START');
       var cap = one('CAP');
       var base = one('BASE');
-      var flash = o.location === 'inside' ? oneVariant('FLASH', o.pitch_deg) : null;
+      // a single-wall pipe inside an existing masonry chimney (not a liner, which has its own kit) is carried by the masonry: the brick passes the
+      // floors and the roof and holds the pipe, so there are no wall brackets, plates, joist supports, rain collar, roof brace or flashing
+      var inMasonry = !!o.in_existing_chimney && sys.element !== 'liner';
+      var flash = o.location === 'inside' && !inMasonry ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
       var drain = o.condensing ? one('DRAIN') : null;
       var clamp = sys.top_clamp ? one('CLAMP') : null;
-      var bracketSpacing = sys.bracket_spacing_mm ? sys.bracket_spacing_mm[o.location] : null;
+      var bracketSpacing = sys.bracket_spacing_mm && !inMasonry ? sys.bracket_spacing_mm[o.location] : null;
       var bracket = null;
 
       var pipeItems = sys.pipe_lengths_mm.map(function (len) {
@@ -261,7 +264,7 @@
       }
       // a rigid roof brace kit when too much of the flue stands free above the roof
       var braceNote = null, assumedFloors = false;
-      if (sys.max_free_above_roof_mm) {
+      if (sys.max_free_above_roof_mm && !inMasonry) {
         if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined) {
           var free = achieved - o.roof_surface_mm;
           if (free > sys.max_free_above_roof_mm) {
@@ -274,7 +277,7 @@
         }
       }
       // where the flue crosses floors, the roof or a wall
-      if (sys.crossings) {
+      if (sys.crossings && !inMasonry) {
         var plate = one('PLATE');
         if (o.location === 'inside') {
           var joist = one('JOIST'), collar = one('COLLAR');
@@ -307,6 +310,7 @@
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
       }
+      if (inMasonry) notes.push(msg('in_masonry_note', {}));
       if (o.offset_pairs > 0) {
         notes.push(msg('elbow_note', {}));
       }
@@ -430,7 +434,8 @@
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
-          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed,
+          in_existing_chimney: c.input.task === 'retrofit_liner'
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
       }

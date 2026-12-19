@@ -6,6 +6,10 @@ A small rule-based configurator that picks a chimney (flue) system for a given a
 
 ![The configurator: the form, the systems that fit with the reasons, and the numbered drawing of the kit](docs/img/configurator.png)
 
+Two other cases the drawing handles: a single-wall PP pipe lined into an existing brick chimney, and a twin-wall flue with two offsets.
+
+![Two drawings: a PP condensing pipe inside a brick chimney, and a twin-wall flue with two offsets of two 45° elbows each](docs/img/drawing-cases.png)
+
 The catalog check tab, here with the optional test catalog: 13 errors and 3 warnings found in 478 rows.
 
 ![The catalog check with 16 planted defects: a table of findings and the list of the 16 checks](docs/img/catalog-check.png)
@@ -35,7 +39,7 @@ This project asks the same question, *which flue system fits?*, as a data proble
    - **Basic set:** adapter, pipes, elbows (two for each offset), wall brackets (chosen by the gap to the wall), roof flashing (chosen by roof pitch) and rain cap.
    - **By system:** a condensate drain for a condensing boiler; for a liner, a top clamp and plate set (it hangs from it) and a lower support bracket when it is taller than 15 m.
    - **Back or side outlet:** a tee with a rear cleaning hatch takes the place of the appliance adapter. Its height counts in the flue height. It is the cleaning access whatever the fuel, because a flue that turns through a tee is not a short straight one. The horizontal pipe from the appliance to the tee is 500 mm if not given and at most 2000 mm, and a note says how much higher the tee connection must stand for the 20 mm per metre slope.
-   - **Floors and roof:** inside, a rain collar, a rafter and joist support at each ceiling and one at the roof, and a square plate at each ceiling; on the facade, one plate at the wall. A rigid roof brace kit when more than 1500 mm of a twin-wall or polypropylene flue stands free above a roof you entered (without a roof, a note says it may be needed).
+   - **Floors and roof:** inside, a rain collar, a rafter and joist support at each ceiling and one at the roof, and a square plate at each ceiling; on the facade, one plate at the wall. A rigid roof brace kit when more than 1500 mm of a twin-wall or polypropylene flue stands free above a roof you entered (without a roof, a note says it may be needed). A single-wall pipe fitted in an existing masonry chimney gets none of these fixings, because the masonry carries it and passes the floors and the roof; a liner has its own set (lower support, top clamp and plate).
    - **Cleaning access:** an inspection tee for a flue taller than 7 m or with offsets, whatever the fuel, because point 53 of the Latvian norm names none. Where the foot already has a hatch (the hatch tee, or the ceramic base element with its cleanout door), that hatch is the cleaning access, so only offsets add a second one. The inspection tee has a height of its own and takes the place of pipe, so the pipes are picked again for what is left. A note repeats the 200 mm that point 54.3 asks around a hatch, for appliances up to 120 kW in all; the power is not asked and the distance is not calculated.
 4. Matches are ranked by your priority (lowest price, longest life, looks). The first one is drawn next to the form as a numbered section drawing in the style of a manufacturer's installation scheme: floor, wall, the floors the flue passes, the roof at the pitch you entered, brackets, flashing, cap and the base fittings, with a legend that says what each numbered part is and how many are needed. An offset is drawn as two 45° elbows with a diagonal pipe between them, and an appliance with a back or side outlet stands beside the flue, joined to the tee by a pipe drawn at the length of the run. Small parts are drawn larger than their real size, and the drawing says so.
 5. You can download the parts list as CSV, or the whole request as JSON.

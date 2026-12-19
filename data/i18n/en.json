@@ -27,7 +27,7 @@
     "flue_auto": "Automatic (smallest that fits)",
     "q_task": "What is the job?",
     "q_location": "Where does the flue run?",
-    "q_location_retro": "The new flue goes inside the existing chimney.",
+    "q_location_retro": "A single-wall pipe (liner) is installed inside the existing masonry chimney.",
     "q_shaft": "Inside size of the existing chimney channel",
     "q_shaft_hint": "Measure the empty channel inside the brick. Many are rectangular or square, and then the smaller side decides.",
     "shaft_shape": "Shape of the channel",

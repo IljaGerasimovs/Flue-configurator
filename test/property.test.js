@@ -137,9 +137,13 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(inRange(l, res.input.gap_mm), 'bracket holds the gap: ' + where));
       kit.lines.filter((l) => l.part_type !== 'FLASH' && l.part_type !== 'BRACKET').forEach((l) => assert.equal(l.variant, undefined, 'only flashings and brackets have variants: ' + where));
 
+      // a single-wall pipe in an existing masonry chimney is carried by the masonry: no brackets, plates, supports, collar, brace or flashing
+      const inMasonry = res.input.task === 'retrofit_liner' && sys.element !== 'liner';
+      if (inMasonry) ['BRACKET', 'PLATE', 'JOIST', 'COLLAR', 'BRACE', 'FLASH'].forEach((t) => assert.ok(!kit.lines.some((l) => l.part_type === t), `no ${t} in an existing chimney: ` + where));
+
       // the rigid roof brace kit is in the list exactly when the flue stands too far above a known roof
       const hasBrace = kit.lines.some((l) => l.part_type === 'BRACE');
-      const mustBrace = !!(res.input.roof && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
+      const mustBrace = !inMasonry && !!(res.input.roof && sys.max_free_above_roof_mm && kit.achieved_mm - res.input.roof.surface_height_mm > sys.max_free_above_roof_mm);
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
 
       // an outlet at the back or side is joined by exactly one tee, and for solid fuel that tee is the cleaning access
@@ -170,7 +174,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
 
       // plates and supports where the flue crosses floors and walls
       const qty = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
-      if (sys.crossings && res.input.location === 'inside') {
+      if (inMasonry) {
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [0, 0, 0], 'existing chimney, no crossings: ' + where);
+      } else if (sys.crossings && res.input.location === 'inside') {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [res.input.floors, res.input.floors + 1, 1], 'inside crossings: ' + where);
       } else if (sys.crossings) {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [1, 0, 0], 'outside crossings: ' + where);
