@@ -18,7 +18,7 @@
       "designation": "T600 N1 D V3 L50050 G75",
       "finish": "Brushed steel",
       "material": "AISI 316L inner / AISI 304 outer, 25 mm mineral wool",
-      "tasks": ["new_build", "retrofit_liner"],
+      "tasks": ["new_build"],
       "locations": ["inside", "outside"],
       "fuels": ["solid", "gas", "oil"],
       "condensing_ok": false,

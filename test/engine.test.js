@@ -40,13 +40,21 @@ test('wood stove, new build: twin and ceramic qualify, the rest are rejected wit
   assert.ok(rejectedIds(r, 'pp-condens').includes('R03'));
 });
 
-test('retrofit: the shaft size decides which systems fit', () => {
+test('retrofit: the shaft size decides whether the liner fits', () => {
   const e = engine();
-  const tight = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 });
-  assert.deepEqual(ids(tight), ['liner-316']);
-  assert.ok(rejectedIds(tight, 'twin-316').includes('R09'));
-  const roomy = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 220 });
-  assert.deepEqual(ids(roomy).sort(), ['liner-316', 'twin-316']);
+  const roomy = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 200 });
+  assert.deepEqual(ids(roomy), ['liner-316']);
+  const tight = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 155 });
+  assert.deepEqual(ids(tight), []);
+  assert.ok(rejectedIds(tight, 'liner-316').includes('R09'));
+});
+
+test('retrofit: insulated twin-wall systems are for new flues only, however wide the shaft', () => {
+  const e = engine();
+  const r = e.recommend({ ...base, task: 'retrofit_liner', shaft_mm: 600 });
+  assert.ok(!ids(r).includes('twin-316'));
+  assert.ok(rejectedIds(r, 'twin-316').includes('R01'));
+  assert.ok(ids(e.recommend({ ...base, task: 'new_build' })).includes('twin-316'));
 });
 
 test('retrofit forces the location inside', () => {
@@ -788,12 +796,12 @@ test('a chosen diameter decides the fit in the existing shaft', () => {
 test('a rectangular channel is judged by its narrower side, in either order', () => {
   const e = engine();
   const retro = { ...base, task: 'retrofit_liner' };
-  assert.ok(ids(e.recommend({ ...retro, shaft_mm: 300, shaft_depth_mm: 260 })).includes('twin-316'));
+  assert.ok(ids(e.recommend({ ...retro, shaft_mm: 300, shaft_depth_mm: 260 })).includes('liner-316'));
   const narrow = e.recommend({ ...retro, shaft_mm: 400, shaft_depth_mm: 150 });
-  assert.ok(!ids(narrow).includes('twin-316'));
-  assert.ok(rejectedIds(narrow, 'twin-316').includes('R09'));
+  assert.ok(!ids(narrow).includes('liner-316'));
+  assert.ok(rejectedIds(narrow, 'liner-316').includes('R09'));
   assert.deepEqual(ids(e.recommend({ ...retro, shaft_mm: 150, shaft_depth_mm: 400 })), ids(narrow));
-  const text = narrow.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R09').text;
+  const text = narrow.rejected.find((x) => x.system.id === 'liner-316').reasons.find((q) => q.id === 'R09').text;
   assert.match(text, /400 × 150 mm/);
   assert.match(text, /narrowest inside size is 150 mm/);
 });
@@ -833,7 +841,7 @@ test('an offset is two 45 degree elbows: the parts list, the rule text and the n
     const elbows = k.kit.lines.find((l) => l.part_type === 'ELBOW45');
     assert.equal(elbows.qty, 2 * n);
     assert.match(elbows.note, new RegExp(`^${n} offset\\(s\\), two 45° elbows each`));
-    assert.match(k.why.find((w) => w.id === 'R10').text, new RegExp(`${n} offset\\(s\\) \\(${2 * n} elbows at 45°\\)`));
+    assert.match(k.why.find((w) => w.id === 'R10').text, new RegExp(`fine: ${n} \\(${2 * n} elbows at 45°\\)`));
   });
   const three = e.recommend({ ...base, offset_pairs: 3 });
   assert.match(three.rejected.find((x) => x.system.id === 'twin-316').reasons.find((q) => q.id === 'R10').text, /3 offset\(s\) \(6 elbows at 45°\).*at most 2/);

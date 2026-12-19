@@ -25,8 +25,8 @@
     },
     {
       "id": "retrofit_liner",
-      "label": "Fitting inside an existing masonry chimney",
-      "short": "fitting inside an existing chimney"
+      "label": "Lining an existing masonry chimney",
+      "short": "lining an existing chimney"
     }
   ],
   "locations": [
@@ -270,7 +270,7 @@
       "id": "R10",
       "kind": "offsets",
       "label": "Offsets",
-      "pass": "Allows your {pairs} offset(s) ({elbows} elbows at 45°). Maximum: {max}.",
+      "pass": "The number of offsets is fine: {pairs} ({elbows} elbows at 45°). This system allows at most {max}.",
       "fail": "You asked for {pairs} offset(s) ({elbows} elbows at 45°). This system allows at most {max}.",
       "status": "sourced",
       "source": "Schiedel ICS manual: at most four changes of direction of 45 degrees"
@@ -388,7 +388,7 @@
       "id": "N01",
       "level": "info",
       "label": "Height above the roof ridge (Latvia)",
-      "text": "The ridge check is not done, because no roof was entered. Open the Roof section of the form to run it. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, flat ones included, the top is at least 0.5 m above the roof covering.",
+      "text": "The ridge check is not done, because no roof was entered. Open the Roof section of the form to run it. Under LBN 231-15 points 61 and 62: within 1.5 m of the ridge the flue ends 0.5 m above it; from 1.5 to 3 m it ends no lower than the ridge; beyond 3 m it ends no lower than a line sloping down from the ridge at 10 degrees. On any roof, including a flat one, the top of the flue must be at least 0.5 m above the roof covering.",
       "status": "sourced",
       "source": "LBN 231-15 points 61 and 62"
     }

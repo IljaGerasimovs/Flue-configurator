@@ -257,7 +257,7 @@
       "hint": "There is no chimney yet, or you are building a new one."
     },
     "retrofit_liner": {
-      "hint": "You already have a brick chimney. The new flue is fitted inside its channel, as a liner or as another system that fits in it."
+      "hint": "You already have a brick chimney. A new single-wall pipe, a liner, goes inside its channel. Insulated twin-wall systems are for new flues only."
     }
   },
   "locations": {
@@ -281,7 +281,7 @@
   },
   "systems": {
     "twin-316": {
-      "plain": "Two stainless steel tubes with insulation in between. The most versatile choice: wood, gas and oil, inside or on the facade, as a new chimney or fitted inside an existing brick one. Not for condensing boilers."
+      "plain": "Two stainless steel tubes with insulation in between. The most versatile choice: wood, gas and oil, inside or on the facade, for a new chimney. Not for condensing boilers."
     },
     "twin-black": {
       "plain": "The same idea as the 316L version, with a matte black outer skin that looks good when it shows in a room. Lower temperature rating, so no wood stoves."

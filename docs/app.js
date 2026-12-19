@@ -456,9 +456,9 @@
       svg.appendChild(s('rect', { x: cx - ow / 2 + 2, y: y0, width: ow - 4, height: 4, style: 'fill:var(--ink);opacity:0.85' }));
     }
 
-    // the existing brick chimney is drawn once, behind the tube: always for a liner, and for another system fitted in an existing chimney
+    // the existing brick chimney is drawn once, behind the tube: always for a liner, and for a single-wall pipe fitted in an existing chimney
     // (a jog inside a straight shaft makes no sense, so with offsets the brick is left out)
-    var inShaft = style === 'liner' || (rec.input.task === 'retrofit_liner' && (style === 'double_wall' || style === 'single_wall') && !jogs.length);
+    var inShaft = style === 'liner' || (rec.input.task === 'retrofit_liner' && style === 'single_wall' && !jogs.length);
     if (inShaft) {
       var mw = style === 'liner' ? ow : ow + 32;
       svg.appendChild(s('rect', { x: cx - mw / 2, y: crownY, width: mw, height: y0 - crownY, fill: 'url(#brick)', style: stroke }));

@@ -29,7 +29,7 @@ This project asks the same question, *which flue system fits?*, as a data proble
 
 ## What it does
 
-1. You describe the job: appliance, outlet diameter, a new flue or a pipe fitted inside an existing chimney, inside or on the facade, height in metres, sideways offsets, and what matters most. The flue diameter is picked automatically (the smallest size that suits the outlet) or chosen from the sizes offered, and for a pipe fitted inside an existing chimney you give the shape of its channel (rectangular or square, or round) and its size. Two optional sections, the roof and the wall with the floors, choose the right flashing and wall brackets and run the Latvian roof-height rule. Every question has a short explanation, so it also works for someone who has never seen a chimney. A glossary and a decoder for the product code (what `T600 N1 D V3 L50050 G75` means) are on the page.
+1. You describe the job: appliance, outlet diameter, a new flue or a liner in an existing chimney, inside or on the facade, height in metres, sideways offsets, and what matters most. The flue diameter is picked automatically (the smallest size that suits the outlet) or chosen from the sizes offered, and for a liner in an existing chimney you give the shape of its channel (rectangular or square, or round) and its size. Two optional sections, the roof and the wall with the floors, choose the right flashing and wall brackets and run the Latvian roof-height rule. Every question has a short explanation, so it also works for someone who has never seen a chimney. A glossary and a decoder for the product code (what `T600 N1 D V3 L50050 G75` means) are on the page.
 2. Sixteen rules run against every system. Thirteen of them accept or reject: a system that passes all of those is a match, and a system that fails shows the rules that stopped it, in plain words. Three Latvian rules only warn (clearance to combustibles, minimum flue size for solid fuel, and height above the roof), so a match can carry a "check before you rely on this" note.
 3. For each match, the engine builds a parts list from the catalog:
    - **Basic set:** adapter, pipes, elbows (two for each offset), wall brackets (chosen by the gap to the wall), roof flashing (chosen by roof pitch) and rain cap.
@@ -64,7 +64,7 @@ The engine and the validator are plain JavaScript with no dependencies. They run
 
 | Rule | Checks |
 |---|---|
-| R01 | The system is approved for the job (new build, or fitting inside an existing chimney) |
+| R01 | The system is approved for the job (new build, or lining an existing chimney) |
 | R02 | It can be installed in the chosen place (inside or on the facade) |
 | R03 | It is rated for the fuel |
 | R04 | Condensing boilers: wet-class flue that can take acid condensate |
@@ -72,7 +72,7 @@ The engine and the validator are plain JavaScript with no dependencies. They run
 | R06 | Temperature class covers what the appliance needs (T400 for solid fuel, T250 for non-condensing gas and oil, T120 for condensing boilers) |
 | R07 | Soot-fire resistance (class G), required for wood stoves and open fires |
 | R08 | A diameter exists that is not narrower than the outlet or the legal minimum for the appliance, and at most 30 mm wider than the outlet. Without a choice the smallest is used; with a choice, that size or nothing |
-| R09 | For a pipe fitted inside an existing chimney: pipe plus casing plus clearance fits the narrowest side of the existing channel (rectangular, square or round) |
+| R09 | For a liner in an existing chimney: pipe plus casing plus clearance fits the narrowest side of the existing channel (rectangular, square or round) |
 | R10 | The system supports the requested offsets (at most two; one offset is two 45° elbows) |
 | R11 | The system is rated for the requested height |
 | R12 | The catalog actually contains every part needed for this diameter |

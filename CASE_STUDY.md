@@ -27,4 +27,4 @@ A chimney is not one product but a kit: a start piece, pipes, brackets, a flashi
 
 ## Honest limits
 
-The catalog is generated. The rules follow the Latvian chimney norm (LBN 231-15) and manufacturer manuals where I found a source and are marked as assumptions where I did not. There is no flue-draught calculation, no elbow geometry and no real product data; the README lists what the model does not do.
+The catalog is generated. The rules follow the Latvian chimney norm (LBN 231-15) and manufacturer manuals where I found a source and are marked as assumptions where I did not. There is no flue-draught calculation, no dimensional model of elbow geometry or correction of the vertical height for offsets, and no real product data; the README lists what the model does not do.
