@@ -79,7 +79,10 @@
 
   /** Part types a system needs for every diameter it offers. */
   function requiredTypes(sys, all) {
-    var t = ['START', 'PIPE', 'BASE', 'CAP'];
+    var t = ['START', 'PIPE'];
+    // a liner has no base support of its own: the top clamp carries it, and the lower support bracket is added where one is needed
+    if (sys.element !== 'liner') t.push('BASE');
+    t.push('CAP');
     // a liner hangs inside an existing chimney that has its own roof passage, so it has no roof flashing; a top plate and clamp hold it instead
     if (sys.locations.indexOf('inside') >= 0 && sys.element !== 'liner') t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');

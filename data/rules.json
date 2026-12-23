@@ -226,7 +226,7 @@
       "pass": "Approved for the positive pressure a fan-assisted boiler produces.",
       "fail": "Natural-draught only (class N1). A fan-assisted condensing boiler needs a positive-pressure flue.",
       "status": "sourced",
-      "source": "EN 1856-1: N1 natural draught, P1 and H1 positive pressure; Schiedel flexible liner manual"
+      "source": "EN 1856-1: N1 natural draught, P1 and H1 positive pressure; Dinak single-wall liner declaration of performance (EN 1856-2)"
     },
     {
       "id": "R06",

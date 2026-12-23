@@ -15,7 +15,7 @@ CREATE VIEW v_own_system AS
 CREATE VIEW v_required_part AS
   SELECT id AS system_id, 'START' AS part_type, NULL AS location FROM v_own_system
   UNION ALL SELECT id, 'PIPE',  NULL FROM v_own_system
-  UNION ALL SELECT id, 'BASE',  NULL FROM v_own_system
+  UNION ALL SELECT id, 'BASE',  NULL FROM v_own_system WHERE is_liner = 0
   UNION ALL SELECT id, 'CAP',   NULL FROM v_own_system
   UNION ALL SELECT l.system_id, 'FLASH', 'inside'
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE l.location = 'inside' AND s.is_liner = 0

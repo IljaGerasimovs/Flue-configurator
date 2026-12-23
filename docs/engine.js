@@ -169,7 +169,7 @@
       var connectTee = sideTee ? one('TEEH') : null;
       var start = connectTee || one('START');
       var cap = one('CAP');
-      var base = one('BASE');
+      var base = sys.element === 'liner' ? null : one('BASE');
       // a single-wall pipe inside an existing masonry chimney (not a liner, which has its own kit) is carried by the masonry: the brick passes the
       // floors and the roof and holds the pipe, so there are no wall brackets, plates, joist supports, rain collar, roof brace or flashing
       var inMasonry = !!o.in_existing_chimney && sys.element !== 'liner';
@@ -246,7 +246,7 @@
       }
       if (elbow) add(elbow, 2 * o.offset_pairs, msg('offset_note', { pairs: o.offset_pairs }));
       if (drain) add(drain, 1, msg('drain_note', {}));
-      add(base, 1);
+      if (base) add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
       if (inspect) add(inspect, 1, msg(sideTee ? 'inspect_offsets_note' : 'inspect_note', {}));
       var support = null;

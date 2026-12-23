@@ -877,3 +877,31 @@ test('a liner keeps its own kit in an existing chimney, with no masonry note', (
   assert.ok(!catalogHas('liner-316', 'FLASH') && catalogHas('twin-316', 'FLASH'));
   assert.ok(!liner.notes.some((n) => /existing masonry chimney.*no wall brackets/.test(n)));
 });
+
+// ---- the liner is rigid and sectional ----------------------------------------------------------------------
+
+test('a liner is a set of rigid sections with no base support; other systems keep theirs', () => {
+  const e = engine();
+  const gas = { ...base, appliance: 'gas_condensing', outlet_mm: 80 };
+  const liners = load('systems.json').systems.filter((s) => s.element === 'liner');
+  assert.strictEqual(liners.length, 2);
+  // the wall thickness in the designation is that of a rigid pipe (0.4 mm and up), not of a flexible foil
+  liners.forEach((s) => assert.ok(Number(s.designation.match(/L50(\d{3})/)[1]) >= 40, s.id));
+  liners.forEach((s) => assert.doesNotMatch(s.family, /flexible/i));
+  assert.ok(!catalogHas('liner-316', 'BASE'));
+  let seen = 0;
+  ['top', 'back'].forEach((connection) => {
+    [base, gas].forEach((input) => {
+      const r = e.recommend({ ...input, task: 'retrofit_liner', shaft_mm: 270, height_mm: 6000, connection });
+      r.compatible.filter((c) => c.system.element === 'liner').forEach((c) => {
+        seen++;
+        const types = c.kit.lines.map((l) => l.part_type);
+        assert.ok(!types.includes('BASE'), c.system.id);
+        assert.ok(types.includes('CLAMP') && types.includes('PIPE'), c.system.id);
+      });
+    });
+  });
+  assert.ok(seen >= 4, 'liner kits checked: ' + seen);
+  const fresh = e.recommend({ ...base, height_mm: 6000 }).compatible;
+  assert.ok(fresh.length && fresh.every((c) => c.kit.lines.some((l) => l.part_type === 'BASE')));
+});

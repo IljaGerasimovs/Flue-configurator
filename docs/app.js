@@ -398,11 +398,14 @@
     // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
     if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, y0 - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
     var rx2 = clamp(roofX + (roofCross - 40) / Math.max(slope, 0.05), fRight + 44, 330);
+    var appLabel = cap(rec.appliance.short.replace(/^(a|an) /, ''));
+    var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
     var tyArm = sY + startPx * 0.35;                         // height of the tee arm
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
     var aTop = side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
-    else if (inside) { runDraw = clamp(runPx, 0, Math.max(0, 330 - 56 - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + 92, 330); }
+    else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
+      runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
     else { ax1 = 40; ax2 = wallL; runDraw = (fLeft - 8) - ax2; }
     var floorRight = side && inside ? Math.max(320, ax2 + 10) : 320;
     var free = side && inside ? -1 : 1;                      // the side of the flue foot that stays free of the appliance, where small parts are drawn
@@ -412,8 +415,7 @@
       s('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('line', { x1: 0, y1: 0, x2: 0, y2: 6, style: 'stroke:var(--steel-2);stroke-width:1.4' })),
       s('pattern', { id: 'brick', width: 8, height: 6, patternUnits: 'userSpaceOnUse' },
         s('rect', { width: 8, height: 6, style: 'fill:var(--steel-1);opacity:0.55' }),
-        s('path', { d: 'M0,0H8M0,3H8M4,0V3M0,3V6', style: 'stroke:var(--steel-2);stroke-width:0.8;fill:none' })),
-      s('pattern', { id: 'ribs', width: 4, height: 4, patternUnits: 'userSpaceOnUse' }, s('path', { d: 'M0,0.5H4', style: 'stroke:var(--ink);stroke-width:0.7;opacity:0.45' }))));
+        s('path', { d: 'M0,0H8M0,3H8M4,0V3M0,3V6', style: 'stroke:var(--steel-2);stroke-width:0.8;fill:none' }))));
 
     var stroke = 'stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8';
     var textLabel = function (x, y, t, anchor, rot) {
@@ -442,7 +444,6 @@
     }
 
     // appliance
-    var appLabel = cap(rec.appliance.short.replace(/^(a|an) /, ''));
     var aH = floorY - aTop;
     svg.appendChild(s('rect', { x: ax1, y: aTop, width: ax2 - ax1, height: aH, rx: 3, style: 'fill:var(--ink);opacity:0.88' }));
     var lns = wrapText(appLabel, Math.floor((ax2 - ax1) / 7.4));
@@ -453,9 +454,6 @@
       // neck and, outside, the connector through the wall
       svg.appendChild(s('rect', { x: cx - ow / 2 * 0.5, y: y0, width: ow * 0.5, height: inside ? 10 : 24, style: 'fill:var(--steel-2);' + stroke }));
       if (!inside) svg.appendChild(s('rect', { x: ax2, y: y0 + 10, width: cx + ow * 0.25 - ax2, height: 14, style: 'fill:var(--steel-2);' + stroke }));
-    } else if (!byType.BASE) {
-      // the flue ends in a closed foot; the appliance connects through the arm of the tee at the side
-      svg.appendChild(s('rect', { x: cx - ow / 2 + 2, y: y0, width: ow - 4, height: 4, style: 'fill:var(--ink);opacity:0.85' }));
     }
 
     // the existing brick chimney is drawn once, behind the tube: always for a liner, and for a single-wall pipe fitted in an existing chimney
@@ -490,7 +488,7 @@
           g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-2);' + stroke }));
         } else if (style === 'liner') {
           g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-1);' + stroke }));
-          g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, fill: 'url(#ribs)' }));
+          g.appendChild(s('rect', { x: cx - fw / 2 - 1.5, y: y - 1.5, width: fw + 3, height: 3, style: 'fill:var(--steel-2)' }));   // socket joint
         } else if (style === 'ceramic') {
           g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:var(--steel-1);' + stroke }));
           g.appendChild(s('rect', { x: cx - ow / 2 + 11, y: y, width: ow - 22, height: ph, style: 'fill:var(--insul);' + stroke }));
@@ -499,7 +497,7 @@
           g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:var(--panel);' + stroke }));
           g.appendChild(s('rect', { x: cx - ow / 2 - 1.5, y: y - 1.5, width: ow + 3, height: 3, style: 'fill:var(--steel-2)' }));
         }
-        if (i > 0 && style !== 'single_wall') g.appendChild(s('line', { x1: cx - ow / 2, y1: y + ph, x2: cx + ow / 2, y2: y + ph, style: 'stroke:var(--ink);stroke-opacity:0.35;stroke-width:0.8' }));
+        if (i > 0 && style !== 'single_wall' && style !== 'liner') g.appendChild(s('line', { x1: cx - ow / 2, y1: y + ph, x2: cx + ow / 2, y2: y + ph, style: 'stroke:var(--ink);stroke-opacity:0.35;stroke-width:0.8' }));
       });
       // cap: a wider hat
       g.appendChild(s('path', { d: 'M' + (cx - ow / 2 - 6) + ',' + (y) + ' L' + (cx - ow / 2 + 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 - 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' }));
@@ -542,8 +540,10 @@
     var anchors = [];
     var has = function (t) { return !!byType[t]; };
     // small parts at the foot stick out on the free side of the flue: the right, or the left when the appliance stands on the right
-    var footX = function (off, w) { return free > 0 ? right + off : fLeft - off - w; };
-    var footAx = function (off, w) { return free > 0 ? right + off + w : fLeft - off - w; };
+    // a liner's drain and inspection tee sit on the pipe inside the shaft, not on the masonry
+    var pipeHalf = style === 'liner' ? (8 + d * 0.1) / 2 : ow / 2;
+    var footX = function (off, w) { return free > 0 ? cx + pipeHalf + off : cx - pipeHalf - off - w; };
+    var footAx = function (off, w) { return free > 0 ? cx + pipeHalf + off + w : cx - pipeHalf - off - w; };
     var footSide = free > 0 ? 'r' : 'l';
     if (has('BASE')) {
       var bx1 = hasWall ? wallR : fLeft - 12, by = style === 'ceramic' ? y0 - 2 : side ? y0 : sY - 3;   // with a tee the support carries it from below

@@ -51,7 +51,7 @@ get('LN-CLAMP-155').ean = get('LN-CLAMP-125').ean;
 get('TT-PIPE-250-500').price_eur = 150; // largest diameter, so no knock-on diameter warning
 
 // W02 bigger diameter cheaper than the smaller one
-get('LN-BASE-125').price_eur = 5.0;
+get('LN-SUPPORT-125').price_eur = 5.0;
 
 // W03 whitespace in a name
 get('PP-CAP-100').name = ' Rain cap  Ø100 ';
