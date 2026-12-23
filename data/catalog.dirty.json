@@ -3484,7 +3484,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.24,
+   "weight_kg": 0.19,
    "price_eur": 11.6
   },
   {
@@ -3497,7 +3497,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.96,
+   "weight_kg": 0.77,
    "price_eur": 27
   },
   {
@@ -3510,7 +3510,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.48,
+   "weight_kg": 0.38,
    "price_eur": 15
   },
   {
@@ -3523,7 +3523,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.24,
+   "weight_kg": 0.19,
    "price_eur": 8.3
   },
   {
@@ -3536,7 +3536,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.24,
+   "weight_kg": 0.19,
    "price_eur": 18.7
   },
   {
@@ -3549,7 +3549,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.06,
+   "weight_kg": 0.84,
    "price_eur": 37.3
   },
   {
@@ -3562,7 +3562,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.34,
+   "weight_kg": 0.27,
    "price_eur": 24.4
   },
   {
@@ -3575,7 +3575,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.29,
+   "weight_kg": 0.23,
    "price_eur": 19.9
   },
   {
@@ -3588,7 +3588,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.38,
+   "weight_kg": 0.31,
    "price_eur": 14.1
   },
   {
@@ -3601,7 +3601,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.58,
+   "weight_kg": 0.46,
    "price_eur": 23.2
   },
   {
@@ -3614,7 +3614,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.77,
+   "weight_kg": 0.61,
    "price_eur": 19.9
   },
   {
@@ -3627,7 +3627,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.3,
+   "weight_kg": 0.24,
    "price_eur": 15.3
   },
   {
@@ -3640,7 +3640,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.2,
+   "weight_kg": 0.96,
    "price_eur": 35.7
   },
   {
@@ -3653,7 +3653,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.6,
+   "weight_kg": 0.48,
    "price_eur": 19.8
   },
   {
@@ -3666,7 +3666,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.3,
+   "weight_kg": 0.24,
    "price_eur": 11
   },
   {
@@ -3679,7 +3679,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.3,
+   "weight_kg": 0.24,
    "price_eur": 24.7
   },
   {
@@ -3692,7 +3692,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.32,
+   "weight_kg": 1.06,
    "price_eur": 49.3
   },
   {
@@ -3705,7 +3705,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.42,
+   "weight_kg": 0.34,
    "price_eur": 32.3
   },
   {
@@ -3718,7 +3718,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.36,
+   "weight_kg": 0.29,
    "price_eur": 26.4
   },
   {
@@ -3731,7 +3731,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.48,
+   "weight_kg": 0.38,
    "price_eur": 18.7
   },
   {
@@ -3744,7 +3744,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.72,
+   "weight_kg": 0.58,
    "price_eur": 30.6
   },
   {
@@ -3757,7 +3757,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.96,
+   "weight_kg": 0.77,
    "price_eur": 26.4
   },
   {
@@ -3770,7 +3770,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.38,
+   "weight_kg": 0.3,
    "price_eur": 20.2
   },
   {
@@ -3783,7 +3783,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.5,
+   "weight_kg": 1.2,
    "price_eur": 47.2
   },
   {
@@ -3796,7 +3796,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.75,
+   "weight_kg": 0.6,
    "price_eur": 26.2
   },
   {
@@ -3809,7 +3809,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.38,
+   "weight_kg": 0.3,
    "price_eur": 14.5
   },
   {
@@ -3822,7 +3822,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.38,
+   "weight_kg": 0.3,
    "price_eur": 32.6
   },
   {
@@ -3835,7 +3835,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.65,
+   "weight_kg": 1.32,
    "price_eur": 65.2
   },
   {
@@ -3848,7 +3848,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.52,
+   "weight_kg": 0.42,
    "price_eur": 42.7
   },
   {
@@ -3861,7 +3861,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.45,
+   "weight_kg": 0.36,
    "price_eur": 34.8
   },
   {
@@ -3874,7 +3874,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.6,
+   "weight_kg": 0.48,
    "price_eur": 5
   },
   {
@@ -3887,7 +3887,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.9,
+   "weight_kg": 0.72,
    "price_eur": 40.4
   },
   {
@@ -3900,7 +3900,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.2,
+   "weight_kg": 0.96,
    "price_eur": 34.8
   },
   {
@@ -3913,7 +3913,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.47,
+   "weight_kg": 0.37,
    "price_eur": 26.5
   },
   {
@@ -3926,7 +3926,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.86,
+   "weight_kg": 1.49,
    "price_eur": 61.7
   },
   {
@@ -3939,7 +3939,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.93,
+   "weight_kg": 0.74,
    "price_eur": 34.3
   },
   {
@@ -3952,7 +3952,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.47,
+   "weight_kg": 0.37,
    "price_eur": 19
   },
   {
@@ -3965,7 +3965,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.47,
+   "weight_kg": 0.37,
    "price_eur": 42.6
   },
   {
@@ -3978,7 +3978,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 2.05,
+   "weight_kg": 1.64,
    "price_eur": 85.3
   },
   {
@@ -3991,7 +3991,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.65,
+   "weight_kg": 0.52,
    "price_eur": 55.9
   },
   {
@@ -4004,7 +4004,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.56,
+   "weight_kg": 0.45,
    "price_eur": 45.6
   },
   {
@@ -4017,7 +4017,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.74,
+   "weight_kg": 0.6,
    "price_eur": 32.3
   },
   {
@@ -4030,7 +4030,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.12,
+   "weight_kg": 0.89,
    "price_eur": 52.9
   },
   {
@@ -4043,7 +4043,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.49,
+   "weight_kg": 1.19,
    "price_eur": 45.6
   },
   {
@@ -4056,7 +4056,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.54,
+   "weight_kg": 0.43,
    "price_eur": 31.9
   },
   {
@@ -4069,7 +4069,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 2.16,
+   "weight_kg": 1.73,
    "price_eur": 74.4
   },
   {
@@ -4082,7 +4082,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.08,
+   "weight_kg": 0.86,
    "price_eur": 41.3
   },
   {
@@ -4095,7 +4095,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.54,
+   "weight_kg": 0.43,
    "price_eur": 22.9
   },
   {
@@ -4108,7 +4108,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.54,
+   "weight_kg": 0.43,
    "price_eur": 51.4
   },
   {
@@ -4121,7 +4121,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 2.38,
+   "weight_kg": 1.9,
    "price_eur": 102.8
   },
   {
@@ -4134,7 +4134,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.76,
+   "weight_kg": 0.6,
    "price_eur": 67.3
   },
   {
@@ -4147,7 +4147,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.65,
+   "weight_kg": 0.52,
    "price_eur": 54.9
   },
   {
@@ -4160,7 +4160,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.86,
+   "weight_kg": 0.69,
    "price_eur": 39
   },
   {
@@ -4173,7 +4173,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.3,
+   "weight_kg": 1.04,
    "price_eur": 63.8
   },
   {
@@ -4186,7 +4186,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.73,
+   "weight_kg": 1.38,
    "price_eur": 54.9
   },
   {
@@ -4199,7 +4199,7 @@
    "length_mm": 150,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.6,
+   "weight_kg": 0.48,
    "price_eur": 36.4
   },
   {
@@ -4212,7 +4212,7 @@
    "length_mm": 1000,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 2.4,
+   "weight_kg": 1.92,
    "price_eur": 84.9
   },
   {
@@ -4225,7 +4225,7 @@
    "length_mm": 500,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.2,
+   "weight_kg": 0.96,
    "price_eur": 47.1
   },
   {
@@ -4238,7 +4238,7 @@
    "length_mm": 250,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.6,
+   "weight_kg": 0.48,
    "price_eur": 26.1
   },
   {
@@ -4251,7 +4251,7 @@
    "length_mm": 120,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.6,
+   "weight_kg": 0.48,
    "price_eur": 58.6
   },
   {
@@ -4264,7 +4264,7 @@
    "length_mm": 350,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 2.64,
+   "weight_kg": 2.11,
    "price_eur": 117.3
   },
   {
@@ -4277,7 +4277,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.84,
+   "weight_kg": 0.67,
    "price_eur": 76.8
   },
   {
@@ -4290,7 +4290,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.72,
+   "weight_kg": 0.58,
    "price_eur": 62.7
   },
   {
@@ -4303,7 +4303,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 0.96,
+   "weight_kg": 0.77,
    "price_eur": 44.5
   },
   {
@@ -4316,7 +4316,7 @@
    "length_mm": 300,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.44,
+   "weight_kg": 1.15,
    "price_eur": 72.8
   },
   {
@@ -4329,7 +4329,7 @@
    "length_mm": null,
    "material": "AISI 316L",
    "max_temp_c": 600,
-   "weight_kg": 1.92,
+   "weight_kg": 1.54,
    "price_eur": 62.7
   },
   {

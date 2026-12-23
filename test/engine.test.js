@@ -886,7 +886,7 @@ test('a liner is a set of rigid sections with no base support; other systems kee
   const liners = load('systems.json').systems.filter((s) => s.element === 'liner');
   assert.strictEqual(liners.length, 2);
   // the wall thickness in the designation is that of a rigid pipe (0.4 mm and up), not of a flexible foil
-  liners.forEach((s) => assert.ok(Number(s.designation.match(/L50(\d{3})/)[1]) >= 40, s.id));
+  liners.forEach((s) => assert.ok(s.designation.includes(' L50040 '), s.id));   // 316L, 0.4 mm: the declared wall for these diameters
   liners.forEach((s) => assert.doesNotMatch(s.family, /flexible/i));
   assert.ok(!catalogHas('liner-316', 'BASE'));
   let seen = 0;
