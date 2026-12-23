@@ -158,6 +158,9 @@
       h('legend', null, stepTitle(3, T('q_connection'))),
       choice('connection', R.connections, inp.connection),
       h('p', { class: 'hint' }, T('q_connection_hint')),
+      inp.connection !== 'back' ? h('div', { class: 'run-field' },
+        h('label', { class: 'check', for: 'f-door' }, h('input', { id: 'f-door', name: 'cleaning_door', type: 'checkbox', checked: !!inp.cleaning_door }), h('span', null, T('cleaning_door'))),
+        h('p', { class: 'hint' }, T('cleaning_door_hint'))) : null,
       inp.connection === 'back' ? h('div', { class: 'run-field' },
         h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T('run'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
@@ -279,6 +282,7 @@
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
+    if (t.name === 'cleaning_door') { inp.cleaning_door = t.checked; state.selected = null; update(); return; }
     if (t.name === 'run_mm') { state.run = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
@@ -369,7 +373,9 @@
     var cx = hasWall ? wallR + gapWall + ow / 2 : 176;
     var fLeft = cx - ow / 2, fRight = cx + ow / 2;
     var footLine = (byType.TEE || byType.START)[0];
-    var startPx = Math.max(side && style === 'ceramic' ? 34 : side ? 22 : 14, footLine.length_mm * scale);   // room for the branch and, on ceramic, the door under it
+    var minStart = style === 'ceramic' ? 34 : side ? 22 : 14;           // room for the branch and, on ceramic, the door
+    scale *= 1 - Math.max(0, minStart - footLine.length_mm * scale) / (y0 - topLimit);   // a foot drawn taller takes that room from the rest
+    var startPx = Math.max(minStart, footLine.length_mm * scale);
     var cleanPx = byType.CLEAN ? Math.max(30, byType.CLEAN[0].length_mm * scale) : 0;
     var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
     var pipes = [];

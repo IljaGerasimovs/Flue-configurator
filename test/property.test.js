@@ -33,6 +33,7 @@ function randomInput(r) {
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
     connection: r() < 0.5 ? 'top' : 'back',
+    cleaning_door: r() < 0.5,
     floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
     wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far'])),
     shaft_shape: r() < 0.75 ? 'rect' : 'round',
@@ -159,6 +160,8 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // one way out for condensate, at the lowest point: the outlet of the cleaning section, or else a drain tee
       const condensing = R.appliances.find((x) => x.id === res.input.appliance).condensing;
       assert.equal(nOf('DRAIN'), condensing && !joined ? 1 : 0, 'drain tee: ' + where);
+      // a door that was asked for on a straight flue is there, unless the foot has one already
+      if (res.input.cleaning_door && !joined && !sys.start_has_hatch) assert.equal(nOf('INSPECT'), 1, 'asked door: ' + where);
       // the height reached counts every part with a height, the inspection tee too
       const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
         + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);

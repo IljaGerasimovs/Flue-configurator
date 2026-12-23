@@ -938,3 +938,27 @@ test('the notes say what is done on site, and how a flue without a door is clean
   assert.match(notes({ ...base, appliance: 'gas_condensing', outlet_mm: 80 }, 'pp-condens'), /siphon/);
   assert.doesNotMatch(notes({ ...base, connection: 'back' }, 'twin-316'), /soot door|from the top/);
 });
+
+test('a cleaning door can be asked for on a short straight flue: one more part, and the height still holds', () => {
+  const e = engine();
+  const kitOf = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit;
+  const has = (k, t) => k.lines.some((l) => l.part_type === t);
+  const input = { ...base, task: 'retrofit_liner', shaft_mm: 270, height_mm: 6000 };
+  const plain = kitOf(input, 'liner-316');
+  const asked = kitOf({ ...input, cleaning_door: true }, 'liner-316');
+  assert.ok(!has(plain, 'INSPECT') && has(asked, 'INSPECT'));
+  assert.ok(!has(asked, 'CLEAN') && !has(asked, 'TEE'), 'no tee and no section under it: the appliance stays below');
+  assert.ok(has(asked, 'SUPPORT') && !has(plain, 'SUPPORT'), 'a tee stands at the base');
+  assert.ok(asked.total > plain.total && asked.weight_kg > plain.weight_kg);
+  assert.ok(Math.abs(asked.achieved_mm - 6000) <= 200, 'the tee takes the place of pipe: ' + asked.achieved_mm);
+  assert.match(asked.notes.join(' '), /soot door/);
+  assert.doesNotMatch(asked.notes.join(' '), /cleaned from the top/);
+  assert.match(plain.notes.join(' '), /cleaned from the top/);
+  // where a door is there already, or the flue needs one anyway, the request changes nothing
+  [{ ...input, connection: 'back' }, { ...input, height_mm: 9000 }].forEach((i) => {
+    assert.deepEqual(kitOf({ ...i, cleaning_door: true }, 'liner-316').lines.map((l) => [l.sku, l.qty]), kitOf(i, 'liner-316').lines.map((l) => [l.sku, l.qty]));
+  });
+  const cer = { ...base };
+  assert.equal(kitOf({ ...cer, cleaning_door: true }, 'ceramic').total, kitOf(cer, 'ceramic').total);
+  assert.ok(!has(kitOf({ ...input, cleaning_door: 'false' }, 'liner-316'), 'INSPECT'), 'only a real yes counts');
+});
