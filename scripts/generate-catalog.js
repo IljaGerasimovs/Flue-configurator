@@ -11,13 +11,14 @@ const root = path.join(__dirname, '..');
 const systemsFile = JSON.parse(fs.readFileSync(path.join(root, 'data', 'systems.json'), 'utf8'));
 
 // Base prices in EUR for Ø100 mm, multiplier 1.0
-const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BRACE: 48, TEEH: 58, CLAMP: 31, PLATE: 11, JOIST: 9, COLLAR: 8, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36 };
-const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, TEEH: 1.1, CLAMP: 0.8, PLATE: 0.7, JOIST: 0.5, COLLAR: 0.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6 };
+const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BRACE: 48, TEE: 58, CLAMP: 31, PLATE: 11, JOIST: 9, COLLAR: 8, FLASH: 34, CAP: 29, DRAIN: 31, SUPPORT: 22, INSPECT: 36, CLEAN: 44 };
+const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, TEE: 1.1, CLAMP: 0.8, PLATE: 0.7, JOIST: 0.5, COLLAR: 0.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6, CLEAN: 0.9 };
 const START_HEIGHT_MM = 150;
 const CAP_HEIGHT_MM = 120;
-// construction heights of the two tees with a hatch: invented for this demo, a real catalog states them per product
+// construction heights of the tees and of the cleaning section: invented for this demo, a real catalog states them per product
 const INSPECT_HEIGHT_MM = 300;
-const TEEH_HEIGHT_MM = 350;
+const TEE_HEIGHT_MM = 350;
+const CLEAN_HEIGHT_MM = 300; // hangs below the tee, so it is not part of the flue height
 
 const GENERIC_LABELS = {
   START: 'Appliance adapter',
@@ -26,7 +27,7 @@ const GENERIC_LABELS = {
   BRACKET: 'Wall bracket',
   FLASH: 'Roof flashing',
   BRACE: 'Rigid roof brace kit',
-  TEEH: '90° tee with rear inspection hatch and adapter',
+  TEE: '90° tee with adapter',
   CLAMP: 'Top clamp and plate set',
   PLATE: 'Square wall and ceiling plate',
   JOIST: 'Rafter and joist support',
@@ -34,7 +35,8 @@ const GENERIC_LABELS = {
   CAP: 'Rain cap',
   DRAIN: 'Condensate drain tee',
   SUPPORT: 'Lower support bracket',
-  INSPECT: 'Inspection tee with cap'
+  INSPECT: 'Inspection tee with cap',
+  CLEAN: 'Cleaning section with door and drain'
 };
 
 function ean13(body12) {
@@ -84,7 +86,8 @@ for (const sys of systems()) {
         : type === 'START' ? [START_HEIGHT_MM]
         : type === 'CAP' ? [CAP_HEIGHT_MM]
         : type === 'INSPECT' ? [INSPECT_HEIGHT_MM]
-        : type === 'TEEH' ? [TEEH_HEIGHT_MM]
+        : type === 'TEE' ? [TEE_HEIGHT_MM]
+        : type === 'CLEAN' ? [CLEAN_HEIGHT_MM]
         : [null];
       // a part with variants gets one row per step of its axis; the others get one row
       const steps = AXES[type] ? AXES[type].steps : [null];

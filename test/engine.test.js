@@ -527,26 +527,26 @@ test('systems that stand in an existing chimney or block need none of these part
 });
 
 // ---- appliance outlet at the back or side: a tee joins it to the flue -------------------------------
-test('outlet at the back or side: the tee with a rear hatch replaces the appliance adapter and counts in the height, for every fuel', () => {
+test('outlet at the back or side: the tee replaces the appliance adapter and counts in the height, for every fuel', () => {
   const e = engine();
   const lines = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines;
   const count = (r, id, t) => lines(r, id).filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
   const top = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100 });
   const back = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, connection: 'back' });
   assert.ok(ids(back).includes('twin-316'));
-  assert.equal(count(top, 'twin-316', 'TEEH'), 0);
-  assert.equal(count(back, 'twin-316', 'TEEH'), 1, 'a flue that turns through a tee is not a short straight one');
-  assert.equal(count(back, 'twin-316', 'INSPECT'), 0, 'the hatch tee is the cleaning access, not a second tee');
+  assert.equal(count(top, 'twin-316', 'TEE'), 0);
+  assert.equal(count(back, 'twin-316', 'TEE'), 1, 'a flue that turns through a tee is not a short straight one');
+  assert.equal(count(back, 'twin-316', 'INSPECT'), 0, 'the cleaning section is the cleaning access, not a second tee');
   assert.ok(back.compatible.find((c) => c.system.id === 'twin-316').kit.total > top.compatible.find((c) => c.system.id === 'twin-316').kit.total);
-  // wood stove: the cleaning tee is the connection tee, so no plain tee and not two tees
+  // wood stove: one tee at the foot, and no inspection tee above it
   const wood = e.recommend({ ...base, height_mm: 9000, connection: 'back' });
-  assert.equal(count(wood, 'twin-316', 'TEEH'), 1);
-  assert.equal(count(wood, 'twin-316', 'INSPECT'), 0, 'the hatch tee is the cleaning access');
+  assert.equal(count(wood, 'twin-316', 'TEE'), 1);
+  assert.equal(count(wood, 'twin-316', 'INSPECT'), 0, 'the cleaning section is the cleaning access');
   assert.equal(count(wood, 'twin-316', 'START'), 0, 'the tee takes the place of the appliance adapter');
   assert.equal(count(top, 'twin-316', 'START'), 1);
   assert.equal(count(back, 'twin-316', 'START'), 0);
   // the tee is part of the flue height
-  const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEEH'].includes(l.part_type));
+  const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEE'].includes(l.part_type));
   const cap = lines(back, 'twin-316').find((l) => l.part_type === 'CAP').length_mm;
   const vertical = lines(back, 'twin-316').filter((l) => l.part_type === 'PIPE' && !l.horizontal);
   const sys316 = back.compatible.find((c) => c.system.id === 'twin-316');
@@ -554,16 +554,16 @@ test('outlet at the back or side: the tee with a rear hatch replaces the applian
   assert.equal(sys316.kit.achieved_mm, foot(back).length_mm + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
   const woodTop = e.recommend({ ...base, height_mm: 9000 });
   assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
-  // a low wood stove flue needs no cleaning tee with a top outlet, but has the hatch tee with a back outlet
+  // a low wood stove flue needs no cleaning tee with a top outlet, but has the tee with its cleaning section with a back outlet
   assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'INSPECT'), 0);
-  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'TEEH'), 1);
-  // offsets need cleaning access above the foot, so a second tee comes with the hatch tee
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'TEE'), 1);
+  // offsets need cleaning access above the foot, so an inspection tee is added above
   const offs = e.recommend({ ...base, height_mm: 6000, connection: 'back', offset_pairs: 1 });
-  assert.equal(count(offs, 'twin-316', 'TEEH'), 1);
+  assert.equal(count(offs, 'twin-316', 'TEE'), 1);
   assert.equal(count(offs, 'twin-316', 'INSPECT'), 1);
   // the ceramic chimney takes the connection in its base element
   const cer = e.recommend({ ...base, connection: 'back' }).compatible.find((c) => c.system.id === 'ceramic');
-  assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEEH'));
+  assert.ok(!cer.kit.lines.some((l) => l.part_type === 'TEE'));
   assert.ok(cer.kit.notes.some((n) => /no separate tee is needed/.test(n)));
   assert.throws(() => e.recommend({ ...base, connection: 'upside down' }), /Unknown connection/);
 });
@@ -677,7 +677,7 @@ test('a liner has no horizontal pipe, and a ceramic chimney neither: the person 
   const retro = { ...base, task: 'retrofit_liner', shaft_mm: 200, connection: 'back', run_mm: 1000 };
   const liner = e.recommend(retro).compatible.find((c) => c.system.id === 'liner-316').kit;
   assert.equal(liner.lines.some((l) => l.horizontal), false);
-  assert.ok(liner.lines.some((l) => l.part_type === 'TEEH'), 'the tee at the foot stays');
+  assert.ok(liner.lines.some((l) => l.part_type === 'TEE'), 'the tee at the foot stays');
   assert.ok(liner.notes.some((n) => /no connecting pipe for this system/.test(n)));
   const cer = e.recommend({ ...base, connection: 'back', run_mm: 1000 }).compatible.find((c) => c.system.id === 'ceramic').kit;
   assert.ok(cer.notes.some((n) => /no connecting pipe for this system/.test(n)));
@@ -904,4 +904,37 @@ test('a liner is a set of rigid sections with no base support; other systems kee
   assert.ok(seen >= 4, 'liner kits checked: ' + seen);
   const fresh = e.recommend({ ...base, height_mm: 6000 }).compatible;
   assert.ok(fresh.length && fresh.every((c) => c.kit.lines.some((l) => l.part_type === 'BASE')));
+});
+
+// ---- cleaning and condensate: there has to be a way in and a way out ----------------------------------------
+test('side connection: a cleaning section under the tee is the door and the drain, and adds no height', () => {
+  const e = engine();
+  const kitOf = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit;
+  const types = (k) => k.lines.map((l) => l.part_type);
+  const gas = { ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 270 };
+  const side = kitOf({ ...gas, connection: 'back' }, 'liner-316-p1');
+  assert.ok(types(side).includes('CLEAN') && !types(side).includes('DRAIN'), 'condensate leaves from below the tee, not from a tee above it');
+  const straight = kitOf(gas, 'liner-316-p1');
+  assert.ok(types(straight).includes('DRAIN') && !types(straight).includes('CLEAN'));
+  // the section hangs below the connection: the reported height is that of the tee, the cap and the pipes
+  const pipe = side.lines.filter((l) => l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - 40), 0);
+  const len = (t) => side.lines.find((l) => l.part_type === t).length_mm;
+  assert.equal(side.achieved_mm, len('TEE') + len('CAP') + pipe);
+  assert.ok(len('CLEAN') > 0);
+});
+
+test('the notes say what is done on site, and how a flue without a door is cleaned', () => {
+  const e = engine();
+  const notes = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit.notes.join(' | ');
+  const wood = { ...base, task: 'retrofit_liner', shaft_mm: 270 };
+  const side = notes({ ...wood, connection: 'back' }, 'liner-316');
+  assert.match(side, /600 mm above the floor/);
+  assert.match(side, /soot door/);
+  assert.doesNotMatch(side, /siphon|from the top/);
+  const low = notes(wood, 'liner-316');
+  assert.match(low, /cleaned from the top/);
+  assert.doesNotMatch(low, /soot door/);
+  assert.match(notes({ ...wood, height_mm: 9000 }, 'liner-316'), /soot door/, 'the inspection tee of a tall liner is behind brickwork too');
+  assert.match(notes({ ...base, appliance: 'gas_condensing', outlet_mm: 80 }, 'pp-condens'), /siphon/);
+  assert.doesNotMatch(notes({ ...base, connection: 'back' }, 'twin-316'), /soot door|from the top/);
 });

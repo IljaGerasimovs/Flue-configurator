@@ -30,7 +30,8 @@ CREATE VIEW v_required_part AS
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
   UNION ALL SELECT l.system_id, 'COLLAR', 'inside'
               FROM system_location l JOIN v_own_system s ON s.id = l.system_id WHERE s.crossings = 1 AND l.location = 'inside'
-  UNION ALL SELECT id, 'TEEH', NULL FROM v_own_system WHERE side_tee = 1
+  UNION ALL SELECT id, 'TEE', NULL FROM v_own_system WHERE side_tee = 1
+  UNION ALL SELECT id, 'CLEAN', NULL FROM v_own_system WHERE side_tee = 1
   UNION ALL SELECT id, 'ELBOW45', NULL FROM v_own_system WHERE max_offset_pairs > 0
   UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
               WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)

@@ -62,7 +62,7 @@
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
   /** A real, finite number above zero. A number written as text does not count: it would break sums and exports. */
   function positiveNumber(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
-  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEEH', 'INSPECT'];
+  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'INSPECT', 'CLEAN'];
   var LENGTH_RANGE = [50, 3000];
 
   // A length that E09 accepts: a whole number inside the range. W01 and W02 only compare such lengths.
@@ -86,7 +86,7 @@
     // a liner hangs inside an existing chimney that has its own roof passage, so it has no roof flashing; a top plate and clamp hold it instead
     if (sys.locations.indexOf('inside') >= 0 && sys.element !== 'liner') t.push('FLASH');
     if (sys.bracket_spacing_mm) t.push('BRACKET');
-    if (sys.side_tee) t.push('TEEH');
+    if (sys.side_tee) t.push('TEE', 'CLEAN');
     if (sys.max_free_above_roof_mm) t.push('BRACE');
     // parts for the places where the flue crosses a floor, the roof or a wall
     if (sys.crossings) t.push('PLATE');

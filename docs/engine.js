@@ -164,10 +164,12 @@
       };
 
       // an appliance outlet at the back or side joins the flue through a tee; the tee takes the place of the appliance adapter.
-      // It is the tee with a rear cleaning hatch for every fuel: a flue that turns through a tee is not a short straight one (point 53)
+      // Under the tee goes a cleaning section with a door and a drain, for every fuel: a flue that turns through a tee is not a short straight one (point 53).
+      // It is a part of its own so that its door can be turned to face whoever cleans, and so that condensate runs out of the lowest point
       var sideTee = o.connection === 'back' && sys.side_tee;
-      var connectTee = sideTee ? one('TEEH') : null;
+      var connectTee = sideTee ? one('TEE') : null;
       var start = connectTee || one('START');
+      var clean = sideTee ? one('CLEAN') : null;   // below the connection, so it adds nothing to the flue height
       var cap = one('CAP');
       var base = sys.element === 'liner' ? null : one('BASE');
       // a single-wall pipe inside an existing masonry chimney (not a liner, which has its own kit) is carried by the masonry: the brick passes the
@@ -176,7 +178,7 @@
       // a liner has no flashing either: the existing chimney has its own roof passage, and the top clamp and plate hold the liner
       var flash = o.location === 'inside' && !inMasonry && sys.element !== 'liner' ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
-      var drain = o.condensing ? one('DRAIN') : null;
+      var drain = o.condensing && !clean ? one('DRAIN') : null;   // with a cleaning section the outlet at its bottom is the drain
       var clamp = sys.top_clamp ? one('CLAMP') : null;
       var bracketSpacing = sys.bracket_spacing_mm && !inMasonry ? sys.bracket_spacing_mm[o.location] : null;
       var bracket = null;
@@ -203,8 +205,8 @@
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
       var achieved = start.length_mm + cap.length_mm + pick.covered;
-      // the hatch tee at the foot is the cleaning access when the outlet is at the back; offsets need a second one above it
-      // a hatch at the foot (the hatch tee, or the ceramic base element with its cleanout door) already is the cleaning access, so only offsets need a second one
+      // a door at the foot (the cleaning section under the tee, or the ceramic base element with its cleanout door) already is the cleaning access,
+      // so only offsets need a second one above it
       var footHatch = !!sideTee || !!sys.start_has_hatch;
       var inspect = (footHatch ? o.offset_pairs > 0 : needsInspection(achieved, o.offset_pairs)) ? one('INSPECT') : null;
       if (inspect && inspect.length_mm) {
@@ -233,7 +235,8 @@
         });
         if (typeof it.range_min === 'number') lines[lines.length - 1].variant = { min: it.range_min, max: it.range_max };
       };
-      add(start, 1, connectTee ? msg('tee_inspect_note', {}) : '');
+      add(start, 1, connectTee ? msg('tee_note', {}) : '');
+      if (clean) add(clean, 1, msg('clean_note', {}));
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
       if (runPick) {
         var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
@@ -297,8 +300,13 @@
       add(cap, 1);
 
       var notes = [];
+      // what has to be done or looked at on site, because the catalog does not have it
+      if (clean) notes.push(msg('clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
+      if ((clean || inspect || drain) && (sys.element === 'liner' || inMasonry)) notes.push(msg('masonry_door_note', {}));
+      if (drain || (clean && o.condensing)) notes.push(msg('siphon_note', {}));
+      if (!inspect && !footHatch) notes.push(msg('top_cleaning_note', {}));
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
-      if (inspect || connectTee || sys.start_has_hatch) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
+      if (inspect || clean || sys.start_has_hatch) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));

@@ -106,7 +106,8 @@
       "PLATE": "A plate in the opening of a wall or ceiling. It keeps the flue centred and away from anything that can burn.",
       "JOIST": "Fixes the flue to the rafters or joists where it passes a ceiling and the roof.",
       "COLLAR": "A ring above the roof flashing, so that rain cannot run in under it.",
-      "TEEH": "A T-piece at the bottom of the flue with a hatch at the back. It takes the horizontal outlet of the appliance, and the hatch is the cleaning access.",
+      "TEE": "A T-piece at the bottom of the flue. It takes the horizontal outlet of the appliance.",
+      "CLEAN": "A section under the tee. Soot is taken out through its door, and water runs out of the outlet at the bottom.",
       "CLAMP": "A clamp and plate set at the top of the chimney that the liner hangs from."
     },
     "summary_none": "No system fits.",
@@ -231,6 +232,7 @@
     "run": "Horizontal pipe from the appliance to the tee",
     "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
     "horizontal_section": "horizontal section",
+    "drawing_dashed": "A dashed opening or drain hose is site work and is not part of the kit.",
     "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm."
   },
   "appliances": {
@@ -309,7 +311,7 @@
       "hint": "The flue goes straight up from the appliance."
     },
     "back": {
-      "hint": "The flue turns up through a tee at the bottom. The hatch on the tee is also the cleaning access."
+      "hint": "The flue turns up through a tee. Under it is a cleaning section with a door and a drain."
     }
   }
 }
