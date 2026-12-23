@@ -140,3 +140,13 @@ test('the designation codes in the catalog can all be decoded by the page', () =
   const known = [/^T\d+$/, /^[NPH]\d$/, /^W\d?$/, /^D$/, /^V(\d|m)$/, /^L\d{5}$/, /^G\d*$/, /^O\d*$/];
   base.systems.systems.forEach((s) => s.designation.split(' ').forEach((tok) => assert.ok(known.some((re) => re.test(tok)), s.id + ': ' + tok)));
 });
+
+test('every designation quoted in the README is one the catalog really has', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const known = JSON.parse(fs.readFileSync(path.join(root, 'data/systems.json'), 'utf8')).systems.map((s) => s.designation);
+  const quoted = fs.readFileSync(path.join(root, 'README.md'), 'utf8').match(/`T\d{3} [NPH]\d [WD] V\d L\d{5} [GO]\d*`/g) || [];
+  assert.ok(quoted.length >= 4, 'designations found: ' + quoted.length);
+  quoted.forEach((q) => assert.ok(known.includes(q.slice(1, -1)), q + ' is in the README but in no system'));
+});

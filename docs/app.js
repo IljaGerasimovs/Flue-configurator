@@ -356,7 +356,10 @@
     var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
     // sizes (px)
-    var ow = style === 'liner' ? 76 + d * 0.2 : style === 'ceramic' ? 44 + d * 0.28 : style === 'single_wall' ? 16 + d * 0.12 : 24 + d * 0.15;
+    var pw = 8 + d * 0.1;                                  // drawn width of the inner pipe
+    // inside of the brick channel in px: the entered width against the pipe's outer diameter, with offsets wide enough to hold the jog
+    var channelPx = Math.max(rec.input.offset_pairs > 0 ? pw + 66 : pw + 14, Math.min(96, pw * rec.input.shaft_mm / (d + (sys.outer_extra_mm || 0))));
+    var ow = style === 'liner' ? channelPx + 28 : style === 'ceramic' ? 44 + d * 0.28 : style === 'single_wall' ? 16 + d * 0.12 : 24 + d * 0.15;
     // the horizontal pipe from the appliance to the tee is drawn at the scale of the height, kept inside the picture
     var runMm = rec.input.run_mm || 0;
     var runPx = runMm > 0 ? Math.max(10, runMm * scale) : 0;
@@ -381,18 +384,21 @@
     if (rec.input.offset_pairs >= 1) jogs.push({ y: y0 - 0.42 * (y0 - topY), dx: 2 * JH });
     if (rec.input.offset_pairs >= 2) jogs.push({ y: y0 - 0.70 * (y0 - topY), dx: -2 * JH });
     var MIT = 0.4142;                                       // tan 22.5°: the cut of a 45° elbow tilts by this much across the pipe
-    var jogK = MIT * ow / 2;
+    var pipeW = style === 'liner' ? pw : ow;              // what the elbows and the labels of the pipe go by
+    var jogK = MIT * pipeW / 2;
     var shiftAt = function (y) {
       var t = 0;
       jogs.forEach(function (j) { if (y <= j.y - JH) t += j.dx; else if (y < j.y + JH) t += j.dx * (j.y + JH - y) / (2 * JH); });
       return t;
     };
 
+    var buildingShift = function (y) { return style === 'liner' ? 0 : shiftAt(y); };   // where the roof, the floors and the top of the chimney go
+
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
     if (inside && rec.input.roof) roofCross = clamp(y0 - rec.input.roof.surface_height_mm * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
-    var roofX = cx + shiftAt(roofCross);
+    var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
     var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
     // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
@@ -435,7 +441,7 @@
       // the floors the flue passes through, one slab for each; the flue goes through an opening in each
       for (var ci = 1; ci <= rec.input.floors; ci++) slabs.push(y0 - (y0 - roofCross) * ci / (rec.input.floors + 1));
       slabs.forEach(function (cy) {
-        var fxs = cx + shiftAt(cy), half = ow / 2 + (style === 'liner' || style === 'ceramic' ? 0 : 6);
+        var fxs = cx + buildingShift(cy), half = ow / 2 + (style === 'liner' || style === 'ceramic' ? 0 : 6);
         svg.appendChild(s('rect', { x: wallR, y: cy - 4, width: Math.max(0, fxs - half - wallR), height: 8, fill: 'url(#hatch)', style: stroke }));
         svg.appendChild(s('rect', { x: fxs + half, y: cy - 4, width: Math.max(0, floorRight - (fxs + half)), height: 8, fill: 'url(#hatch)', style: stroke }));
       });
@@ -452,7 +458,8 @@
     });
     if (!side) {
       // neck and, outside, the connector through the wall
-      svg.appendChild(s('rect', { x: cx - ow / 2 * 0.5, y: y0, width: ow * 0.5, height: inside ? 10 : 24, style: 'fill:var(--steel-2);' + stroke }));
+      var neck = style === 'liner' ? pw : ow * 0.5;
+      svg.appendChild(s('rect', { x: cx - neck / 2, y: y0, width: neck, height: inside ? 10 : 24, style: 'fill:var(--steel-2);' + stroke }));
       if (!inside) svg.appendChild(s('rect', { x: ax2, y: y0 + 10, width: cx + ow * 0.25 - ax2, height: 14, style: 'fill:var(--steel-2);' + stroke }));
     }
 
@@ -460,13 +467,18 @@
     // (a jog inside a straight shaft makes no sense, so with offsets the brick is left out)
     var inShaft = style === 'liner' || (rec.input.task === 'retrofit_liner' && style === 'single_wall' && !jogs.length);
     if (inShaft) {
+      var shaftFoot = style === 'liner' && byType.TEEH ? y0 + 16 : y0;
       var mw = style === 'liner' ? ow : ow + 32;
-      svg.appendChild(s('rect', { x: cx - mw / 2, y: crownY, width: mw, height: y0 - crownY, fill: 'url(#brick)', style: stroke }));
-      svg.appendChild(s('rect', { x: cx - mw / 2 + 14, y: crownY, width: mw - 28, height: y0 - crownY, style: 'fill:var(--bg)' }));
-      svg.appendChild(s('text', { x: cx - mw / 2 + 10.5, y: y0 - 30, class: 'svg-text', style: 'font-size:9.5px', transform: 'rotate(-90 ' + (cx - mw / 2 + 10.5) + ' ' + (y0 - 30) + ')' }, T('svg_masonry')));
+      var labelY = style === 'liner' ? Math.min(y0 - 30, sY - 90) : y0 - 30;   // above the drain, which sticks into the masonry
+      svg.appendChild(s('rect', { x: cx - mw / 2, y: crownY, width: mw, height: shaftFoot - crownY, fill: 'url(#brick)', style: stroke }));
+      svg.appendChild(s('rect', { x: cx - mw / 2 + 14, y: crownY, width: mw - 28, height: shaftFoot - crownY, style: 'fill:var(--bg)' }));
+      svg.appendChild(s('text', { x: cx - mw / 2 + 10.5, y: labelY, class: 'svg-text', style: 'font-size:9.5px', transform: 'rotate(-90 ' + (cx - mw / 2 + 10.5) + ' ' + labelY + ')' }, style === 'liner' ? T('svg_masonry_channel', { size: rec.input.shaft_shape === 'round' ? 'Ø' + rec.input.shaft_mm : rec.input.shaft_mm + ' × ' + rec.input.shaft_depth_mm }) : T('svg_masonry')));
     }
 
     // the pipe stack, drawn once per straight region so that a jog can shift what is above it
+    function capShape(y) {
+      return s('path', { d: 'M' + (cx - ow / 2 - 6) + ',' + (y) + ' L' + (cx - ow / 2 + 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 - 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' });
+    }
     function drawStack(g) {
       var fw = 8 + d * 0.1;
       // start piece
@@ -488,7 +500,10 @@
           g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-2);' + stroke }));
         } else if (style === 'liner') {
           g.appendChild(s('rect', { x: cx - fw / 2, y: y, width: fw, height: ph, style: 'fill:var(--steel-1);' + stroke }));
-          g.appendChild(s('rect', { x: cx - fw / 2 - 1.5, y: y - 1.5, width: fw + 3, height: 3, style: 'fill:var(--steel-2)' }));   // socket joint
+          // the socket on top of each section, and inside it (dashed) the end of the piece above that is pushed in
+          var l = cx - fw / 2, r = cx + fw / 2;
+          g.appendChild(s('path', { d: 'M' + l + ',' + (y + 8) + ' L' + (l - 3) + ',' + (y + 5) + ' V' + y + ' H' + (r + 3) + ' V' + (y + 5) + ' L' + r + ',' + (y + 8) + ' Z', style: 'fill:var(--steel-2);' + stroke }));
+          g.appendChild(s('path', { d: 'M' + (l + 1.5) + ',' + y + ' v5 H' + (r - 1.5) + ' v-5', style: 'fill:none;stroke:var(--ink);stroke-width:0.8;stroke-dasharray:2 1.5;opacity:0.7' }));
         } else if (style === 'ceramic') {
           g.appendChild(s('rect', { x: cx - ow / 2, y: y, width: ow, height: ph, style: 'fill:var(--steel-1);' + stroke }));
           g.appendChild(s('rect', { x: cx - ow / 2 + 11, y: y, width: ow - 22, height: ph, style: 'fill:var(--insul);' + stroke }));
@@ -499,8 +514,8 @@
         }
         if (i > 0 && style !== 'single_wall' && style !== 'liner') g.appendChild(s('line', { x1: cx - ow / 2, y1: y + ph, x2: cx + ow / 2, y2: y + ph, style: 'stroke:var(--ink);stroke-opacity:0.35;stroke-width:0.8' }));
       });
-      // cap: a wider hat
-      g.appendChild(s('path', { d: 'M' + (cx - ow / 2 - 6) + ',' + (y) + ' L' + (cx - ow / 2 + 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 - 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' }));
+      // cap: a wider hat (a liner's sits on the chimney and is drawn separately)
+      if (style !== 'liner') g.appendChild(capShape(y));
     }
     // regions
     var sorted = jogs.slice().sort(function (a, b) { return b.y - a.y; });
@@ -517,19 +532,20 @@
       var inner = s('g', { transform: r.shift ? 'translate(' + r.shift + ' 0)' : null });
       drawStack(inner); g.appendChild(inner); svg.appendChild(g);
     });
+    if (style === 'liner') svg.appendChild(capShape(crownY));
     // the diagonal pipe of each jog with its two 45° elbows
     sorted.forEach(function (j, i) {
       var sg = j.dx > 0 ? 1 : -1;
       var ax = cx + shiftAt(j.y + JH + 0.5), ay = j.y + JH, bx = ax + j.dx, by = j.y - JH;
       var diag = function (frac, fill, extra) {
-        var hf = ow / 2 * frac, k = MIT * hf * sg;
+        var hf = pipeW / 2 * frac, k = MIT * hf * sg;
         return s('path', { d: 'M' + (ax - hf) + ',' + (ay - k) + ' L' + (bx - hf) + ',' + (by - k) + ' L' + (bx + hf) + ',' + (by + k) + ' L' + (ax + hf) + ',' + (ay + k) + ' Z', style: 'fill:' + fill + ';' + (extra || '') });
       };
       if (style === 'double_wall') { svg.appendChild(diag(1, black ? '#2a2d37' : 'var(--steel-1)', stroke)); svg.appendChild(diag(0.8, 'var(--insul)')); svg.appendChild(diag(0.4, 'var(--steel-2)', stroke)); }
-      else svg.appendChild(diag(style === 'ceramic' ? 1 : 0.5, 'var(--steel-1)', stroke));
+      else svg.appendChild(diag(style === 'ceramic' || style === 'liner' ? 1 : 0.5, 'var(--steel-1)', stroke));
       // the two elbows: the cut across the pipe where the direction changes
       [[ax, ay], [bx, by]].forEach(function (p) {
-        var hw = (style === 'double_wall' || style === 'ceramic' ? ow : ow * 0.5) / 2, k = MIT * hw * sg;
+        var hw = (style === 'liner' ? pw : style === 'double_wall' || style === 'ceramic' ? ow : ow * 0.5) / 2, k = MIT * hw * sg;
         svg.appendChild(s('path', { d: 'M' + (p[0] - hw) + ',' + (p[1] - k) + ' L' + (p[0] + hw) + ',' + (p[1] + k), style: 'stroke:var(--ink);stroke-width:1.6;opacity:0.75;fill:none' }));
       });
       j.index = i; j.mx = (ax + bx) / 2; j.sg = sg;
@@ -555,7 +571,19 @@
       svg.appendChild(s('rect', { x: footX(10, 6), y: sY - 15, width: 6, height: 16, style: 'fill:var(--steel-2);' + stroke }));
       anchors.push({ type: 'DRAIN', ax: footAx(0, 18), ay: sY - 19, side: footSide });
     }
-    if (has('SUPPORT')) {
+    if (has('SUPPORT') && style === 'liner') {
+      // two arms fixed to the brickwork, each with a brace: under a tee they carry it, on a straight flue they hold a clamp round the pipe
+      var underTee = has('TEEH'), ay0 = underTee ? y0 : sY - 40, wl = cx - ow / 2 + 14, wr = cx + ow / 2 - 14;
+      var reach = underTee ? 3 : pw / 2;                            // where the arm ends, measured from the middle of the pipe
+      [[wl, cx - reach, 1], [wr, cx + reach, -1]].forEach(function (a) {
+        var brace = Math.min(9, Math.abs(a[1] - a[0]));
+        svg.appendChild(s('rect', { x: Math.min(a[0], a[1]), y: ay0, width: Math.abs(a[1] - a[0]), height: 4, style: 'fill:var(--ink);opacity:0.85' }));
+        svg.appendChild(s('rect', { x: a[2] > 0 ? a[0] - 3 : a[0], y: ay0 - 3, width: 3, height: 18, style: 'fill:var(--ink);opacity:0.85' }));
+        svg.appendChild(s('path', { d: 'M' + a[0] + ',' + (ay0 + 14) + ' L' + (a[0] + a[2] * brace) + ',' + (ay0 + 4), style: 'stroke:var(--ink);stroke-width:2;opacity:0.85;fill:none' }));
+      });
+      if (!underTee) svg.appendChild(s('rect', { x: cx - pw / 2 - 2.5, y: ay0 - 3, width: pw + 5, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:2' }));
+      anchors.push({ type: 'SUPPORT', ax: free > 0 ? wr - 2 : wl + 2, ay: ay0 + 2, side: footSide });
+    } else if (has('SUPPORT')) {
       svg.appendChild(s('rect', { x: fLeft - 6, y: sY - 40, width: ow + 12, height: 5, style: 'fill:var(--ink);opacity:0.85' }));
       anchors.push({ type: 'SUPPORT', ax: free > 0 ? right + 6 : fLeft - 6, ay: sY - 37, side: footSide });
     }
@@ -675,14 +703,14 @@
     }
     if (has('CLAMP')) {
       var cpy = topY + capPx + 3;
-      svg.appendChild(s('rect', { x: cx + shiftAt(cpy) - ow / 2 - 7, y: cpy, width: ow + 14, height: 4, rx: 1, style: 'fill:var(--ink);opacity:0.85' }));
-      anchors.push({ type: 'CLAMP', ax: cx + shiftAt(cpy) + ow / 2 + 7, ay: cpy + 2, side: 'r' });
+      svg.appendChild(s('rect', { x: cx + buildingShift(cpy) - ow / 2 - 7, y: cpy, width: ow + 14, height: 4, rx: 1, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'CLAMP', ax: cx + buildingShift(cpy) + ow / 2 + 7, ay: cpy + 2, side: 'r' });
     }
-    if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
-    if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + ow / 2, ay: py, side: 'r' }); }
+    if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + buildingShift(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
+    if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + pipeW / 2, ay: py, side: 'r' }); }
     if (has('ELBOW45') && jogs.length) {
       var jg = sorted[0];                           // the lowest jog
-      anchors.push({ type: 'ELBOW45', ax: jg.mx + 0.7071 * ow / 2, ay: jg.y + jg.sg * 0.7071 * ow / 2, side: 'r' });
+      anchors.push({ type: 'ELBOW45', ax: jg.mx + 0.7071 * pipeW / 2, ay: jg.y + jg.sg * 0.7071 * pipeW / 2, side: 'r' });
     }
 
     // numbers follow the legend order

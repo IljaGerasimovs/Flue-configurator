@@ -35,8 +35,8 @@ Status is shown twice: for the class and diameter values, and for the minimum he
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | [ ] | Fluewise Twin 316L | T600 N1 D V3 L50050 G75 | new_build | inside, outside | solid, gas, oil | no | no | T600 | yes | 75 | 15000 | 2 | 50 | 80, 100, 130, 150, 180, 200, 250 | max_height_mm, joint_overlap_mm, outer_extra_mm | clearance_mm, bracket_spacing_mm |
 | [ ] | Fluewise Twin Black | T450 N1 D V3 L50050 O75 | new_build | inside, outside | solid, gas | no | no | T450 | no | 75 | 8000 | 2 | 50 | 130, 150, 180, 200 | max_height_mm, fuels, joint_overlap_mm, outer_extra_mm | clearance_mm, bracket_spacing_mm |
-| [ ] | Fluewise Liner 316L, natural draught | T600 N1 W V2 L50050 G | retrofit_liner | inside | solid, gas, oil | no | no | T600 | yes | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm, max_height_mm, lower_support_above_mm, max_offset_pairs | none |
-| [ ] | Fluewise Liner 316L, condensing (shares parts with liner-316) | T200 P1 W V2 L50050 O | retrofit_liner | inside | gas, oil | yes | yes | T200 | no | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm, max_height_mm, lower_support_above_mm, max_offset_pairs | fuels |
+| [ ] | Fluewise Liner 316L, natural draught | T600 N1 W V2 L50050 G | retrofit_liner | inside | solid, gas, oil | no | no | T600 | yes | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm, max_height_mm, lower_support_above_mm, max_offset_pairs, designation | none |
+| [ ] | Fluewise Liner 316L, condensing (shares parts with liner-316) | T200 P1 W V2 L50050 O | retrofit_liner | inside | gas, oil | yes | yes | T200 | no | n/a | 20000 | 2 | 10 | 80, 100, 125, 155, 180, 200 | joint_overlap_mm, outer_extra_mm, max_height_mm, lower_support_above_mm, max_offset_pairs, designation | fuels |
 | [ ] | Fluewise PP Condens | T120 H1 W2 O20 | new_build, retrofit_liner | inside | gas, oil | yes | yes | T120 | no | 20 | 12000 | 2 | 10 | 60, 80, 100, 125 | max_height_mm, max_offset_pairs, joint_overlap_mm, outer_extra_mm, bracket_spacing_mm, max_unsupported_top_mm, max_free_above_roof_mm | none |
 | [ ] | Fluewise Ceramic Block | T600 N1 G | new_build | inside | solid, gas, oil | no | no | T600 | yes | 40 | 12000 | 2 | 100 | 160, 180, 200 | max_height_mm, outer_extra_mm, side_tee | none |
 
@@ -46,8 +46,8 @@ Status is shown twice: for the class and diameter values, and for the minimum he
 |---|---|---|---|---|---|---|---|
 | [ ] | Fluewise Twin 316L | 1250, 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
 | [ ] | Fluewise Twin Black | 1250, 1000, 500, 250 | 50 | inside: 2000, outside: 2000 | 1500 | n/a |  |
-| [ ] | Fluewise Liner 316L, natural draught | 1000, 500, 250 | 40 | none | n/a | 15000 | Hung from a top clamp plate, which carries up to 20 m. Above 15 m, or with a tee at the base, it also needs a lower support bracket. Natural-draught mode: solid fuel, gas and oil, not for condensing boilers. |
-| [ ] | Fluewise Liner 316L, condensing | 1000, 500, 250 | 40 | none | n/a | 15000 | Same parts as the natural-draught liner, fitted in condensing mode: acid-resistant sealant at every joint, appliance pressure up to 200 Pa, lower support bracket above 15 m or with a tee at the base. |
+| [ ] | Fluewise Liner 316L, natural draught | 1000, 500, 250 | 40 | none | n/a | 15000 | In this demo model the liner hangs from a top clamp plate, which carries up to 20 m. Above 15 m, or with a tee at the base, it also needs a lower support bracket. Natural-draught mode: solid fuel, gas and oil, not for condensing boilers. |
+| [ ] | Fluewise Liner 316L, condensing | 1000, 500, 250 | 40 | none | n/a | 15000 | Same parts as the natural-draught liner, fitted in condensing mode: acid-resistant sealant at every joint, appliance pressure up to 200 Pa, lower support bracket above 15 m or with a tee at the base (rules of this demo model). |
 | [ ] | Fluewise PP Condens | 1000, 500, 250 | 45 | inside: 2000 | 1500 | n/a |  |
 | [ ] | Fluewise Ceramic Block | 500, 250 | 0 | none | n/a | n/a | Self-supporting on its own foundation. Needs at least 100 mm of masonry cladding. |
 
