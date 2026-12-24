@@ -443,12 +443,14 @@
     var slabs = [];
     svg.appendChild(s('rect', { x: 20, y: floorY, width: floorRight - 20, height: 14, fill: 'url(#hatch)', style: stroke }));
     svg.appendChild(textLabel(24, floorY + 27, T('svg_floor')));
-    svg.appendChild(s('rect', { x: wallL, y: wallTop, width: 36, height: floorY - wallTop, fill: 'url(#hatch)', style: stroke }));
+    // inside the wall goes up to the sloping roof: its top follows the slope, with no gap for a bracket to end in
+    var wallTopR = inside ? roofY(wallR) : wallTop;
+    svg.appendChild(s('path', { d: 'M' + wallL + ',' + floorY + ' V' + wallTop + ' L' + wallR + ',' + wallTopR + ' V' + floorY + ' Z', fill: 'url(#hatch)', style: stroke, 'data-fix': 'wall' }));
     svg.appendChild(textLabel(wallL + 22, floorY - 12, T('svg_wall'), 'start', -90));
     if (inside) {
       var rx1 = wallL, th = 9;
-      svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke }));
-      svg.appendChild(textLabel(wallL + 4, roofY(wallL + 4) - th - 7, T(rec.input.pitch_assumed ? 'svg_roof_assumed' : 'svg_roof_pitch', { n: rec.input.pitch_deg })));
+      svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke, 'data-fix': 'roof' }));
+      svg.appendChild(textLabel(wallL + 4, roofY(wallL + 4) - th - 5, T(rec.input.pitch_assumed ? 'svg_roof_assumed' : 'svg_roof_pitch', { n: rec.input.pitch_deg }), 'start', -Math.atan(slope) * 180 / Math.PI));   // runs along the roof, not across it
       // the floors the flue passes through, one slab for each; the flue goes through an opening in each
       for (var ci = 1; ci <= rec.input.floors; ci++) slabs.push(y0 - (y0 - roofCross) * ci / (rec.input.floors + 1));
       slabs.forEach(function (cy) {
@@ -700,11 +702,11 @@
       var mounted = [];
       pos.forEach(function (mm) {
         var by2 = y0 - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
-        if (by2 >= wallTop) armL = wallR;
+        if (by2 >= wallTopR + 3) armL = wallR;
         else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
         if (armL === null) return;
         mounted.push({ y: by2, x: armL === wallR ? wallL + 8 : armL });
-        if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8' }));
+        if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8', 'data-fix': 'arm' }));
         svg.appendChild(s('rect', { x: pipeL - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8' }));
       });
       if (mounted.length) {
@@ -755,13 +757,13 @@
     }
     if (inside && has('JOIST')) {
       // a support under every ceiling the flue passes and one at the roof: one more than the floors
-      var jys = slabs.map(function (cy) { return cy + 10; }).concat([flashY + 14]);
-      jys.forEach(function (jy) {
-        var jx = cx + shiftAt(jy);
-        svg.appendChild(s('path', { d: 'M' + (jx - ow / 2 - 14) + ',' + jy + ' H' + (jx + ow / 2 + 14), style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
-      });
-      var jl = jys[jys.length - 1], jlx = cx + shiftAt(jl);
-      anchors.push({ type: 'JOIST', ax: jlx + ow / 2 + 14, ay: jl, side: 'r' });
+      var support = function (x1, y1, x2, y2) {
+        svg.appendChild(s('path', { d: 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
+      };
+      slabs.forEach(function (cy) { var sx = cx + shiftAt(cy); support(sx - ow / 2 - 14, cy + 5.5, sx + ow / 2 + 14, cy + 5.5); });
+      var jlx = cx + shiftAt(flashY + 14), jx1 = jlx - ow / 2 - 14, jx2 = jlx + ow / 2 + 14;
+      support(jx1, roofY(jx1) + 2.5, jx2, roofY(jx2) + 2.5);
+      anchors.push({ type: 'JOIST', ax: jx1, ay: roofY(jx1) + 2.5, side: 'l' });
     }
     if (has('CLAMP')) {
       var cpy = topY + capPx + 3;
