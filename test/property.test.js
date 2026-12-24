@@ -33,7 +33,6 @@ function randomInput(r) {
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
     connection: r() < 0.5 ? 'top' : 'back',
-    cleaning_door: r() < 0.5,
     floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
     wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far'])),
     shaft_shape: r() < 0.75 ? 'rect' : 'round',
@@ -157,13 +156,12 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(nOf('TEE'), joined ? 1 : 0, 'tee: ' + where);
       assert.equal(nOf('CLEAN'), joined ? 1 : 0, 'a cleaning section under every tee: ' + where);
       if (joined) assert.equal(nOf('INSPECT'), res.input.offset_pairs > 0 ? 1 : 0, 'second door only for offsets: ' + where);
-      // one way out for condensate, at the lowest point: the outlet of the cleaning section, or else a drain tee
-      const condensing = R.appliances.find((x) => x.id === res.input.appliance).condensing;
-      assert.equal(nOf('DRAIN'), condensing && !joined ? 1 : 0, 'drain tee: ' + where);
-      // a door that was asked for on a straight flue is there, unless the foot has one already
-      if (res.input.cleaning_door && !joined && !sys.start_has_hatch) assert.equal(nOf('INSPECT'), 1, 'asked door: ' + where);
-      // the height reached counts every part with a height, the inspection tee too
-      const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
+      // a straight flue has a condensate collector and a door above it, unless the start piece has its own
+      const inLine = !joined && !sys.start_has_hatch;
+      assert.equal(nOf('DRAIN'), inLine ? 1 : 0, 'condensate collector: ' + where);
+      if (!joined) assert.equal(nOf('INSPECT'), inLine || res.input.offset_pairs > 0 ? 1 : 0, 'cleaning door: ' + where);
+      // the height reached counts every part with a height, the collector and the inspection tee too
+      const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT', 'DRAIN'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
         + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
       assert.equal(kit.achieved_mm, heightOf, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate

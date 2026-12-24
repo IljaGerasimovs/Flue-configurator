@@ -16,6 +16,7 @@ CREATE TABLE system (
   max_offset_pairs       INTEGER NOT NULL CHECK (max_offset_pairs >= 0),
   lower_support_above_mm INTEGER,                       -- NULL: no lower support bracket needed
   side_tee INTEGER NOT NULL DEFAULT 0,                    -- 1: a tee joins an appliance outlet at the back or side to the flue
+  start_has_hatch INTEGER NOT NULL DEFAULT 0,             -- 1: the start piece has a cleanout door and a drain of its own
   crossings INTEGER NOT NULL DEFAULT 0,                  -- 1: needs plates where it crosses a wall or floor, and rafter and joist supports and a rain collar inside
   top_clamp INTEGER NOT NULL DEFAULT 0,                  -- 1: hung from a clamp plate at the top, which is its own part
   is_liner INTEGER NOT NULL DEFAULT 0,                   -- 1: a liner in an existing chimney, which has its own roof passage, so no roof flashing
@@ -70,7 +71,7 @@ INSERT INTO required_field VALUES
   ('sku'), ('ean'), ('system_id'), ('part_type'), ('name'), ('diameter_mm'), ('price_eur'), ('max_temp_c'), ('weight_kg');
 
 CREATE TABLE length_required_type (part_type TEXT PRIMARY KEY);
-INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP'), ('TEE'), ('INSPECT'), ('CLEAN');
+INSERT INTO length_required_type VALUES ('PIPE'), ('START'), ('CAP'), ('TEE'), ('INSPECT'), ('CLEAN'), ('DRAIN');
 
 CREATE TABLE check_def (
   code        TEXT PRIMARY KEY,

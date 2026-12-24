@@ -149,7 +149,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true, cleaning_door: false }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -178,7 +178,13 @@
       // a liner has no flashing either: the existing chimney has its own roof passage, and the top clamp and plate hold the liner
       var flash = o.location === 'inside' && !inMasonry && sys.element !== 'liner' ? oneVariant('FLASH', o.pitch_deg) : null;
       var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
-      var drain = o.condensing && !clean ? one('DRAIN') : null;   // with a cleaning section the outlet at its bottom is the drain
+      // A door at the foot (the cleaning section under the tee, or the ceramic base element with its cleanout door) already is the cleaning access.
+      // Without one, as on a straight connection, two parts stand in line above the adapter: a condensate collector (a gutter round an open bore,
+      // because the flue gas comes up through it) and above it an inspection tee with a door. A short straight flue does not have to have the door
+      // (LBN 231-15 point 53); having it in every kit is a decision of this project
+      var footHatch = !!sideTee || !!sys.start_has_hatch;
+      var drain = footHatch ? null : one('DRAIN');
+      var inspect = !footHatch || o.offset_pairs > 0 ? one('INSPECT') : null;   // with a door at the foot, only offsets need a second one above it
       var clamp = sys.top_clamp ? one('CLAMP') : null;
       var bracketSpacing = sys.bracket_spacing_mm && !inMasonry ? sys.bracket_spacing_mm[o.location] : null;
       var bracket = null;
@@ -190,7 +196,9 @@
       });
       if (missing.length) return { ok: false, missing: missing };
 
-      var required = heightMm - start.length_mm - cap.length_mm;
+      // the parts in line have a height of their own and take the place of pipe
+      var inLine = (drain ? drain.length_mm : 0) + (inspect ? inspect.length_mm : 0);
+      var required = heightMm - start.length_mm - cap.length_mm - inLine;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
@@ -204,24 +212,11 @@
       }
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
-      var achieved = start.length_mm + cap.length_mm + pick.covered;
-      // a door at the foot (the cleaning section under the tee, or the ceramic base element with its cleanout door) already is the cleaning access,
-      // so only offsets need a second one above it
-      var footHatch = !!sideTee || !!sys.start_has_hatch;
-      var doorNeeded = footHatch ? o.offset_pairs > 0 : needsInspection(achieved, o.offset_pairs);
-      // a short straight flue may do without (point 53), and the person can still ask for a door to clean from the room
-      var doorAsked = !footHatch && !doorNeeded && !!o.cleaning_door;
-      var inspect = doorNeeded || doorAsked ? one('INSPECT') : null;
-      if (inspect && inspect.length_mm) {
-        // the inspection tee has a height of its own and takes the place of pipe: pick the pipes again for what is left
-        pick = pickPipes(required - inspect.length_mm, options, params.height_tolerance_mm);
-        if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
-        achieved = start.length_mm + cap.length_mm + inspect.length_mm + pick.covered;
-      }
+      var achieved = start.length_mm + cap.length_mm + inLine + pick.covered;
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
-        var teeAtBase = o.condensing || !!inspect || !!connectTee; // a condensate drain or a tee stands on the base
+        var teeAtBase = !!inspect || !!connectTee; // an inspection tee or the connection tee stands on the base
         if (tallLiner || teeAtBase) {
           lowerSupport = one('SUPPORT');
           lowerWhy = tallLiner ? msg('lower_why_tall', { mm: sys.lower_support_above_mm }) : msg('lower_why_tee', {});
@@ -254,7 +249,7 @@
       if (drain) add(drain, 1, msg('drain_note', {}));
       if (base) add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
-      if (inspect) add(inspect, 1, msg(doorAsked ? 'inspect_asked_note' : sideTee ? 'inspect_offsets_note' : 'inspect_note', {}));
+      if (inspect) add(inspect, 1, msg(sideTee ? 'inspect_offsets_note' : needsInspection(achieved, o.offset_pairs) ? 'inspect_note' : 'inspect_standard_note', {}));
       var support = null;
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
@@ -306,9 +301,11 @@
       // what has to be done or looked at on site, because the catalog does not have it
       if (clean) notes.push(msg('clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
       if ((clean || inspect || drain) && (sys.element === 'liner' || inMasonry)) notes.push(msg('masonry_door_note', {}));
-      if (drain || (clean && o.condensing)) notes.push(msg('siphon_note', {}));
-      if (inspect && !footHatch) notes.push(msg('door_below_note', {}));
-      if (!inspect && !footHatch) notes.push(msg('top_cleaning_note', {}));
+      if (o.condensing && (drain || clean)) notes.push(msg('siphon_note', {}));
+      if (o.condensing && (drain || clean)) notes.push(msg('condensing_bottom_note', {}));
+      if (drain && !o.condensing) notes.push(msg('plug_note', {}));
+      if (drain && o.solid) notes.push(msg('damper_note', {}));
+      if (drain) notes.push(msg('soot_note', {}));
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
       if (inspect || clean || sys.start_has_hatch) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed
@@ -447,7 +444,7 @@
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
-          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed, cleaning_door: c.input.cleaning_door,
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed,
           in_existing_chimney: c.input.task === 'retrofit_liner'
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
@@ -485,7 +482,6 @@
       if (!byId(rules.tasks, inp.task)) throw new Error('Unknown task: ' + inp.task);
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
       inp.connection = inp.connection || 'top';
-      inp.cleaning_door = inp.cleaning_door === true;
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(isFinite(inp.outlet_mm) && inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');

@@ -17,7 +17,7 @@ A chimney is not one product but a kit: a start piece, pipes, brackets, a flashi
 ## Decisions worth mentioning
 
 - **Rules are data, not code.** Systems, rules, messages and part types live in JSON; the engine only evaluates them. A new system is a new entry plus catalog rows, and the validator tells you what is missing.
-- **The validator is part of the product.** The configurator trusts the catalog, so a missing rain cap for one diameter silently removes a system. The test catalog with 16 planted defects shows the effect: the cheapest kit drops from €715.50 to €645.90 and the ceramic system disappears.
+- **The validator is part of the product.** The configurator trusts the catalog, so a missing rain cap for one diameter silently removes a system. The test catalog with 16 planted defects shows the effect: the cheapest kit drops from €817.30 to €747.70 and the ceramic system disappears.
 - **Two implementations, one result.** The SQL checks mirror the JavaScript ones. A seeded test writes defective values (a number as text, blank, zero, out of range) into about 150 fields and requires both to agree. It found real differences the planted-defect tests had missed: SQLite treated the text "1000" as equal to the number 1000, JavaScript did not.
 - **Review, then verify.** I had the model reviewed by two AI reviewers over several rounds. Each claim was checked against the standard and the code before any change; some were wrong and are recorded as rejected, and the limits that remain are listed in the README.
 

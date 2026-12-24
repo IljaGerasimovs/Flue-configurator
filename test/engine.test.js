@@ -197,18 +197,15 @@ test('liner: lower support bracket above 15 m, judged on the finished height, or
   const kit = (appliance, outlet, h) => e.recommend({ ...base, appliance, outlet_mm: outlet, task: 'retrofit_liner', shaft_mm: 200, height_mm: h })
     .compatible.find((c) => c.system.id === 'liner-316').kit;
   const has = (k) => k.lines.some((l) => l.part_type === 'SUPPORT');
-  assert.equal(has(kit('gas_boiler', 100, 6000)), false);   // short and straight: no tee at the base
-  assert.equal(has(kit('gas_boiler', 100, 8000)), true);    // above 7 m every flue gets an inspection tee, which stands at the base
-  assert.equal(has(kit('wood_stove', 150, 6000)), false);   // no tee at the base
-  assert.equal(has(kit('wood_stove', 150, 8000)), true);    // inspection tee stands at the base
-  // the 15 m limit on its own, with the inspection tee taken out of the way
-  const noHatch = engine((d) => { d.rules.lv.cleaning_hatch_exempt_max_height_mm = 100000; });
-  const tall = (h) => noHatch.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, task: 'retrofit_liner', shaft_mm: 200, height_mm: h }).compatible.find((c) => c.system.id === 'liner-316').kit;
-  assert.equal(has(tall(14800)), false); // reaches 14880 mm
-  assert.equal(has(tall(14900)), true);  // asked for 14900, the parts reach 15090 mm
+  // a straight flue has the inspection tee at its foot and a side one has the connection tee, so a liner always stands on the support
+  [['gas_boiler', 100, 6000], ['gas_boiler', 100, 8000], ['wood_stove', 150, 6000], ['wood_stove', 150, 8000]].forEach((a) => assert.equal(has(kit(...a)), true));
+  // the note says which of the two reasons applies
+  const why = (h) => kit('gas_boiler', 100, h).lines.find((l) => l.part_type === 'SUPPORT').note;
+  assert.match(why(14800), /tee stands at the base/);  // reaches about 14.8 m
+  assert.doesNotMatch(why(16000), /tee stands at the base/);
 });
 
-test('liner: condensing mode always has the drain tee at the base, so it always gets the lower support', () => {
+test('liner: condensing mode has the condensate collector at the base and the lower support', () => {
   const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 150, height_mm: 6000 });
   const kit = r.compatible.find((c) => c.system.id === 'liner-316-p1').kit;
   assert.ok(kit.lines.some((l) => l.part_type === 'DRAIN'));
@@ -220,26 +217,28 @@ test('cleaning access: above 7 m (on the finished height) or with offsets, for e
   const e = engine();
   const kit = (inp) => e.recommend({ ...base, ...inp }).compatible.find((c) => c.system.id === 'twin-316').kit;
   const has = (inp) => kit(inp).lines.some((l) => l.part_type === 'INSPECT');
-  assert.equal(has({ height_mm: 6900 }), false); // parts reach 6920 mm
-  assert.equal(has({ height_mm: 7000 }), true);  // parts reach 7120 mm
-  assert.equal(has({ height_mm: 6000, offset_pairs: 1 }), true);
+  // in this project every straight kit has the door; the note says whether the norm asks for it
+  const inspectNote = (inp) => kit(inp).lines.find((l) => l.part_type === 'INSPECT').note;
+  assert.match(inspectNote({ height_mm: 6000 }), /does not have to have/);
+  assert.doesNotMatch(inspectNote({ height_mm: 9000 }), /does not have to have/);
+  assert.doesNotMatch(inspectNote({ height_mm: 6000, offset_pairs: 1 }), /does not have to have/);
+  assert.equal(has({ height_mm: 6000 }), true);
   // the norm does not name the fuel: gas and oil flues get it too, and every system has the part in the catalog
   const hasI = (r) => r.compatible.every((c) => c.kit.lines.some((l) => l.part_type === 'INSPECT'));
-  const noI = (r) => r.compatible.every((c) => !c.kit.lines.some((l) => l.part_type === 'INSPECT'));
   assert.ok(hasI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 9000 })));
   assert.ok(hasI(e.recommend({ ...base, appliance: 'oil_boiler', outlet_mm: 130, height_mm: 6000, offset_pairs: 1 })));
   assert.ok(hasI(e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, height_mm: 8000 })));
-  assert.ok(noI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 6000 })));
+  assert.ok(hasI(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 6000 })));
   // the cleaning hatch is told its own clearance (point 54.3)
   const withHatch = e.recommend({ ...base, height_mm: 9000 }).compatible.find((c) => c.system.id === 'twin-316').kit;
   assert.ok(withHatch.notes.some((n) => /200 mm between combustible structures and cleaning hatches/.test(n) && /120 kW/.test(n)));
-  assert.ok(!kit({ height_mm: 6000 }).notes.some((n) => /cleaning hatches/.test(n)));
+  assert.ok(kit({ height_mm: 6000 }).notes.some((n) => /cleaning hatches/.test(n)));
   // the inspection tee has a height of its own: it takes the place of pipe and counts in what is reached
   const k9 = kit({ height_mm: 9000 });
   const insp = k9.lines.find((l) => l.part_type === 'INSPECT');
   assert.ok(insp.length_mm > 0);
   const sys9 = e.recommend({ ...base, height_mm: 9000 }).compatible.find((c) => c.system.id === 'twin-316');
-  const foot9 = k9.lines.find((l) => l.part_type === 'START').length_mm + k9.lines.find((l) => l.part_type === 'CAP').length_mm;
+  const foot9 = ['START', 'DRAIN', 'CAP'].reduce((n, t) => n + k9.lines.find((l) => l.part_type === t).length_mm, 0);
   const pipes9 = k9.lines.filter((l) => l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys9.system.joint_overlap_mm), 0);
   assert.equal(k9.achieved_mm, foot9 + insp.length_mm + pipes9);
   assert.ok(k9.achieved_mm >= 9000 && k9.achieved_mm <= 9200, 'still within the 200 mm tolerance of the request');
@@ -554,8 +553,10 @@ test('outlet at the back or side: the tee replaces the appliance adapter and cou
   assert.equal(sys316.kit.achieved_mm, foot(back).length_mm + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
   const woodTop = e.recommend({ ...base, height_mm: 9000 });
   assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
-  // a low wood stove flue needs no cleaning tee with a top outlet, but has the tee with its cleaning section with a back outlet
-  assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'INSPECT'), 0);
+  // a low flue: with a top outlet the collector and the door stand above the adapter, with a back outlet the tee and its section do both
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'INSPECT'), 1);
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000 }), 'twin-316', 'DRAIN'), 1);
+  assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'DRAIN'), 0);
   assert.equal(count(e.recommend({ ...base, height_mm: 6000, connection: 'back' }), 'twin-316', 'TEE'), 1);
   // offsets need cleaning access above the foot, so an inspection tee is added above
   const offs = e.recommend({ ...base, height_mm: 6000, connection: 'back', offset_pairs: 1 });
@@ -669,7 +670,6 @@ test('ceramic chimney: the cleanout door in its base element gets the hatch clea
   assert.ok(cer({ height_mm: 6000 }).notes.some((n) => /cleaning hatches/.test(n) && /120 kW/.test(n)));
   assert.ok(!cer({ height_mm: 6000 }).lines.some((l) => l.part_type === 'INSPECT'));
   // twin-wall systems without a hatch say nothing
-  assert.ok(!e.recommend({ ...base, height_mm: 6000 }).compatible.find((c) => c.system.id === 'twin-316').kit.notes.some((n) => /cleaning hatches/.test(n)));
 });
 
 test('a liner has no horizontal pipe, and a ceramic chimney neither: the person is told that the connecting pipe is not in the catalog', () => {
@@ -923,42 +923,44 @@ test('side connection: a cleaning section under the tee is the door and the drai
   assert.ok(len('CLEAN') > 0);
 });
 
-test('the notes say what is done on site, and how a flue without a door is cleaned', () => {
+test('the notes say what is done on site', () => {
   const e = engine();
   const notes = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit.notes.join(' | ');
   const wood = { ...base, task: 'retrofit_liner', shaft_mm: 270 };
   const side = notes({ ...wood, connection: 'back' }, 'liner-316');
   assert.match(side, /600 mm above the floor/);
   assert.match(side, /soot door/);
-  assert.doesNotMatch(side, /siphon|from the top/);
-  const low = notes(wood, 'liner-316');
-  assert.match(low, /cleaned from the top/);
-  assert.doesNotMatch(low, /soot door/);
-  assert.match(notes({ ...wood, height_mm: 9000 }, 'liner-316'), /soot door/, 'the inspection tee of a tall liner is behind brickwork too');
-  assert.match(notes({ ...base, appliance: 'gas_condensing', outlet_mm: 80 }, 'pp-condens'), /siphon/);
-  assert.doesNotMatch(notes({ ...base, connection: 'back' }, 'twin-316'), /soot door|from the top/);
+  assert.doesNotMatch(side, /siphon|plug|damper|collector/);
+  const straight = notes(wood, 'liner-316');
+  assert.match(straight, /soot door/);
+  assert.match(straight, /stays closed with the plug/);
+  assert.match(straight, /damper/);
+  assert.match(straight, /does not hold soot/);
+  assert.doesNotMatch(straight, /siphon|overpressure/);
+  const condensing = notes({ ...base, appliance: 'gas_condensing', outlet_mm: 80 }, 'pp-condens');
+  assert.match(condensing, /siphon/);
+  assert.match(condensing, /overpressure is an assumption/);
+  assert.doesNotMatch(condensing, /stays closed with the plug|damper/);
+  assert.doesNotMatch(notes({ ...base, connection: 'back' }, 'twin-316'), /soot door|collector/);
 });
 
-test('a cleaning door can be asked for on a short straight flue: one more part, and the height still holds', () => {
+test('straight connection: a condensate collector and above it a cleaning door in every kit, in both liner modes', () => {
   const e = engine();
-  const kitOf = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit;
-  const has = (k, t) => k.lines.some((l) => l.part_type === t);
-  const input = { ...base, task: 'retrofit_liner', shaft_mm: 270, height_mm: 6000 };
-  const plain = kitOf(input, 'liner-316');
-  const asked = kitOf({ ...input, cleaning_door: true }, 'liner-316');
-  assert.ok(!has(plain, 'INSPECT') && has(asked, 'INSPECT'));
-  assert.ok(!has(asked, 'CLEAN') && !has(asked, 'TEE'), 'no tee and no section under it: the appliance stays below');
-  assert.ok(has(asked, 'SUPPORT') && !has(plain, 'SUPPORT'), 'a tee stands at the base');
-  assert.ok(asked.total > plain.total && asked.weight_kg > plain.weight_kg);
-  assert.ok(Math.abs(asked.achieved_mm - 6000) <= 200, 'the tee takes the place of pipe: ' + asked.achieved_mm);
-  assert.match(asked.notes.join(' '), /soot door/);
-  assert.doesNotMatch(asked.notes.join(' '), /cleaned from the top/);
-  assert.match(plain.notes.join(' '), /cleaned from the top/);
-  // where a door is there already, or the flue needs one anyway, the request changes nothing
-  [{ ...input, connection: 'back' }, { ...input, height_mm: 9000 }].forEach((i) => {
-    assert.deepEqual(kitOf({ ...i, cleaning_door: true }, 'liner-316').lines.map((l) => [l.sku, l.qty]), kitOf(i, 'liner-316').lines.map((l) => [l.sku, l.qty]));
+  const types = (input, id) => e.recommend(input).compatible.find((c) => c.system.id === id).kit.lines.map((l) => l.part_type);
+  const dry = { ...base, task: 'retrofit_liner', shaft_mm: 270, height_mm: 6000 };
+  const wet = { ...dry, appliance: 'gas_condensing', outlet_mm: 80 };
+  [[dry, 'liner-316'], [wet, 'liner-316-p1'], [{ ...base, height_mm: 6000 }, 'twin-316'], [{ ...wet, task: 'new_build' }, 'pp-condens']].forEach(([input, id]) => {
+    const straight = types(input, id);
+    assert.ok(straight.includes('DRAIN') && straight.includes('INSPECT') && !straight.includes('CLEAN'), id);
+    assert.ok(straight.indexOf('DRAIN') < straight.indexOf('INSPECT'), 'the collector is below the door: ' + id);
+    const side = types({ ...input, connection: 'back' }, id);
+    assert.ok(side.includes('CLEAN') && !side.includes('DRAIN') && !side.includes('INSPECT'), 'under the tee one section does both: ' + id);
   });
-  const cer = { ...base };
-  assert.equal(kitOf({ ...cer, cleaning_door: true }, 'ceramic').total, kitOf(cer, 'ceramic').total);
-  assert.ok(!has(kitOf({ ...input, cleaning_door: 'false' }, 'liner-316'), 'INSPECT'), 'only a real yes counts');
+  // the ceramic chimney has its own door and drain in the base element
+  const cer = types({ ...base, height_mm: 6000 }, 'ceramic');
+  assert.ok(!cer.includes('DRAIN') && !cer.includes('INSPECT'));
+  // both parts have a height and take the place of pipe
+  const k = e.recommend(dry).compatible.find((c) => c.system.id === 'liner-316').kit;
+  assert.ok(k.lines.find((l) => l.part_type === 'DRAIN').length_mm > 0);
+  assert.ok(Math.abs(k.achieved_mm - 6000) <= 200, String(k.achieved_mm));
 });
