@@ -33,8 +33,7 @@ CREATE VIEW v_required_part AS
   UNION ALL SELECT id, 'TEE', NULL FROM v_own_system WHERE side_tee = 1
   UNION ALL SELECT id, 'CLEAN', NULL FROM v_own_system WHERE side_tee = 1
   UNION ALL SELECT id, 'ELBOW45', NULL FROM v_own_system WHERE max_offset_pairs > 0
-  UNION ALL SELECT s.id, 'DRAIN', NULL FROM v_own_system s
-              WHERE s.condensing_ok = 1 OR EXISTS (SELECT 1 FROM system m WHERE m.catalog_system = s.id AND m.condensing_ok = 1)
+  UNION ALL SELECT id, 'DRAIN', NULL FROM v_own_system WHERE start_has_hatch = 0
   UNION ALL SELECT id, 'SUPPORT', NULL FROM v_own_system WHERE lower_support_above_mm IS NOT NULL
   UNION ALL SELECT id, 'INSPECT', NULL FROM v_own_system
   UNION ALL SELECT id, 'CLAMP', NULL FROM v_own_system WHERE top_clamp = 1;

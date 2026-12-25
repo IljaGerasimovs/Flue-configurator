@@ -19,6 +19,7 @@ const CAP_HEIGHT_MM = 120;
 const INSPECT_HEIGHT_MM = 300;
 const TEE_HEIGHT_MM = 350;
 const CLEAN_HEIGHT_MM = 300; // hangs below the tee, so it is not part of the flue height
+const DRAIN_HEIGHT_MM = 150; // the condensate collector stands in line with the flue, so it counts in the height
 
 const GENERIC_LABELS = {
   START: 'Appliance adapter',
@@ -33,10 +34,10 @@ const GENERIC_LABELS = {
   JOIST: 'Rafter and joist support',
   COLLAR: 'Rain collar',
   CAP: 'Rain cap',
-  DRAIN: 'Condensate drain tee',
+  DRAIN: 'Condensate collector with side outlet and plug',
   SUPPORT: 'Lower support bracket',
   INSPECT: 'Inspection tee with cap',
-  CLEAN: 'Cleaning section with door and drain'
+  CLEAN: 'Cleaning section with door, drain and plug'
 };
 
 function ean13(body12) {
@@ -49,8 +50,7 @@ function round1(x) { return Math.round(x * 10) / 10; }
 function round2(x) { return Math.round(x * 100) / 100; }
 
 // One definition of 'which parts does a system need', shared with the validator.
-const { requiredTypes: requiredTypesFor } = require('../src/validate');
-function requiredTypes(sys) { return requiredTypesFor(sys, systemsFile.systems); }
+const { requiredTypes } = require('../src/validate');
 
 function priceOf(sys, type, d, len, step) {
   let p = BASE_PRICE[type] * sys.price_multiplier * Math.pow(d / 100, 1.25);
@@ -88,6 +88,7 @@ for (const sys of systems()) {
         : type === 'INSPECT' ? [INSPECT_HEIGHT_MM]
         : type === 'TEE' ? [TEE_HEIGHT_MM]
         : type === 'CLEAN' ? [CLEAN_HEIGHT_MM]
+        : type === 'DRAIN' ? [DRAIN_HEIGHT_MM]
         : [null];
       // a part with variants gets one row per step of its axis; the others get one row
       const steps = AXES[type] ? AXES[type].steps : [null];

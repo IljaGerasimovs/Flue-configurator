@@ -6,7 +6,7 @@
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, shaft_depth_mm: 200, shaft_shape: 'rect', flue_mm: null, offset_pairs: 0, priority: 'budget', connection: 'top' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', wallOpen: false };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', rise: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -158,13 +158,16 @@
       h('legend', null, stepTitle(3, T('q_connection'))),
       choice('connection', R.connections, inp.connection),
       h('p', { class: 'hint' }, T('q_connection_hint')),
-      inp.connection !== 'back' ? h('div', { class: 'run-field' },
-        h('label', { class: 'check', for: 'f-door' }, h('input', { id: 'f-door', name: 'cleaning_door', type: 'checkbox', checked: !!inp.cleaning_door }), h('span', null, T('cleaning_door'))),
-        h('p', { class: 'hint' }, T('cleaning_door_hint'))) : null,
       inp.connection === 'back' ? h('div', { class: 'run-field' },
         h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T('run'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
-        h('p', { class: 'hint' }, T('run_hint'))) : null));
+        h('p', { class: 'hint' }, T('run_hint'))) : null,
+      // a chimney that takes the connection only from the side needs to know how far above a top outlet that inlet stands
+      // shown by update() only while such a chimney is among the answers
+      inp.connection === 'top' ? h('div', { class: 'run-field', id: 'rise-field', hidden: true },
+        h('label', { class: 'lbl', for: 'f-rise' }, h('span', null, T('rise'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-rise', name: 'rise_mm', type: 'number', min: 200, max: 2000, step: 50, value: state.rise, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
+        h('p', { class: 'hint' }, T('rise_hint'))) : null));
 
     form.appendChild(h('fieldset', { class: 'field' },
       h('legend', null, stepTitle(4, T('q_task'))),
@@ -266,6 +269,7 @@
     state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
     state.input.floors = state.floors === '' ? null : Number(state.floors);
     state.input.run_mm = state.run === '' ? null : Number(state.run);
+    state.input.rise_mm = state.rise === '' ? null : Number(state.rise);
   }
 
   /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
@@ -282,8 +286,8 @@
   function readForm(ev) {
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
-    if (t.name === 'cleaning_door') { inp.cleaning_door = t.checked; state.selected = null; update(); return; }
     if (t.name === 'run_mm') { state.run = t.value; syncOptional(); state.selected = null; update(); return; }
+    if (t.name === 'rise_mm') { state.rise = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
@@ -349,7 +353,8 @@
 
     var sys = sel.system, kit = sel.kit, d = sel.diameter, H = rec.input.height_mm;
     var inside = rec.input.location === 'inside';
-    var side = rec.input.connection === 'back';          // the appliance outlet is at the back or the side, so the appliance stands beside the flue
+    var side = rec.input.connection === 'back' || kit.below_axis_mm > 0;   // the appliance stands beside the flue
+    var bent = side && rec.input.connection !== 'back';  // a top outlet joining from the side: the pipe goes up from the appliance and turns
     var style = sys.draw || 'double_wall';
     var hasWall = style === 'double_wall' || style === 'single_wall';
     var black = sys.id === 'twin-black';
@@ -357,7 +362,9 @@
     var W = 440, HH = 640, floorY = 604, y0 = side ? floorY - 72 : floorY - 48, topLimit = 64;
     var lines = kit.lines, byType = {};
     lines.forEach(function (l) { (byType[l.part_type] = byType[l.part_type] || []).push(l); });
-    var scale = (y0 - topLimit) / Math.max(kit.achieved_mm, H);
+    var below = kit.below_axis_mm || 0;                    // the part of the foot piece under the axis the height is measured from
+    var rise = kit.rise_mm || 0;                          // of the height, the part between a top outlet and the branch: not drawn to scale
+    var scale = (y0 - topLimit) / (Math.max(kit.achieved_mm, H) - rise + below);
     var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
     // sizes (px)
@@ -374,8 +381,14 @@
     var fLeft = cx - ow / 2, fRight = cx + ow / 2;
     var footLine = (byType.TEE || byType.START)[0];
     var minStart = style === 'ceramic' ? 34 : side ? 22 : 14;           // room for the branch and, on ceramic, the door
-    scale *= 1 - Math.max(0, minStart - footLine.length_mm * scale) / (y0 - topLimit);   // a foot drawn taller takes that room from the rest
+    // on a straight connection the condensate collector and the door above it stand in line with the flue, between the adapter and the pipes
+    var drainPart = byType.DRAIN ? byType.DRAIN[0] : null;
+    var doorPart = drainPart && byType.INSPECT ? byType.INSPECT[0] : null;
+    var lift = [[footLine, minStart], [drainPart, 18], [doorPart, 26]].reduce(function (n, p) { return n + (p[0] ? Math.max(0, p[1] - p[0].length_mm * scale) : 0); }, 0);
+    scale *= 1 - lift / (y0 - topLimit);   // a foot drawn taller takes that room from the rest
     var startPx = Math.max(minStart, footLine.length_mm * scale);
+    var drainPx = drainPart ? Math.max(18, drainPart.length_mm * scale) : 0;
+    var doorPx = doorPart ? Math.max(26, doorPart.length_mm * scale) : 0;
     var cleanPx = byType.CLEAN ? Math.max(30, byType.CLEAN[0].length_mm * scale) : 0;
     var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
     var pipes = [];
@@ -384,8 +397,11 @@
     });
     var pipesPx = pipes.reduce(function (a, b) { return a + b; }, 0);
     var sY = y0 - startPx;
-    var topY = sY - pipesPx - capPx;
+    var pipeY = sY - drainPx - doorPx;                      // where the pipes start
+    var topY = pipeY - pipesPx - capPx;
     var crownY = topY + capPx;
+    // the zero of the flue height: its foot, or the axis of the branch when the appliance joins from the back or side
+    var zeroY = sY + startPx * (1 - below / footLine.length_mm);
 
     // offsets: a jog is two 45° elbows with a diagonal pipe between them, so it moves the flue sideways by as much as it rises
     var JH = 15, jogs = [];
@@ -404,19 +420,19 @@
 
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
-    if (inside && rec.input.roof) roofCross = clamp(y0 - rec.input.roof.surface_height_mm * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
+    if (inside && rec.input.roof) roofCross = clamp(zeroY - (rec.input.roof.surface_height_mm - rise) * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
     var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
     var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
     // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
-    if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, y0 - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
+    if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, zeroY - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
     var rx2 = clamp(roofX + (roofCross - 40) / Math.max(slope, 0.05), fRight + 44, 330);
     var appLabel = cap(rec.appliance.short.replace(/^(a|an) /, ''));
     var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
-    var tyArm = sY + startPx * (style === 'ceramic' ? 0.25 : 0.35);   // height of the tee arm
+    var tyArm = zeroY;                                      // height of the tee arm, used when the appliance stands beside the flue
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
-    var aTop = side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
+    var aTop = bent ? tyArm + clamp(rise * scale, 16, 46) : side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
     else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
       runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
@@ -440,12 +456,14 @@
     var slabs = [];
     svg.appendChild(s('rect', { x: 20, y: floorY, width: floorRight - 20, height: 14, fill: 'url(#hatch)', style: stroke }));
     svg.appendChild(textLabel(24, floorY + 27, T('svg_floor')));
-    svg.appendChild(s('rect', { x: wallL, y: wallTop, width: 36, height: floorY - wallTop, fill: 'url(#hatch)', style: stroke }));
+    // inside the wall goes up to the sloping roof: its top follows the slope, with no gap for a bracket to end in
+    var wallTopR = inside ? roofY(wallR) : wallTop;
+    svg.appendChild(s('path', { d: 'M' + wallL + ',' + floorY + ' V' + wallTop + ' L' + wallR + ',' + wallTopR + ' V' + floorY + ' Z', fill: 'url(#hatch)', style: stroke, 'data-fix': 'wall' }));
     svg.appendChild(textLabel(wallL + 22, floorY - 12, T('svg_wall'), 'start', -90));
     if (inside) {
       var rx1 = wallL, th = 9;
-      svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke }));
-      svg.appendChild(textLabel(wallL + 4, roofY(wallL + 4) - th - 7, T(rec.input.pitch_assumed ? 'svg_roof_assumed' : 'svg_roof_pitch', { n: rec.input.pitch_deg })));
+      svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke, 'data-fix': 'roof' }));
+      svg.appendChild(textLabel(wallL + 4, roofY(wallL + 4) - th - 5, T(rec.input.pitch_assumed ? 'svg_roof_assumed' : 'svg_roof_pitch', { n: rec.input.pitch_deg }), 'start', -Math.atan(slope) * 180 / Math.PI));   // runs along the roof, not across it
       // the floors the flue passes through, one slab for each; the flue goes through an opening in each
       for (var ci = 1; ci <= rec.input.floors; ci++) slabs.push(y0 - (y0 - roofCross) * ci / (rec.input.floors + 1));
       slabs.forEach(function (cy) {
@@ -477,7 +495,7 @@
     if (inShaft) {
       var shaftFoot = style === 'liner' && byType.CLEAN ? floorY : y0;   // the brickwork goes down past the cleaning section to the floor
       var mw = style === 'liner' ? ow : ow + 32;
-      var labelY = Math.min(y0 - 30, sY - 90);   // above the drain and the opening in the brickwork
+      var labelY = Math.min(y0 - 30, sY - drainPx - doorPx - 40);   // above the drain and the opening in the brickwork
       svg.appendChild(s('rect', { x: cx - mw / 2, y: crownY, width: mw, height: shaftFoot - crownY, fill: 'url(#brick)', style: stroke }));
       svg.appendChild(s('rect', { x: cx - mw / 2 + 14, y: crownY, width: mw - 28, height: shaftFoot - crownY, style: 'fill:var(--bg)' }));
       if (shaftFoot === floorY) svg.appendChild(s('rect', { x: cx - mw / 2 + 14, y: floorY - 5, width: mw - 28, height: 5, fill: 'url(#brick)', style: stroke }));
@@ -499,13 +517,17 @@
       if (style === 'ceramic') {
         g.appendChild(s('rect', { x: cx - ow / 2, y: sY, width: ow, height: startPx, style: 'fill:var(--steel-1);' + stroke }));
         door(g, cx, sY + startPx * (side ? 0.55 : 0.3), 16, startPx * (side ? 0.4 : 0.55));
+        // the drain at the foot of the base element, closed with its plug
+        var nx = cx + free * ow / 2;
+        g.appendChild(s('rect', { x: Math.min(nx, nx + free * 9), y: y0 - 11, width: 9, height: 5, style: 'fill:var(--steel-2);' + stroke }));
+        g.appendChild(s('rect', { x: Math.min(nx + free * 9, nx + free * 12), y: y0 - 12.5, width: 3, height: 8, style: 'fill:var(--ink)' }));
       } else if (style === 'liner') {
         g.appendChild(s('rect', { x: cx - fw / 2 - 2, y: sY, width: fw + 4, height: startPx, style: 'fill:var(--steel-2);' + stroke }));
       } else {
         var sw = style === 'single_wall' ? ow : ow * 0.9;
         g.appendChild(s('rect', { x: cx - sw / 2, y: sY, width: sw, height: startPx, style: 'fill:var(--steel-2);' + stroke }));
       }
-      var y = sY;
+      var y = pipeY;
       pipes.forEach(function (ph, i) {
         y -= ph;
         if (style === 'double_wall') {
@@ -570,10 +592,8 @@
     var anchors = [];
     var has = function (t) { return !!byType[t]; };
     // small parts at the foot stick out on the free side of the flue: the right, or the left when the appliance stands on the right
-    // a liner's drain and inspection tee sit on the pipe inside the shaft, not on the masonry
+    // a liner's collector and inspection tee sit on the pipe inside the shaft, not on the masonry
     var pipeHalf = style === 'liner' ? (8 + d * 0.1) / 2 : ow / 2;
-    var footX = function (off, w) { return free > 0 ? cx + pipeHalf + off : cx - pipeHalf - off - w; };
-    var footAx = function (off, w) { return free > 0 ? cx + pipeHalf + off + w : cx - pipeHalf - off - w; };
     var footSide = free > 0 ? 'r' : 'l';
     if (has('BASE')) {
       var bx1 = hasWall ? wallR : fLeft - 12, by = style === 'ceramic' ? y0 - 2 : side ? y0 + cleanPx : sY - 3;   // under the cleaning section it carries everything from below
@@ -612,43 +632,54 @@
       anchors.push({ type: 'CLEAN', ax: free > 0 ? cx + bodyW / 2 : cx - bodyW / 2, ay: cyTop + cleanPx / 2, side: footSide });
     }
     if (has('DRAIN')) {
-      svg.appendChild(s('rect', { x: footX(0, 18), y: sY - 24, width: 18, height: 9, style: 'fill:var(--steel-2);' + stroke }));
-      svg.appendChild(s('rect', { x: footX(10, 6), y: sY - 15, width: 6, height: 16, style: 'fill:var(--steel-2);' + stroke }));
-      anchors.push({ type: 'DRAIN', ax: footAx(0, 18), ay: sY - 19, side: footSide });
+      var dy = sY - drainPx, dw = bodyW + 6, bore = style === 'liner' || style === 'single_wall' ? pw : 8 + d * 0.1;
+      if (inShaft) { siteWork = true; svg.appendChild(s('rect', { x: cx - bodyW / 2 - 9, y: sY - drainPx - doorPx - 3, width: bodyW + 18, height: drainPx + doorPx + 2, rx: 3, style: dashed })); }
+      // the collector in section: the bore stays open, a gutter runs round it between the bore and the outer wall
+      svg.appendChild(s('rect', { x: cx - dw / 2, y: dy, width: dw, height: drainPx, style: 'fill:' + bodyFill + ';' + stroke }));
+      svg.appendChild(s('rect', { x: cx - bore / 2, y: dy, width: bore, height: drainPx, style: 'fill:var(--bg);' + stroke }));
+      [-1, 1].forEach(function (k) {
+        var inner = cx + k * bore / 2, outer = cx + k * (dw / 2 - 1.5);
+        svg.appendChild(s('path', { d: 'M' + inner + ',' + (sY - drainPx * 0.55) + ' L' + inner + ',' + (sY - 2) + ' L' + outer + ',' + (sY - 2) + ' Z', style: black ? 'fill:var(--steel-2)' : 'fill:var(--ink);opacity:0.75' }));
+      });
+      // the side outlet at the bottom of the gutter
+      var ex = cx + free * dw / 2, outY = sY - 7;
+      svg.appendChild(s('rect', { x: Math.min(ex, ex + free * 8), y: outY, width: 8, height: 5, style: 'fill:var(--steel-2);' + stroke }));
       // the hose passes the appliance, which stands under the flue, and ends in a trap at the floor
-      var hx = footX(10, 6) + 3, out = cx + free * 68;
-      siphon('M' + hx + ',' + (sY + 1) + ' v4 H' + out, out, floorY, free);
-      opening(sY - 29, 30);
+      var trap = cx + free * Math.max(68, ow / 2 + 12);
+      if (condensing) siphon('M' + (ex + free * 8) + ',' + (outY + 2.5) + ' H' + trap, trap, floorY, free);
+      else svg.appendChild(s('rect', { x: free > 0 ? ex + 8 : ex - 11, y: outY - 1.5, width: 3, height: 8, style: 'fill:var(--ink)' }));   // closed with a plug
+      anchors.push({ type: 'DRAIN', ax: ex, ay: dy + 4, side: footSide });
     }
     if (has('SUPPORT') && style === 'liner') {
       // two arms fixed to the brickwork, each with a brace: under a tee they carry it, on a straight flue they hold a clamp round the pipe
-      var underTee = has('TEE'), ay0 = underTee ? y0 + cleanPx : sY - (has('DRAIN') ? 50 : 40), wl = cx - ow / 2 + 14, wr = cx + ow / 2 - 14;
-      var reach = underTee ? 3 : pw / 2;                            // where the arm ends, measured from the middle of the pipe
+      var underTee = has('TEE'), ay0 = underTee ? y0 + cleanPx : sY - 2, wl = cx - ow / 2 + 14, wr = cx + ow / 2 - 14;   // else right under the collector
+      var reach = underTee ? 3 : (bodyW + 6) / 2;                            // where the arm ends, measured from the middle of the pipe
       [[wl, cx - reach, 1], [wr, cx + reach, -1]].forEach(function (a) {
         var brace = Math.min(9, Math.abs(a[1] - a[0]));
         svg.appendChild(s('rect', { x: Math.min(a[0], a[1]), y: ay0, width: Math.abs(a[1] - a[0]), height: 4, style: 'fill:var(--ink);opacity:0.85' }));
         svg.appendChild(s('rect', { x: a[2] > 0 ? a[0] - 3 : a[0], y: ay0 - 3, width: 3, height: 18, style: 'fill:var(--ink);opacity:0.85' }));
         svg.appendChild(s('path', { d: 'M' + a[0] + ',' + (ay0 + 14) + ' L' + (a[0] + a[2] * brace) + ',' + (ay0 + 4), style: 'stroke:var(--ink);stroke-width:2;opacity:0.85;fill:none' }));
       });
-      if (!underTee) svg.appendChild(s('rect', { x: cx - pw / 2 - 2.5, y: ay0 - 3, width: pw + 5, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:2' }));
       anchors.push({ type: 'SUPPORT', ax: free > 0 ? wr - 2 : wl + 2, ay: ay0 + 2, side: footSide });
     } else if (has('SUPPORT')) {
-      svg.appendChild(s('rect', { x: fLeft - 6, y: sY - 40, width: ow + 12, height: 5, style: 'fill:var(--ink);opacity:0.85' }));
-      anchors.push({ type: 'SUPPORT', ax: free > 0 ? right + 6 : fLeft - 6, ay: sY - 37, side: footSide });
+      svg.appendChild(s('rect', { x: fLeft - 6, y: sY - 2, width: ow + 12, height: 5, style: 'fill:var(--ink);opacity:0.85' }));
+      anchors.push({ type: 'SUPPORT', ax: free > 0 ? right + 6 : fLeft - 6, ay: sY + 1, side: footSide });
     }
     if (has('INSPECT')) {
-      var iy = sY - (has('DRAIN') || (style === 'liner' && has('SUPPORT') && !has('TEE')) ? 82 : 62), ix = cx + shiftAt(iy + 9);
-      svg.appendChild(s('rect', { x: ix - bodyW / 2, y: iy, width: bodyW, height: 20, style: 'fill:' + bodyFill + ';' + stroke }));
-      door(svg, ix, iy + 3.5, Math.max(11, bodyW - 8), 13);
-      if (inShaft) { siteWork = true; svg.appendChild(s('rect', { x: ix - bodyW / 2 - 7, y: iy - 5, width: bodyW + 14, height: 30, rx: 3, style: dashed })); }
-      anchors.push({ type: 'INSPECT', ax: ix + free * bodyW / 2, ay: iy + 10, side: footSide });
+      // in line above the collector; on a flue that has its door at the foot, a second one higher up for the offsets
+      var ih = doorPx || 20, iy = doorPx ? pipeY : sY - 62, ix = cx + shiftAt(iy + 9);
+      svg.appendChild(s('rect', { x: ix - bodyW / 2, y: iy, width: bodyW, height: ih, style: 'fill:' + bodyFill + ';' + stroke }));
+      door(svg, ix, iy + 4, Math.max(11, bodyW - 8), ih - 8);
+      if (inShaft && !doorPx) { siteWork = true; svg.appendChild(s('rect', { x: ix - bodyW / 2 - 7, y: iy - 5, width: bodyW + 14, height: ih + 10, rx: 3, style: dashed })); }
+      anchors.push({ type: 'INSPECT', ax: ix + free * bodyW / 2, ay: iy + ih / 2, side: footSide });
     }
     // appliance outlet at the back or side: a tee at the foot of the flue and a horizontal pipe, as long as the run asked for, to the appliance
     if (side) {
       var dir = inside ? 1 : -1;                                       // inside the appliance stands to the right of the flue, outside it stands behind the wall, to the left
       var tw = style === 'liner' ? (8 + d * 0.1) / 2 + 5 : ow / 2 + 3;  // half width of the tee body
       var armStart = dir > 0 ? cx + tw : cx - tw, armEnd = dir > 0 ? fRight + 8 : fLeft - 8;
-      var runFrom = dir > 0 ? armEnd : ax2, runTo = dir > 0 ? ax1 : armEnd;
+      var riser = (ax1 + ax2) / 2;                                     // where a bent pipe comes up from the appliance
+      var runFrom = dir > 0 ? armEnd : bent ? riser : ax2, runTo = dir > 0 ? (bent ? riser : ax1) : armEnd;
       var inCatalog = lines.some(function (l) { return l.horizontal; });
       var armLo = Math.min(armStart, armEnd), armHi = Math.max(armStart, armEnd);
       if (has('TEE')) {
@@ -673,13 +704,17 @@
           // a connecting pipe, which the catalog does not have: drawn dashed and not counted
           svg.appendChild(s('rect', { x: runFrom, y: tyArm - 5, width: runTo - runFrom, height: 10, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
         }
-        if (runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 9, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runMm) + ' ' + T('unit_mm')));
+        if (!bent && runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 9, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runMm) + ' ' + T('unit_mm')));
+      }
+      if (bent) {
+        svg.appendChild(s('rect', { x: riser - 5, y: tyArm - 5, width: 10, height: aTop - tyArm + 5, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
+        svg.appendChild(s('text', { x: riser + 9, y: (tyArm + aTop) / 2 + 6, class: 'svg-text', style: 'font-size:9.5px' }, num(rise) + ' ' + T('unit_mm')));
       }
       // the outlet collar of the appliance
-      svg.appendChild(s('rect', { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
+      svg.appendChild(s('rect', bent ? { x: riser - 7, y: aTop - 4, width: 14, height: 4, style: 'fill:var(--ink);opacity:0.88' } : { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
       if (has('TEE')) anchors.push(free > 0 ? { type: 'TEE', ax: cx + tw, ay: tyArm - 4, side: 'r' } : { type: 'TEE', ax: cx - tw, ay: tyArm - 4, side: 'l' });
     }
-    if (has('START')) anchors.push({ type: 'START', ax: free > 0 ? (style === 'liner' ? cx + 8 : right) : (style === 'liner' ? cx - 8 : fLeft), ay: sY + startPx / 2, side: footSide });
+    if (has('START')) anchors.push({ type: 'START', ax: free > 0 ? (style === 'liner' ? cx + 8 : right) : (style === 'liner' ? cx - 8 : fLeft), ay: sY + startPx * (drainPx ? 0.75 : 0.5), side: footSide });
 
     // wall brackets, at the positions the engine calculated
     if (kit.support && hasWall) {
@@ -688,12 +723,12 @@
       // what is there: on the wall below the top of the wall, on a rafter under the sloping roof, and none above the roof, where the flue stands free
       var mounted = [];
       pos.forEach(function (mm) {
-        var by2 = y0 - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
-        if (by2 >= wallTop) armL = wallR;
+        var by2 = zeroY - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
+        if (by2 >= wallTopR + 3) armL = wallR;
         else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
         if (armL === null) return;
         mounted.push({ y: by2, x: armL === wallR ? wallL + 8 : armL });
-        if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8' }));
+        if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8', 'data-fix': 'arm' }));
         svg.appendChild(s('rect', { x: pipeL - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8' }));
       });
       if (mounted.length) {
@@ -744,13 +779,13 @@
     }
     if (inside && has('JOIST')) {
       // a support under every ceiling the flue passes and one at the roof: one more than the floors
-      var jys = slabs.map(function (cy) { return cy + 10; }).concat([flashY + 14]);
-      jys.forEach(function (jy) {
-        var jx = cx + shiftAt(jy);
-        svg.appendChild(s('path', { d: 'M' + (jx - ow / 2 - 14) + ',' + jy + ' H' + (jx + ow / 2 + 14), style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
-      });
-      var jl = jys[jys.length - 1], jlx = cx + shiftAt(jl);
-      anchors.push({ type: 'JOIST', ax: jlx + ow / 2 + 14, ay: jl, side: 'r' });
+      var support = function (x1, y1, x2, y2) {
+        svg.appendChild(s('path', { d: 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7' }));
+      };
+      slabs.forEach(function (cy) { var sx = cx + shiftAt(cy); support(sx - ow / 2 - 14, cy + 5.5, sx + ow / 2 + 14, cy + 5.5); });
+      var jlx = cx + shiftAt(flashY + 14), jx1 = jlx - ow / 2 - 14, jx2 = jlx + ow / 2 + 14;
+      support(jx1, roofY(jx1) + 2.5, jx2, roofY(jx2) + 2.5);
+      anchors.push({ type: 'JOIST', ax: jx1, ay: roofY(jx1) + 2.5, side: 'l' });
     }
     if (has('CLAMP')) {
       var cpy = topY + capPx + 3;
@@ -758,7 +793,7 @@
       anchors.push({ type: 'CLAMP', ax: cx + buildingShift(cpy) + ow / 2 + 7, ay: cpy + 2, side: 'r' });
     }
     if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + buildingShift(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
-    if (has('PIPE')) { var py = sY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + pipeW / 2, ay: py, side: 'r' }); }
+    if (has('PIPE')) { var py = pipeY - pipesPx * 0.55; anchors.push({ type: 'PIPE', ax: cx + shiftAt(py) + pipeW / 2, ay: py, side: 'r' }); }
     if (has('ELBOW45') && jogs.length) {
       var jg = sorted[0];                           // the lowest jog
       anchors.push({ type: 'ELBOW45', ax: jg.mx + 0.7071 * pipeW / 2, ay: jg.y + jg.sg * 0.7071 * pipeW / 2, side: 'r' });
@@ -784,10 +819,11 @@
     });
 
     // total reach
+    var footY = bent ? aTop : zeroY;   // where the height starts: the outlet of the appliance
     var dx = 418;
-    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + y0 + ' H' + (dx + 5) + ' M' + dx + ',' + y0 + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
-    var midY = (y0 + topY) / 2;
-    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T('dim_reach', { n: num(kit.achieved_mm) })));
+    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + footY + ' H' + (dx + 5) + ' M' + dx + ',' + footY + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
+    var midY = (footY + topY) / 2;
+    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T(bent ? 'dim_reach_outlet' : below ? 'dim_reach_axis' : 'dim_reach', { n: num(kit.achieved_mm) })));
 
     // header
     svg.appendChild(s('text', { x: 20, y: 20, class: 'svg-text strong' }, T('svg_title', { name: sys.name })));
@@ -970,6 +1006,15 @@
   }
 
   // --- orchestration -------------------------------------------------------------
+  /** The rise to a side inlet matters only while a chimney joined from the side alone is offered, or is ruled out by the height of its own parts. */
+  function riseMatters(rec) {
+    var sideOnly = function (x) { return x.system.start_has_hatch && !x.system.side_tee; };
+    var byHeight = D.rules.rules.filter(function (r) { return r.kind === 'height_max_kit'; }).map(function (r) { return r.id; });
+    return rec.compatible.some(sideOnly) || rec.rejected.some(function (x) {
+      return sideOnly(x) && x.reasons.every(function (why) { return byHeight.indexOf(why.id) >= 0; });
+    });
+  }
+
   function update() {
     var rec;
     if (!(state.input.height_mm >= 1000)) { $('#results').textContent = T('height_needed'); return; }
@@ -980,6 +1025,8 @@
     try { rec = engine.recommend(state.input); }
     catch (e) { $('#results').textContent = T('error_generic', { message: e.message }); return; }
     last = rec;
+    var riseField = $('#rise-field');
+    if (riseField) riseField.hidden = !riseMatters(rec);
     if (!state.selected || !rec.compatible.some(function (c) { return c.system.id === state.selected; })) {
       state.selected = rec.compatible.length ? rec.compatible[0].system.id : null;
     }
@@ -1012,6 +1059,7 @@
     state.wall = '';
     state.floors = '';
     state.run = '';
+    state.rise = '';
     state.wallOpen = false;
     state.catalog = 'clean';
     state.selected = null;

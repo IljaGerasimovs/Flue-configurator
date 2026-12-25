@@ -37,7 +37,7 @@
     "shaft_depth": "Depth",
     "shaft_diameter": "Diameter",
     "q_height": "How tall must the flue be?",
-    "q_height_hint": "Measure from the appliance outlet to the top of the cap, in metres.",
+    "q_height_hint": "Measure from the appliance outlet (for a back or side outlet, from its axis) to the top of the cap, in metres.",
     "q_height_help": "Not sure? A rough guide: one storey about 5 m, two storeys about 8 m, three storeys about 11 m.",
     "q_offsets": "How many sideways offsets does the route need?",
     "q_offsets_hint": "One offset is made with two 45° elbows. A straight vertical flue is simpler and usually cheaper.",
@@ -94,7 +94,7 @@
     "part_plain": {
       "START": "Connects the first pipe to the outlet of the appliance.",
       "BASE": "Carries the weight of the whole flue. It sits at the bottom.",
-      "DRAIN": "Collects the liquid that forms in a condensing flue and leads it away.",
+      "DRAIN": "A short piece of pipe with a gutter inside and a side outlet. It catches liquid running down the walls and leaves the way open for the gas. It does not hold soot. Without a permanent drain the outlet is plugged.",
       "INSPECT": "A T-piece with a removable cap, so soot can be cleaned out.",
       "SUPPORT": "A second support at the bottom, so the weight does not hang only from the top clamp.",
       "PIPE": "The straight sections. They plug into each other. The kit uses the fewest pieces that reach the height.",
@@ -180,6 +180,8 @@
     "svg_outside": "Outside",
     "svg_inside": "Inside",
     "dim_reach": "{n} mm in total",
+    "dim_reach_axis": "{n} mm from the branch axis",
+    "dim_reach_outlet": "{n} mm from the appliance outlet",
     "dim_spacing": "every {n} mm",
     "dim_free": "{n} mm free",
     "svg_title": "{name}",
@@ -231,9 +233,9 @@
     "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up. With a collar on the back or side, the flue joins through a tee at the bottom.",
     "run": "Horizontal pipe from the appliance to the tee",
     "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
+    "rise": "Rise from the appliance outlet to the side inlet of the ceramic block",
+    "rise_hint": "Only the ceramic chimney needs it, because it takes the connection from the side. Leave empty to take 500 mm. It is part of the height.",
     "horizontal_section": "horizontal section",
-    "cleaning_door": "A cleaning door at the foot, to clean from the room",
-    "cleaning_door_hint": "Above 7 m and with offsets it is added anyway, and the ceramic chimney has a door already.",
     "drawing_dashed": "A dashed opening or drain hose is site work and is not part of the kit.",
     "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm."
   },
@@ -303,7 +305,7 @@
     "ceramic": {
       "plain": "A stack of ceramic tubes in concrete blocks. Very durable and heat-proof, but heavy: it needs its own foundation.",
       "part_names": {
-        "START": "base element with cleanout door",
+        "START": "base element with cleanout door, drain and plug",
         "BASE": "foundation plate"
       }
     }

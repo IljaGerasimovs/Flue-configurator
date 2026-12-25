@@ -62,7 +62,7 @@
   var REQUIRED = ['sku', 'ean', 'system_id', 'part_type', 'name', 'diameter_mm', 'price_eur', 'max_temp_c', 'weight_kg'];
   /** A real, finite number above zero. A number written as text does not count: it would break sums and exports. */
   function positiveNumber(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
-  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'INSPECT', 'CLEAN'];
+  var LENGTH_REQUIRED = ['PIPE', 'START', 'CAP', 'TEE', 'INSPECT', 'CLEAN', 'DRAIN'];
   var LENGTH_RANGE = [50, 3000];
 
   // A length that E09 accepts: a whole number inside the range. W01 and W02 only compare such lengths.
@@ -78,7 +78,7 @@
   }
 
   /** Part types a system needs for every diameter it offers. */
-  function requiredTypes(sys, all) {
+  function requiredTypes(sys) {
     var t = ['START', 'PIPE'];
     // a liner has no base support of its own: the top clamp carries it, and the lower support bracket is added where one is needed
     if (sys.element !== 'liner') t.push('BASE');
@@ -92,9 +92,8 @@
     if (sys.crossings) t.push('PLATE');
     if (sys.crossings && sys.locations.indexOf('inside') >= 0) t.push('JOIST', 'COLLAR');
     if (sys.max_offset_pairs > 0) t.push('ELBOW45');
-    // a system and the modes that share its parts together decide which parts are needed
-    var group = (all || [sys]).filter(function (s) { return s.id === sys.id || s.catalog_system === sys.id; });
-    if (group.some(function (s) { return s.condensing_ok; })) t.push('DRAIN');
+    // a straight connection needs a condensate collector in line, unless the system has a door at its foot already
+    if (!sys.start_has_hatch) t.push('DRAIN');
     if (sys.lower_support_above_mm) t.push('SUPPORT');
     // cleaning access (LBN 231-15 point 53) is asked of every flue, not only solid-fuel ones
     t.push('INSPECT');
@@ -201,7 +200,7 @@
 
     // E08 coverage per system and diameter
     ownSystems(systemsFile).forEach(function (sys) {
-      var need = requiredTypes(sys, systemsFile.systems);
+      var need = requiredTypes(sys);
       sys.diameters_mm.forEach(function (d) {
         var have = items.filter(function (i) { return i.system_id === sys.id && i.diameter_mm === d; });
         need.forEach(function (type) {
@@ -220,7 +219,7 @@
 
     // E12 the variants of one part must tile its axis: no gap, no overlap
     ownSystems(systemsFile).forEach(function (sys) {
-      var need = requiredTypes(sys, systemsFile.systems);
+      var need = requiredTypes(sys);
       sys.diameters_mm.forEach(function (d) {
         Object.keys(axes).forEach(function (type) {
           if (need.indexOf(type) < 0) return;
