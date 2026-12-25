@@ -302,7 +302,7 @@
     "ceramic": {
       "plain": "A stack of ceramic tubes in concrete blocks. Very durable and heat-proof, but heavy: it needs its own foundation.",
       "part_names": {
-        "START": "base element with cleanout door",
+        "START": "base element with cleanout door, drain and plug",
         "BASE": "foundation plate"
       }
     }

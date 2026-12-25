@@ -165,7 +165,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
       // from the back or side the height starts at the axis of the branch, half way up the foot piece
       const footLen = kit.lines.find((l) => l.part_type === 'START' || l.part_type === 'TEE').length_mm;
-      assert.equal(kit.below_axis_mm, res.input.connection === 'back' ? footLen / 2 : 0, 'below the axis: ' + where);
+      assert.equal(kit.below_axis_mm, res.input.connection === 'back' || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
       assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
       const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));

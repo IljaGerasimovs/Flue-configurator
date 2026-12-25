@@ -569,6 +569,19 @@ test('outlet at the back or side: the tee replaces the appliance adapter and cou
   assert.throws(() => e.recommend({ ...base, connection: 'upside down' }), /Unknown connection/);
 });
 
+test('the ceramic chimney: a drain with a plug in the base element, and every appliance joins it from the side', () => {
+  const e = engine();
+  const cer = (connection) => e.recommend({ ...base, connection }).compatible.find((c) => c.system.id === 'ceramic').kit;
+  for (const connection of ['top', 'back']) {
+    const kit = cer(connection);
+    assert.ok(kit.notes.some((n) => /base element, its drain stays closed tight with the plug/.test(n)), connection);
+    assert.match(kit.lines.find((l) => l.part_type === 'START').name, /door, drain and plug/);
+    assert.equal(kit.below_axis_mm, 75, 'half of the 150 mm base element is under the branch: ' + connection);
+  }
+  assert.ok(cer('top').notes.some((n) => /takes the connection from the side/.test(n)));
+  assert.ok(!cer('back').notes.some((n) => /takes the connection from the side/.test(n)));
+});
+
 // ---- the horizontal pipe from the appliance to the tee ------------------------------------------
 test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not counted in the height', () => {
   const e = engine();
@@ -695,7 +708,7 @@ test('offset pairs must be a whole number from 0', () => {
 test('the 200 mm tolerance of the height holds, or the shortest pipe sets the limit: the ceramic chimney at 5300 mm', () => {
   const k = engine().recommend({ ...base, height_mm: 5300, appliance: 'gas_boiler', outlet_mm: 150 }).compatible.find((c) => c.system.id === 'ceramic');
   assert.ok(k, 'the ceramic chimney must be offered at 5300 mm');
-  assert.equal(k.kit.achieved_mm, 5520, 'the nearest combination of ceramic pipes above 5300 mm');
+  assert.equal(k.kit.achieved_mm, 5445, 'the nearest combination of ceramic pipes above 5300 mm, counted from the branch of the base element');
 });
 
 test('offset pairs and the numbers of the form must be finite: Infinity is refused like any other bad value', () => {

@@ -345,7 +345,8 @@
 
     var sys = sel.system, kit = sel.kit, d = sel.diameter, H = rec.input.height_mm;
     var inside = rec.input.location === 'inside';
-    var side = rec.input.connection === 'back';          // the appliance outlet is at the back or the side, so the appliance stands beside the flue
+    var side = rec.input.connection === 'back' || kit.below_axis_mm > 0;   // the appliance stands beside the flue
+    var bent = side && rec.input.connection !== 'back';  // a top outlet joining from the side: the pipe goes up from the appliance and turns
     var style = sys.draw || 'double_wall';
     var hasWall = style === 'double_wall' || style === 'single_wall';
     var black = sys.id === 'twin-black';
@@ -422,7 +423,7 @@
     var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
     var tyArm = zeroY;                                      // height of the tee arm, used when the appliance stands beside the flue
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
-    var aTop = side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
+    var aTop = bent ? tyArm + 22 : side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
     else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
       runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
@@ -507,6 +508,10 @@
       if (style === 'ceramic') {
         g.appendChild(s('rect', { x: cx - ow / 2, y: sY, width: ow, height: startPx, style: 'fill:var(--steel-1);' + stroke }));
         door(g, cx, sY + startPx * (side ? 0.55 : 0.3), 16, startPx * (side ? 0.4 : 0.55));
+        // the drain at the foot of the base element, closed with its plug
+        var nx = cx + free * ow / 2;
+        g.appendChild(s('rect', { x: Math.min(nx, nx + free * 9), y: y0 - 11, width: 9, height: 5, style: 'fill:var(--steel-2);' + stroke }));
+        g.appendChild(s('rect', { x: Math.min(nx + free * 9, nx + free * 12), y: y0 - 12.5, width: 3, height: 8, style: 'fill:var(--ink)' }));
       } else if (style === 'liner') {
         g.appendChild(s('rect', { x: cx - fw / 2 - 2, y: sY, width: fw + 4, height: startPx, style: 'fill:var(--steel-2);' + stroke }));
       } else {
@@ -664,7 +669,8 @@
       var dir = inside ? 1 : -1;                                       // inside the appliance stands to the right of the flue, outside it stands behind the wall, to the left
       var tw = style === 'liner' ? (8 + d * 0.1) / 2 + 5 : ow / 2 + 3;  // half width of the tee body
       var armStart = dir > 0 ? cx + tw : cx - tw, armEnd = dir > 0 ? fRight + 8 : fLeft - 8;
-      var runFrom = dir > 0 ? armEnd : ax2, runTo = dir > 0 ? ax1 : armEnd;
+      var riser = (ax1 + ax2) / 2;                                     // where a bent pipe comes up from the appliance
+      var runFrom = dir > 0 ? armEnd : bent ? riser : ax2, runTo = dir > 0 ? (bent ? riser : ax1) : armEnd;
       var inCatalog = lines.some(function (l) { return l.horizontal; });
       var armLo = Math.min(armStart, armEnd), armHi = Math.max(armStart, armEnd);
       if (has('TEE')) {
@@ -689,10 +695,13 @@
           // a connecting pipe, which the catalog does not have: drawn dashed and not counted
           svg.appendChild(s('rect', { x: runFrom, y: tyArm - 5, width: runTo - runFrom, height: 10, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
         }
-        if (runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 9, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runMm) + ' ' + T('unit_mm')));
+        if (!bent && runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 9, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runMm) + ' ' + T('unit_mm')));
+      }
+      if (bent) {
+        svg.appendChild(s('rect', { x: riser - 5, y: tyArm - 5, width: 10, height: aTop - tyArm + 5, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
       }
       // the outlet collar of the appliance
-      svg.appendChild(s('rect', { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
+      svg.appendChild(s('rect', bent ? { x: riser - 7, y: aTop - 4, width: 14, height: 4, style: 'fill:var(--ink);opacity:0.88' } : { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
       if (has('TEE')) anchors.push(free > 0 ? { type: 'TEE', ax: cx + tw, ay: tyArm - 4, side: 'r' } : { type: 'TEE', ax: cx - tw, ay: tyArm - 4, side: 'l' });
     }
     if (has('START')) anchors.push({ type: 'START', ax: free > 0 ? (style === 'liner' ? cx + 8 : right) : (style === 'liner' ? cx - 8 : fLeft), ay: sY + startPx * (drainPx ? 0.75 : 0.5), side: footSide });

@@ -453,6 +453,8 @@
     "masonry_door_note": "The flue runs inside brickwork, so wherever the kit has a cleaning door or a condensate drain the brickwork needs an opening with its own soot door, on a side a person can get to. It is site work and is not in the kit.",
     "siphon_note": "Lead the condensate drain through a siphon to the sewer, as the appliance manual and local rules say. The siphon and hose are not in the kit.",
     "tee_built_in_note": "The appliance outlet is at the back or side. The base element of this system takes the connection, so no separate tee is needed.",
+    "base_from_side_note": "The appliance outlet is on top. This chimney stands on its own foundation and takes the connection from the side, into its base element: lead the connecting pipe up and turn it to the chimney with a bend. The connecting pipe and the bend are not in the catalog. The height is measured from the axis of that branch.",
+    "plug_base_note": "Unless a permanent drain is led from the base element, its drain stays closed tight with the plug supplied with it. It must not be left open while the appliance is working. Empty any water that has collected with the appliance off.",
     "run_note": "Horizontal run of {run} mm from the appliance to the tee, made of {covered} mm of pipe. The manufacturer allows at most {max} mm and a slope of at least {slope} mm per metre, so the tee connection must stand at least {rise} mm higher than the appliance outlet.",
     "assumed_run": "The horizontal run to the tee was taken as {run} mm. Fill in the real length to change it.",
     "run_invalid": "The horizontal run must be a number of millimetres from 0 to {max}. {value} was ignored and {run} mm was assumed.",

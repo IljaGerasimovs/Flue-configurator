@@ -198,7 +198,9 @@
 
       // With a back or side outlet the height is measured from the axis of the branch the appliance joins, so only the part of the foot piece above
       // that axis counts. What is below it (and the cleaning section) still stands on the lower support
-      var belowAxis = o.connection === 'back' ? Math.round(start.length_mm * (1 - params.branch_axis_from_top_share)) : 0;
+      // A chimney with a built-in tee stands on its own foundation: nothing can sit under it, so a top outlet joins it from the side as well
+      var fromSide = o.connection === 'back' || !!(sys.start_has_hatch && !sys.side_tee);
+      var belowAxis = fromSide ? Math.round(start.length_mm * (1 - params.branch_axis_from_top_share)) : 0;
       var footAbove = start.length_mm - belowAxis;
       // the parts in line have a height of their own and take the place of pipe
       var inLine = (drain ? drain.length_mm : 0) + (inspect ? inspect.length_mm : 0);
@@ -318,6 +320,8 @@
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
+      if (fromSide && o.connection !== 'back') notes.push(msg('base_from_side_note', {}));
+      if (sys.start_has_hatch && !o.condensing) notes.push(msg('plug_base_note', {}));
       if (o.connection === 'back' && sideTee && !runPossible && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
