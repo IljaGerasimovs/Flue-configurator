@@ -163,7 +163,8 @@
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
         h('p', { class: 'hint' }, T('run_hint'))) : null,
       // a chimney that takes the connection only from the side needs to know how far above a top outlet that inlet stands
-      inp.connection === 'top' && D.systems.systems.some(function (x) { return x.start_has_hatch && !x.side_tee && x.tasks.indexOf(inp.task) >= 0 && x.locations.indexOf(inp.location) >= 0; }) ? h('div', { class: 'run-field' },
+      // shown by update() only while such a chimney is among the answers
+      inp.connection === 'top' ? h('div', { class: 'run-field', id: 'rise-field', hidden: true },
         h('label', { class: 'lbl', for: 'f-rise' }, h('span', null, T('rise'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-rise', name: 'rise_mm', type: 'number', min: 200, max: 2000, step: 50, value: state.rise, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
         h('p', { class: 'hint' }, T('rise_hint'))) : null));
@@ -307,7 +308,7 @@
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'shaft_depth_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
     else inp[t.name] = t.value;
-    if (t.name === 'appliance' || t.name === 'task' || t.name === 'connection' || t.name === 'outlet_mm' || t.name === 'location') renderForm();
+    if (t.name === 'appliance' || t.name === 'task' || t.name === 'connection' || t.name === 'outlet_mm') renderForm();
     state.selected = null;
     update();
   }
@@ -1005,6 +1006,15 @@
   }
 
   // --- orchestration -------------------------------------------------------------
+  /** The rise to a side inlet matters only while a chimney joined from the side alone is offered, or is ruled out by the height of its own parts. */
+  function riseMatters(rec) {
+    var sideOnly = function (x) { return x.system.start_has_hatch && !x.system.side_tee; };
+    var byHeight = D.rules.rules.filter(function (r) { return r.kind === 'height_max_kit'; }).map(function (r) { return r.id; });
+    return rec.compatible.some(sideOnly) || rec.rejected.some(function (x) {
+      return sideOnly(x) && x.reasons.every(function (why) { return byHeight.indexOf(why.id) >= 0; });
+    });
+  }
+
   function update() {
     var rec;
     if (!(state.input.height_mm >= 1000)) { $('#results').textContent = T('height_needed'); return; }
@@ -1015,6 +1025,8 @@
     try { rec = engine.recommend(state.input); }
     catch (e) { $('#results').textContent = T('error_generic', { message: e.message }); return; }
     last = rec;
+    var riseField = $('#rise-field');
+    if (riseField) riseField.hidden = !riseMatters(rec);
     if (!state.selected || !rec.compatible.some(function (c) { return c.system.id === state.selected; })) {
       state.selected = rec.compatible.length ? rec.compatible[0].system.id : null;
     }
