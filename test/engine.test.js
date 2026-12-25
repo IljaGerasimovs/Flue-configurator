@@ -526,7 +526,7 @@ test('systems that stand in an existing chimney or block need none of these part
 });
 
 // ---- appliance outlet at the back or side: a tee joins it to the flue -------------------------------
-test('outlet at the back or side: the tee replaces the appliance adapter and counts in the height, for every fuel', () => {
+test('outlet at the back or side: the tee replaces the appliance adapter and counts in the height from its branch up, for every fuel', () => {
   const e = engine();
   const lines = (r, id) => r.compatible.find((c) => c.system.id === id).kit.lines;
   const count = (r, id, t) => lines(r, id).filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
@@ -544,13 +544,13 @@ test('outlet at the back or side: the tee replaces the appliance adapter and cou
   assert.equal(count(wood, 'twin-316', 'START'), 0, 'the tee takes the place of the appliance adapter');
   assert.equal(count(top, 'twin-316', 'START'), 1);
   assert.equal(count(back, 'twin-316', 'START'), 0);
-  // the tee is part of the flue height
+  // the part of the tee above the branch axis is part of the flue height
   const foot = (r) => lines(r, 'twin-316').find((l) => ['START', 'TEE'].includes(l.part_type));
   const cap = lines(back, 'twin-316').find((l) => l.part_type === 'CAP').length_mm;
   const vertical = lines(back, 'twin-316').filter((l) => l.part_type === 'PIPE' && !l.horizontal);
   const sys316 = back.compatible.find((c) => c.system.id === 'twin-316');
   assert.ok(foot(back).length_mm > 0);
-  assert.equal(sys316.kit.achieved_mm, foot(back).length_mm + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
+  assert.equal(sys316.kit.achieved_mm, foot(back).length_mm / 2 + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
   const woodTop = e.recommend({ ...base, height_mm: 9000 });
   assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
   // a low flue: with a top outlet the collector and the door stand above the adapter, with a back outlet the tee and its section do both
@@ -919,8 +919,31 @@ test('side connection: a cleaning section under the tee is the door and the drai
   // the section hangs below the connection: the reported height is that of the tee, the cap and the pipes
   const pipe = side.lines.filter((l) => l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - 40), 0);
   const len = (t) => side.lines.find((l) => l.part_type === t).length_mm;
-  assert.equal(side.achieved_mm, len('TEE') + len('CAP') + pipe);
+  assert.equal(side.achieved_mm, len('TEE') / 2 + len('CAP') + pipe);
   assert.ok(len('CLEAN') > 0);
+});
+
+test('a back or side outlet: the height is measured from the axis of the branch', () => {
+  const e = engine();
+  const kit = (connection) => e.recommend({ ...base, height_mm: 6000, connection }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  const side = kit('back'), top = kit('top');
+  assert.equal(side.below_axis_mm, 175, 'half of the 350 mm tee is under the axis');
+  assert.equal(top.below_axis_mm, 0);
+  assert.ok(Math.abs(side.delta_mm) <= 200, 'the height asked for is reached from the axis, not from the bottom of the tee');
+  // brackets: counted from the lower support, which is under the tee stub and the cleaning section
+  const clean = side.lines.find((l) => l.part_type === 'CLEAN').length_mm;
+  const p = side.support.positions_mm;
+  assert.ok(p.length && p[0] + side.below_axis_mm + clean <= side.support.spacing_mm);
+});
+
+test('the plug of the bottom outlet is mentioned in every kit that burns dry, with a cleaning section or with a collector', () => {
+  const e = engine();
+  for (const connection of ['top', 'back']) {
+    const r = e.recommend({ ...base, connection }).compatible.find((c) => c.system.id === 'twin-316');
+    assert.ok(r.kit.notes.some((n) => /closed tight with the plug/.test(n)), connection);
+  }
+  const wet = e.recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', shaft_mm: 270, connection: 'back' }).compatible[0];
+  assert.ok(!wet.kit.notes.some((n) => /closed tight with the plug/.test(n)), 'a condensing appliance drains through a trap');
 });
 
 test('the notes say what is done on site', () => {
@@ -930,17 +953,18 @@ test('the notes say what is done on site', () => {
   const side = notes({ ...wood, connection: 'back' }, 'liner-316');
   assert.match(side, /600 mm above the floor/);
   assert.match(side, /soot door/);
-  assert.doesNotMatch(side, /siphon|plug|damper|collector/);
+  assert.match(side, /closed tight with the plug/, 'the cleaning section has an outlet too');
+  assert.doesNotMatch(side, /siphon|damper/);
   const straight = notes(wood, 'liner-316');
   assert.match(straight, /soot door/);
-  assert.match(straight, /stays closed with the plug/);
+  assert.match(straight, /closed tight with the plug/);
   assert.match(straight, /damper/);
   assert.match(straight, /does not hold soot/);
   assert.doesNotMatch(straight, /siphon|overpressure/);
   const condensing = notes({ ...base, appliance: 'gas_condensing', outlet_mm: 80 }, 'pp-condens');
   assert.match(condensing, /siphon/);
   assert.match(condensing, /overpressure is an assumption/);
-  assert.doesNotMatch(condensing, /stays closed with the plug|damper/);
+  assert.doesNotMatch(condensing, /closed tight with the plug|damper/);
   assert.doesNotMatch(notes({ ...base, connection: 'back' }, 'twin-316'), /soot door|collector/);
 });
 

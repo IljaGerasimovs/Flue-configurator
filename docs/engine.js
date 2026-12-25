@@ -196,9 +196,13 @@
       });
       if (missing.length) return { ok: false, missing: missing };
 
+      // With a back or side outlet the height is measured from the axis of the branch the appliance joins, so only the part of the foot piece above
+      // that axis counts. What is below it (and the cleaning section) still stands on the lower support
+      var belowAxis = o.connection === 'back' ? Math.round(start.length_mm * (1 - params.branch_axis_from_top_share)) : 0;
+      var footAbove = start.length_mm - belowAxis;
       // the parts in line have a height of their own and take the place of pipe
       var inLine = (drain ? drain.length_mm : 0) + (inspect ? inspect.length_mm : 0);
-      var required = heightMm - start.length_mm - cap.length_mm - inLine;
+      var required = heightMm - footAbove - cap.length_mm - inLine;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
@@ -212,7 +216,7 @@
       }
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
-      var achieved = start.length_mm + cap.length_mm + inLine + pick.covered;
+      var achieved = footAbove + cap.length_mm + inLine + pick.covered;
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -254,9 +258,11 @@
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
         var top = sys.max_unsupported_top_mm || 0;
-        var n = achieved > top ? Math.ceil((achieved - top) / bracketSpacing) : 0;
+        // Positions are heights above the zero of the flue height; the lowest support is under everything that hangs below that zero.
+        var foot = belowAxis + (clean ? clean.length_mm : 0);
+        var n = achieved > top ? Math.ceil((achieved + foot - top) / bracketSpacing) : 0;
         var positions = [];
-        for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved - top) * i) / n));
+        for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved + foot - top) * i) / n - foot));
         support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions };
         if (n > 0) {
           bracket = oneVariant('BRACKET', o.gap_mm);   // only needed when the flue is tall enough to want brackets
@@ -303,7 +309,7 @@
       if ((clean || inspect || drain) && (sys.element === 'liner' || inMasonry)) notes.push(msg('masonry_door_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('siphon_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('condensing_bottom_note', {}));
-      if (drain && !o.condensing) notes.push(msg('plug_note', {}));
+      if ((drain || clean) && !o.condensing) notes.push(msg(clean ? 'plug_clean_note' : 'plug_note', {}));
       if (drain && o.solid) notes.push(msg('damper_note', {}));
       if (drain) notes.push(msg('soot_note', {}));
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
@@ -330,6 +336,7 @@
         total: money(lines.reduce(function (s, l) { return s + l.line_total; }, 0)),
         weight_kg: money(lines.reduce(function (s, l) { return s + l.weight_kg; }, 0)),
         achieved_mm: achieved,
+        below_axis_mm: belowAxis,
         delta_mm: achieved - heightMm,
         pieces: lines.reduce(function (s, l) { return s + l.qty; }, 0),
         support: support,

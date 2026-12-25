@@ -353,7 +353,8 @@
     var W = 440, HH = 640, floorY = 604, y0 = side ? floorY - 72 : floorY - 48, topLimit = 64;
     var lines = kit.lines, byType = {};
     lines.forEach(function (l) { (byType[l.part_type] = byType[l.part_type] || []).push(l); });
-    var scale = (y0 - topLimit) / Math.max(kit.achieved_mm, H);
+    var below = kit.below_axis_mm || 0;                    // the part of the foot piece under the axis the height is measured from
+    var scale = (y0 - topLimit) / (Math.max(kit.achieved_mm, H) + below);
     var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
     // sizes (px)
@@ -389,6 +390,8 @@
     var pipeY = sY - drainPx - doorPx;                      // where the pipes start
     var topY = pipeY - pipesPx - capPx;
     var crownY = topY + capPx;
+    // the zero of the flue height: its foot, or the axis of the branch when the appliance joins from the back or side
+    var zeroY = sY + startPx * (1 - below / footLine.length_mm);
 
     // offsets: a jog is two 45° elbows with a diagonal pipe between them, so it moves the flue sideways by as much as it rises
     var JH = 15, jogs = [];
@@ -407,17 +410,17 @@
 
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
-    if (inside && rec.input.roof) roofCross = clamp(y0 - rec.input.roof.surface_height_mm * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
+    if (inside && rec.input.roof) roofCross = clamp(zeroY - rec.input.roof.surface_height_mm * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
     var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
     var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
     // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
-    if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, y0 - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
+    if (!inside && kit.support && kit.support.positions_mm.length) wallTop = Math.min(wallTop, zeroY - Math.max.apply(null, kit.support.positions_mm) * scale - 28);
     var rx2 = clamp(roofX + (roofCross - 40) / Math.max(slope, 0.05), fRight + 44, 330);
     var appLabel = cap(rec.appliance.short.replace(/^(a|an) /, ''));
     var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
-    var tyArm = sY + startPx * (style === 'ceramic' ? 0.25 : 0.35);   // height of the tee arm
+    var tyArm = zeroY;                                      // height of the tee arm, used when the appliance stands beside the flue
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
     var aTop = side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
@@ -701,7 +704,7 @@
       // what is there: on the wall below the top of the wall, on a rafter under the sloping roof, and none above the roof, where the flue stands free
       var mounted = [];
       pos.forEach(function (mm) {
-        var by2 = y0 - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
+        var by2 = zeroY - mm * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
         if (by2 >= wallTopR + 3) armL = wallR;
         else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
         if (armL === null) return;
@@ -798,9 +801,9 @@
 
     // total reach
     var dx = 418;
-    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + y0 + ' H' + (dx + 5) + ' M' + dx + ',' + y0 + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
-    var midY = (y0 + topY) / 2;
-    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T('dim_reach', { n: num(kit.achieved_mm) })));
+    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + zeroY + ' H' + (dx + 5) + ' M' + dx + ',' + zeroY + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
+    var midY = (zeroY + topY) / 2;
+    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T(below ? 'dim_reach_axis' : 'dim_reach', { n: num(kit.achieved_mm) })));
 
     // header
     svg.appendChild(s('text', { x: 20, y: 20, class: 'svg-text strong' }, T('svg_title', { name: sys.name })));

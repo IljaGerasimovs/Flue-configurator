@@ -37,7 +37,7 @@ const GENERIC_LABELS = {
   DRAIN: 'Condensate collector with side outlet and plug',
   SUPPORT: 'Lower support bracket',
   INSPECT: 'Inspection tee with cap',
-  CLEAN: 'Cleaning section with door and drain'
+  CLEAN: 'Cleaning section with door, drain and plug'
 };
 
 function ean13(body12) {
