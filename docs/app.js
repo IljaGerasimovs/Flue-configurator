@@ -6,7 +6,7 @@
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, shaft_depth_mm: 200, shaft_shape: 'rect', flue_mm: null, offset_pairs: 0, priority: 'budget', connection: 'top' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', wallOpen: false };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', rise: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -161,7 +161,12 @@
       inp.connection === 'back' ? h('div', { class: 'run-field' },
         h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T('run'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
-        h('p', { class: 'hint' }, T('run_hint'))) : null));
+        h('p', { class: 'hint' }, T('run_hint'))) : null,
+      // a chimney that takes the connection only from the side needs to know how far above a top outlet that inlet stands
+      inp.connection === 'top' && D.systems.systems.some(function (x) { return x.start_has_hatch && !x.side_tee && x.tasks.indexOf(inp.task) >= 0 && x.locations.indexOf(inp.location) >= 0; }) ? h('div', { class: 'run-field' },
+        h('label', { class: 'lbl', for: 'f-rise' }, h('span', null, T('rise'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-rise', name: 'rise_mm', type: 'number', min: 200, max: 2000, step: 50, value: state.rise, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
+        h('p', { class: 'hint' }, T('rise_hint'))) : null));
 
     form.appendChild(h('fieldset', { class: 'field' },
       h('legend', null, stepTitle(4, T('q_task'))),
@@ -263,6 +268,7 @@
     state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
     state.input.floors = state.floors === '' ? null : Number(state.floors);
     state.input.run_mm = state.run === '' ? null : Number(state.run);
+    state.input.rise_mm = state.rise === '' ? null : Number(state.rise);
   }
 
   /** Turns the typed metres into the engine's input. Returns null while a number is still missing. */
@@ -280,6 +286,7 @@
     var t = ev.target, inp = state.input;
     if (!t.name || t.name === 'lang' || t.name === 'catalog') return;
     if (t.name === 'run_mm') { state.run = t.value; syncOptional(); state.selected = null; update(); return; }
+    if (t.name === 'rise_mm') { state.rise = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
@@ -300,7 +307,7 @@
     if (t.name === 'height_m') inp.height_mm = Math.round(Number(t.value) * 1000);
     else if (['outlet_mm', 'shaft_mm', 'shaft_depth_mm', 'offset_pairs'].indexOf(t.name) >= 0) inp[t.name] = Number(t.value);
     else inp[t.name] = t.value;
-    if (t.name === 'appliance' || t.name === 'task' || t.name === 'connection' || t.name === 'outlet_mm') renderForm();
+    if (t.name === 'appliance' || t.name === 'task' || t.name === 'connection' || t.name === 'outlet_mm' || t.name === 'location') renderForm();
     state.selected = null;
     update();
   }
@@ -355,7 +362,8 @@
     var lines = kit.lines, byType = {};
     lines.forEach(function (l) { (byType[l.part_type] = byType[l.part_type] || []).push(l); });
     var below = kit.below_axis_mm || 0;                    // the part of the foot piece under the axis the height is measured from
-    var scale = (y0 - topLimit) / (Math.max(kit.achieved_mm, H) + below);
+    var rise = kit.rise_mm || 0;                          // of the height, the part between a top outlet and the branch: not drawn to scale
+    var scale = (y0 - topLimit) / (Math.max(kit.achieved_mm, H) - rise + below);
     var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
     // sizes (px)
@@ -411,7 +419,7 @@
 
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
-    if (inside && rec.input.roof) roofCross = clamp(zeroY - rec.input.roof.surface_height_mm * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
+    if (inside && rec.input.roof) roofCross = clamp(zeroY - (rec.input.roof.surface_height_mm - rise) * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
     var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
@@ -423,7 +431,7 @@
     var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
     var tyArm = zeroY;                                      // height of the tee arm, used when the appliance stands beside the flue
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
-    var aTop = bent ? tyArm + 22 : side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
+    var aTop = bent ? tyArm + clamp(rise * scale, 16, 46) : side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
     else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
       runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
@@ -699,6 +707,7 @@
       }
       if (bent) {
         svg.appendChild(s('rect', { x: riser - 5, y: tyArm - 5, width: 10, height: aTop - tyArm + 5, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
+        svg.appendChild(s('text', { x: riser + 9, y: (tyArm + aTop) / 2 + 6, class: 'svg-text', style: 'font-size:9.5px' }, num(rise) + ' ' + T('unit_mm')));
       }
       // the outlet collar of the appliance
       svg.appendChild(s('rect', bent ? { x: riser - 7, y: aTop - 4, width: 14, height: 4, style: 'fill:var(--ink);opacity:0.88' } : { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
@@ -809,10 +818,11 @@
     });
 
     // total reach
+    var footY = bent ? aTop : zeroY;   // where the height starts: the outlet of the appliance
     var dx = 418;
-    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + zeroY + ' H' + (dx + 5) + ' M' + dx + ',' + zeroY + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
-    var midY = (zeroY + topY) / 2;
-    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T(below ? 'dim_reach_axis' : 'dim_reach', { n: num(kit.achieved_mm) })));
+    svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + footY + ' H' + (dx + 5) + ' M' + dx + ',' + footY + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
+    var midY = (footY + topY) / 2;
+    svg.appendChild(s('text', { x: dx - 7, y: midY, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (dx - 7) + ' ' + midY + ')', class: 'svg-text strong' }, T(bent ? 'dim_reach_outlet' : below ? 'dim_reach_axis' : 'dim_reach', { n: num(kit.achieved_mm) })));
 
     // header
     svg.appendChild(s('text', { x: 20, y: 20, class: 'svg-text strong' }, T('svg_title', { name: sys.name })));
@@ -1037,6 +1047,7 @@
     state.wall = '';
     state.floors = '';
     state.run = '';
+    state.rise = '';
     state.wallOpen = false;
     state.catalog = 'clean';
     state.selected = null;

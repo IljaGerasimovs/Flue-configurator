@@ -33,6 +33,7 @@ function randomInput(r) {
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
     connection: r() < 0.5 ? 'top' : 'back',
+    rise_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 200, 2000) : pick(r, [50, 9000, 'high'])),
     floors: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 6) : pick(r, [-1, 7, 'many'])),
     wall_gap_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 900) : pick(r, [-20, 'far'])),
     shaft_shape: r() < 0.75 ? 'rect' : 'round',
@@ -92,7 +93,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         assert.ok(c.diameter + sys.outer_extra_mm + R.params.shaft_clearance_mm <= side, 'fits the narrowest side of the shaft: ' + where);
       }
       assert.ok(kit.achieved_mm >= inp.height_mm, `the parts reach the requested height (${kit.achieved_mm} < ${inp.height_mm}): ` + where);
-      assert.ok(kit.achieved_mm <= sys.max_height_mm, 'and not more than the system allows: ' + where);
+      assert.ok(kit.achieved_mm - kit.rise_mm <= sys.max_height_mm, 'and not more than the system allows: ' + where);
       // above the request by the 200 mm tolerance, or, where the pipes cannot make that, by less than the shortest pipe of the system
       const shortest = Math.min(...sys.pipe_lengths_mm) - sys.joint_overlap_mm;
       assert.ok(kit.achieved_mm - inp.height_mm <= Math.max(200, shortest - 1), `overshoot ${kit.achieved_mm - inp.height_mm} mm: ` + where);
@@ -166,7 +167,8 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // from the back or side the height starts at the axis of the branch, half way up the foot piece
       const footLen = kit.lines.find((l) => l.part_type === 'START' || l.part_type === 'TEE').length_mm;
       assert.equal(kit.below_axis_mm, res.input.connection === 'back' || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
-      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm, 'achieved height adds up from the parts: ' + where);
+      assert.equal(kit.rise_mm, res.input.connection === 'top' && c.system.id === 'ceramic' ? res.input.rise_mm : 0, 'rise to a side inlet: ' + where);
+      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
       const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);

@@ -181,6 +181,7 @@
     "svg_inside": "Inside",
     "dim_reach": "{n} mm in total",
     "dim_reach_axis": "{n} mm from the branch axis",
+    "dim_reach_outlet": "{n} mm from the appliance outlet",
     "dim_spacing": "every {n} mm",
     "dim_free": "{n} mm free",
     "svg_title": "{name}",
@@ -232,6 +233,8 @@
     "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up. With a collar on the back or side, the flue joins through a tee at the bottom.",
     "run": "Horizontal pipe from the appliance to the tee",
     "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
+    "rise": "Rise from the appliance outlet to the side inlet of the ceramic block",
+    "rise_hint": "Only the ceramic chimney needs it, because it takes the connection from the side. Leave empty to take 500 mm. It is part of the height.",
     "horizontal_section": "horizontal section",
     "drawing_dashed": "A dashed opening or drain hose is site work and is not part of the kit.",
     "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm."

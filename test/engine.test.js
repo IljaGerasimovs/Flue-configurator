@@ -582,6 +582,34 @@ test('the ceramic chimney: a drain with a plug in the base element, and every ap
   assert.ok(!cer('back').notes.some((n) => /takes the connection from the side/.test(n)));
 });
 
+test('every system measures the height from the appliance outlet: the ceramic chimney counts the rise to its side inlet', () => {
+  const e = engine();
+  const get = (input) => e.recommend({ ...base, height_mm: 6000, ...input });
+  const sys = (r, id) => r.compatible.find((c) => c.system.id === id).kit;
+  // one height, one starting point: both systems reach what was asked for
+  const r = get({ connection: 'top' });
+  for (const id of ['twin-316', 'ceramic']) assert.ok(sys(r, id).achieved_mm >= 6000 && sys(r, id).achieved_mm - 6000 <= 330, id + ' ' + sys(r, id).achieved_mm);
+  assert.equal(sys(r, 'twin-316').rise_mm, 0);
+  assert.equal(sys(r, 'ceramic').rise_mm, 500);
+  assert.ok(sys(r, 'ceramic').notes.some((n) => /was taken as 500 mm/.test(n)));
+  // a longer rise leaves less for the chimney: the pipes change, the starting point does not
+  const pipes = (kit) => kit.lines.filter((l) => l.part_type === 'PIPE').reduce((n, l) => n + l.qty * l.length_mm, 0);
+  const tall = sys(get({ connection: 'top', rise_mm: 1500 }), 'ceramic');
+  assert.equal(tall.rise_mm, 1500);
+  assert.ok(tall.achieved_mm >= 6000 && pipes(tall) < pipes(sys(r, 'ceramic')));
+  assert.ok(!tall.notes.some((n) => /was taken as/.test(n)));
+  // from the back or side the outlet is level with the branch
+  assert.equal(sys(get({ connection: 'back', rise_mm: 1500 }), 'ceramic').rise_mm, 0);
+  // a value outside the limits is reported and replaced
+  const bad = get({ connection: 'top', rise_mm: 50 });
+  assert.equal(bad.input.rise_mm, 500);
+  assert.ok(bad.input.variant_issues.some((n) => /from 200 to 2000/.test(n)));
+  // a rise that would leave no height for the chimney is cut down, not replaced
+  const low = get({ height_mm: 1800, connection: 'top', rise_mm: 1900 });
+  assert.equal(low.input.rise_mm, 1300);
+  assert.ok(low.input.variant_issues.some((n) => /so 1300 mm was used/.test(n)));
+});
+
 // ---- the horizontal pipe from the appliance to the tee ------------------------------------------
 test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not counted in the height', () => {
   const e = engine();

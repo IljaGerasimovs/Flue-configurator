@@ -149,7 +149,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true, rise_mm: params.default_rise_mm, rise_assumed: true }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -202,9 +202,13 @@
       var fromSide = o.connection === 'back' || !!(sys.start_has_hatch && !sys.side_tee);
       var belowAxis = fromSide ? Math.round(start.length_mm * (1 - params.branch_axis_from_top_share)) : 0;
       var footAbove = start.length_mm - belowAxis;
+      // Every height starts at the appliance outlet. A top outlet that joins from the side gets up to the branch through a connecting pipe,
+      // so that rise is part of the height and the chimney itself has to make up only the rest
+      var bent = fromSide && o.connection !== 'back';
+      var inletRise = bent ? o.rise_mm : 0;
       // the parts in line have a height of their own and take the place of pipe
       var inLine = (drain ? drain.length_mm : 0) + (inspect ? inspect.length_mm : 0);
-      var required = heightMm - footAbove - cap.length_mm - inLine;
+      var required = heightMm - inletRise - footAbove - cap.length_mm - inLine;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
       var pick = pickPipes(required, options, params.height_tolerance_mm);
       if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
@@ -218,7 +222,7 @@
       }
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
-      var achieved = footAbove + cap.length_mm + inLine + pick.covered;
+      var achieved = inletRise + footAbove + cap.length_mm + inLine + pick.covered;
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -320,7 +324,8 @@
       if (flash && o.pitch_assumed) notes.push(msg('assumed_FLASH', { min: flash.range_min, max: flash.range_max }));
       if (bracket && o.gap_assumed) notes.push(msg('assumed_BRACKET', { min: bracket.range_min, max: bracket.range_max }));
       if (o.connection === 'back' && !sys.side_tee) notes.push(msg('tee_built_in_note', {}));
-      if (fromSide && o.connection !== 'back') notes.push(msg('base_from_side_note', {}));
+      if (bent) notes.push(msg('base_from_side_note', { rise: inletRise }));
+      if (bent && o.rise_assumed) notes.push(msg('assumed_rise', { rise: inletRise }));
       if (sys.start_has_hatch && !o.condensing) notes.push(msg('plug_base_note', {}));
       if (o.connection === 'back' && sideTee && !runPossible && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
@@ -341,6 +346,7 @@
         weight_kg: money(lines.reduce(function (s, l) { return s + l.weight_kg; }, 0)),
         achieved_mm: achieved,
         below_axis_mm: belowAxis,
+        rise_mm: inletRise,
         delta_mm: achieved - heightMm,
         pieces: lines.reduce(function (s, l) { return s + l.qty; }, 0),
         support: support,
@@ -446,7 +452,8 @@
       },
       height_max_kit: function (c) {
         if (!c.kit || !c.kit.ok) return { na: true };
-        return { ok: c.kit.achieved_mm <= c.sys.max_height_mm, vars: { achieved: c.kit.achieved_mm, max_h: c.sys.max_height_mm, height: c.input.height_mm } };
+        var own = c.kit.achieved_mm - c.kit.rise_mm;   // the connecting pipe below the chimney is not part of the system
+        return { ok: own <= c.sys.max_height_mm, vars: { achieved: own, max_h: c.sys.max_height_mm, height: c.input.height_mm } };
       },
       catalog_coverage: function (c) {
         if (c.failed > 0 || !c.diameter) return { na: true };
@@ -455,7 +462,7 @@
           solid: c.app.fuel === 'solid',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
-          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed,
+          floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed, rise_mm: c.input.rise_mm, rise_assumed: c.input.rise_assumed,
           in_existing_chimney: c.input.task === 'retrofit_liner'
         });
         return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
@@ -531,6 +538,21 @@
         var rn = Number(run);
         if (isFinite(rn) && Math.round(rn) >= 0 && Math.round(rn) <= params.max_run_mm) inp.run_mm = Math.round(rn);
         else { inp.run_assumed = true; if (inp.connection === 'back') inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
+      }
+      var rise = inp.rise_mm;
+      inp.rise_assumed = !given(rise);
+      inp.rise_mm = params.default_rise_mm;
+      if (given(rise)) {
+        var rs = Number(rise);
+        if (isFinite(rs) && Math.round(rs) >= params.min_rise_mm && Math.round(rs) <= params.max_rise_mm) inp.rise_mm = Math.round(rs);
+        else { inp.rise_assumed = true; if (inp.connection === 'top') inp.variant_issues.push(msg('rise_invalid', { value: rise, min: params.min_rise_mm, max: params.max_rise_mm, rise: params.default_rise_mm })); }
+      }
+      // the rise is part of the height, so it has to leave some of the height for the chimney above the inlet. It is cut down rather than replaced,
+      // so that a taller request never gets a shorter chimney
+      var most = inp.height_mm - params.default_rise_mm;
+      if (inp.rise_mm > most) {
+        inp.rise_mm = most;
+        if (inp.connection === 'top' && !inp.rise_assumed) inp.variant_issues.push(msg('rise_limited', { value: Math.round(Number(rise)), rise: most }));
       }
       // the flue diameter is chosen by the person or, without a choice, the smallest allowed size is taken
       var flue = inp.flue_mm;
