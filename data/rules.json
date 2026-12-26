@@ -456,6 +456,7 @@
     "oil": "oil"
   },
   "messages": {
+    "joint_in_wall": "With these pipe lengths a joint of the horizontal pipe falls inside the wall. Move the appliance or the flue a little: a joint must stay reachable.",
     "assumed_no_floor": "The flue is too short to reach a ceiling below the roof, so no floor plate is counted. Fill in the number of floors to change it.",
     "joint_in_roof": "With these pipe lengths a pipe joint falls inside the roof passage, about {at} mm above the appliance outlet. Change the height or check the place on site: a joint must stay reachable.",
     "run_raised": "A run of {value} mm cannot reach through the wall to the flue. {run} mm was taken.",

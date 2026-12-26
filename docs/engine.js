@@ -292,6 +292,7 @@
         var n = achieved > top && highest + foot > 0 ? Math.ceil((highest + foot) / bracketSpacing) : 0;
         // where no bracket can go: on a cleaning door and inside a floor or roof passage
         var taken = [];
+        if (sideTee) taken.push([-foot, inletRise + footAbove]);   // the cleaning section and the tee above it, where the pipe from the appliance comes in
         if (inspect) {
           var doorFrom = footAbove + inletRise + (drain ? drain.length_mm : 0);
           taken.push([doorFrom, doorFrom + inspect.length_mm]);
@@ -373,21 +374,23 @@
       if (o.offset_pairs > 0) {
         notes.push(msg('elbow_note', {}));
       }
-      // the installation plan: where every part of the list stands. So far for a straight flue inside the building
+      // the installation plan: where every part of the list stands. Not yet made for a flue with offsets
       var layout = null;
-      if (o.location === 'inside' && !fromSide && !o.offset_pairs) {
+      if (!o.offset_pairs) {
         var crossings = [];
-        if (sys.crossings && !inMasonry) {
+        if (o.location === 'inside') {   // the building has its floors and roof whatever the flue is
           for (var f = 1; f <= floors; f++) crossings.push({ kind: 'floor', at_mm: Math.round(roofZ * f / (floors + 1)), assumed: true });
           crossings.push({ kind: 'roof', at_mm: roofZ, assumed: o.roof_surface_mm === null || o.roof_surface_mm === undefined });
         }
-        layout = planStraight({
-          sys: sys, start: start, footAbove: footAbove, drain: drain, inspect: inspect, cap: cap, pipes: pipeItems, counts: pick.counts, crossings: crossings,
-          base: base, support: lowerSupport, clamp: clamp, lines: lines, brackets: support ? support.positions_mm : [], achieved: achieved
+        layout = planFlue({
+          sys: sys, start: start, footAbove: footAbove, belowAxis: belowAxis, fromSide: fromSide, sideTee: sideTee, wallBend: wallBend, inletRise: inletRise,
+          runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, facade: o.location === 'outside', elbow: elbow, clean: clean, drain: drain, inspect: inspect, cap: cap,
+          pipes: pipeItems, counts: pick.counts, crossings: crossings, passes: !!sys.crossings && !inMasonry, lines: lines, brackets: support ? support.positions_mm : [], roofZ: roofZ, achieved: achieved
         });
-        // a joint that no order of these pipes keeps out of the roof passage is for the installer to know about
+        // a joint that no order of these pipes keeps out of the roof or the wall is for the installer to know about
         var roofHit = layout.joints_in_crossing.filter(function (j) { return j.kind === 'roof' && !j.assumed; })[0];
         if (roofHit) notes.push(msg('joint_in_roof', { at: roofHit.at_mm }));
+        if (layout.joints_in_wall.length) notes.push(msg('joint_in_wall', {}));
       }
       return {
         ok: true,
@@ -464,49 +467,91 @@
     }
 
     /**
-     * The installation plan of a straight flue. Heights are millimetres above the appliance outlet.
-     * inline: the parts the flue gas passes through, bottom to top. fixed: the parts mounted on or around them.
+     * The installation plan of a flue without offsets. Heights (`_mm`) are millimetres above the appliance outlet, distances (`_x_mm`)
+     * are millimetres from the outlet towards the flue.
+     * inline: the pieces the flue gas passes through, in that order; one with no sku is made on site and is not in the list.
+     * fixed: the parts mounted on or around them.
      */
-    function planStraight(p) {
-      var inline = [], z = 0;
-      var stack = function (it, height) { inline.push({ sku: it.sku, part_type: it.part_type, from_mm: z, to_mm: z + height }); z += height; };
-      stack(p.start, p.footAbove);
+    function planFlue(p) {
+      var inline = [];
+      var add = function (it, fromMm, toMm, fromX, toX, more) {
+        inline.push(Object.assign({ sku: it ? it.sku : null, part_type: it ? it.part_type : 'SITE', from_mm: fromMm, to_mm: toMm, from_x_mm: fromX, to_x_mm: toX }, more || {}));
+      };
+      var clear = params.joint_clear_mm, axis = p.inletRise;
+      var pieces = p.pipes.map(function (it) { return { item: it, eff: it.length_mm - p.sys.joint_overlap_mm }; });
+      var stock = function (counts) {
+        return pieces.map(function (x, i) { return { item: x.item, eff: x.eff, count: counts[i] }; })
+          .filter(function (x) { return x.count > 0; }).sort(function (a, b) { return b.eff - a.eff; });
+      };
+      var ordered = function (list, from, blocked) {
+        return orderPipes(list, from, blocked) || list.reduce(function (all, x) { for (var q = 0; q < x.count; q++) all.push(x); return all; }, []);
+      };
+
+      // from the appliance to the flue: up to the branch axis, then across
+      var x = 0, wall = null, wallHits = [];
+      if (p.wallBend) {
+        var half = Math.round(axis / 2);
+        add(p.elbow, 0, half, 0, 0);
+        add(p.elbow, half, axis, 0, 0);
+      } else if (axis > 0) add(null, 0, axis, 0, 0);
+      if (p.fromSide) {
+        var across = p.runPick ? p.runPick.covered : Math.max(0, p.runMm || 0);
+        if (p.facade) wall = { from_x_mm: across - p.gap - params.facade_wall_mm, to_x_mm: across - p.gap };
+        if (p.runPick) {
+          var inWall = function (at) { return !!wall && at > wall.from_x_mm && at < wall.to_x_mm; };
+          var runOrder = ordered(stock(p.runPick.counts), 0, inWall);
+          runOrder.forEach(function (piece, i) {
+            add(piece.item, axis, axis, x, x + piece.eff, { horizontal: true });
+            x += piece.eff;
+            if (i < runOrder.length - 1 && inWall(x)) wallHits.push(x);
+          });
+        } else if (across > 0) {
+          add(null, axis, axis, 0, across, { horizontal: true });
+          x = across;
+        }
+      }
+
+      // the flue itself, from the piece it stands on to the cap
+      var z = p.fromSide ? axis - p.belowAxis : 0;
+      var stack = function (it, height, more) { add(it, z, z + height, x, x, more); z += height; };
+      stack(p.start, p.footAbove + (p.fromSide ? p.belowAxis : 0), p.fromSide ? { inlet_mm: axis } : null);
+      var foot = inline[inline.length - 1], column = inline.length - 1;
       if (p.drain) stack(p.drain, p.drain.length_mm);
       if (p.inspect) stack(p.inspect, p.inspect.length_mm);
-
-      var clear = params.joint_clear_mm;
-      var blocked = function (at) { return p.crossings.some(function (c) { return Math.abs(at - c.at_mm) < clear; }); };
-      var pieces = p.pipes.map(function (it, i) { return { item: it, eff: it.length_mm - p.sys.joint_overlap_mm, count: p.counts[i] }; })
-        .filter(function (x) { return x.count > 0; }).sort(function (a, b) { return b.eff - a.eff; });
-      var order = orderPipes(pieces, z, blocked);
-      if (!order) order = pieces.reduce(function (all, x) { for (var q = 0; q < x.count; q++) all.push(x); return all; }, []);
-      order.forEach(function (x) { stack(x.item, x.eff); });
+      // joints matter where the pipe itself goes through; inside brickwork or a block chimney it does not
+      var through = p.passes ? p.crossings : [];
+      var blocked = function (at) { return through.some(function (c) { return Math.abs(at - c.at_mm) < clear; }); };
+      ordered(stock(p.counts), z, blocked).forEach(function (piece) { stack(piece.item, piece.eff); });
       stack(p.cap, p.cap.length_mm);
 
       var hits = [];
-      inline.slice(0, -1).forEach(function (seg) {
-        p.crossings.forEach(function (c) { if (Math.abs(seg.to_mm - c.at_mm) < clear) hits.push({ kind: c.kind, at_mm: seg.to_mm, assumed: c.assumed }); });
+      inline.slice(column, -1).forEach(function (seg) {
+        through.forEach(function (c) { if (Math.abs(seg.to_mm - c.at_mm) < clear) hits.push({ kind: c.kind, at_mm: seg.to_mm, assumed: c.assumed }); });
       });
 
-      // everything else in the list is mounted somewhere along that column
+      // everything else in the list is mounted somewhere along that way
       var fixed = [];
-      var put = function (type, heights) {
+      var put = function (type, heights, more) {
         var line = p.lines.filter(function (l) { return l.part_type === type; })[0];
-        if (line) heights.slice(0, line.qty).forEach(function (h) { fixed.push({ sku: line.sku, part_type: type, at_mm: h }); });
+        if (line) heights.slice(0, line.qty).forEach(function (h) { fixed.push(Object.assign({ sku: line.sku, part_type: type, at_mm: h }, more || {})); });
       };
-      var footTop = inline[0].to_mm;
+      var bottom = foot.from_mm;
+      if (p.clean) {
+        bottom = foot.from_mm - p.clean.length_mm;
+        put('CLEAN', [bottom], { to_mm: foot.from_mm });
+      }
       var floorAt = p.crossings.filter(function (c) { return c.kind === 'floor'; }).map(function (c) { return c.at_mm; });
       var roofAt = p.crossings.filter(function (c) { return c.kind === 'roof'; }).map(function (c) { return c.at_mm; });
-      put('BASE', [footTop]);
-      put('SUPPORT', [footTop]);
+      put('BASE', [p.fromSide ? bottom : foot.to_mm]);
+      put('SUPPORT', [p.sideTee && p.sys.element === 'liner' ? bottom : foot.to_mm]);
       put('BRACKET', p.brackets);
-      put('PLATE', floorAt);
+      put('PLATE', p.facade ? [axis] : floorAt);
       put('JOIST', floorAt.concat(roofAt));
       put('COLLAR', roofAt);
       put('FLASH', roofAt);
-      put('BRACE', roofAt.map(function (h) { return Math.min(h + 400, p.achieved - p.cap.length_mm); }));
+      put('BRACE', [Math.min(p.roofZ + 400, p.achieved - p.cap.length_mm)]);
       put('CLAMP', [p.achieved - p.cap.length_mm]);
-      return { inline: inline, fixed: fixed, crossings: p.crossings, joints_in_crossing: hits };
+      return { inline: inline, fixed: fixed, crossings: p.crossings, passes: p.passes, wall: wall, joints_in_crossing: hits, joints_in_wall: wallHits };
     }
 
     // --- rule kinds -------------------------------------------------------
