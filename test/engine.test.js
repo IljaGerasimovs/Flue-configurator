@@ -80,10 +80,11 @@ test('facade installation excludes inside-only systems and drops the roof flashi
   for (const c of r.compatible) assert.ok(!c.kit.lines.some((l) => l.part_type === 'FLASH'));
 });
 
-test('offsets: every system allows two, none allows three', () => {
+test('offsets: the metal systems allow two, the block chimney none, and nothing allows three', () => {
   const e = engine();
   const two = e.recommend({ ...base, offset_pairs: 2 });
-  assert.deepEqual(ids(two).sort(), ['ceramic', 'twin-316']);
+  assert.deepEqual(ids(two).sort(), ['twin-316']);
+  assert.ok(rejectedIds(two, 'ceramic').includes('R10'));
   const three = e.recommend({ ...base, offset_pairs: 3 });
   assert.equal(three.compatible.length, 0);
   assert.ok(three.rejected.every((r) => r.reasons.some((q) => q.id === 'R10') || r.reasons.length > 0));
@@ -462,7 +463,7 @@ test('rigid roof brace: added only when more than the allowed height stands free
   // a flue on the facade that stands above the roof edge gets the same brace (the maker's facade diagram shows it)
   const out = e.recommend({ ...base, location: 'outside', height_mm: 8000, roof: { kind: 'flat', surface_height_mm: 5000 } });
   assert.equal(braceOf(out, 'twin-316').qty, 1);
-  const outLow = e.recommend({ ...base, location: 'outside', height_mm: 6400, roof: { kind: 'flat', surface_height_mm: 5000 } });
+  const outLow = e.recommend({ ...base, location: 'outside', height_mm: 6200, roof: { kind: 'flat', surface_height_mm: 5000 } });
   assert.equal(braceOf(outLow, 'twin-316'), undefined);
 });
 
@@ -756,12 +757,11 @@ test('no "no connecting pipe" note for a liner when the person asked for no hori
   assert.equal(note(500), true);
 });
 
-test('the ceramic base element has a cleanout door: a tall straight chimney needs no second access, offsets still add one', () => {
+test('the ceramic base element has a cleanout door: a tall straight chimney needs no second access', () => {
   const e = engine();
   const cer = (extra) => e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 150, height_mm: 8000, ...extra }).compatible.find((c) => c.system.id === 'ceramic');
   const hasInspect = (k) => k.kit.lines.some((l) => l.part_type === 'INSPECT');
   assert.equal(hasInspect(cer({})), false);
-  assert.equal(hasInspect(cer({ offset_pairs: 1 })), true);
   // the twin-wall chimney of the same height has no hatch at its foot and gets the inspection tee
   const twin = e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 150, height_mm: 8000 }).compatible.find((c) => c.system.id === 'twin-316');
   assert.equal(hasInspect(twin), true);
@@ -1028,4 +1028,48 @@ test('straight connection: a condensate collector and above it a cleaning door i
   const k = e.recommend(dry).compatible.find((c) => c.system.id === 'liner-316').kit;
   assert.ok(k.lines.find((l) => l.part_type === 'DRAIN').length_mm > 0);
   assert.ok(Math.abs(k.achieved_mm - 6000) <= 200, String(k.achieved_mm));
+});
+
+// --- physical sense: cases that were once accepted although they could not be built ---
+
+test('facade: the appliance is indoors, so every kit goes through the wall into a tee', () => {
+  const e = engine();
+  const top = e.recommend({ ...base, location: 'outside' }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  const n = (k, t) => k.lines.filter((l) => l.part_type === t).reduce((a, l) => a + l.qty, 0);
+  assert.equal(n(top, 'TEE'), 1);
+  assert.equal(n(top, 'CLEAN'), 1);
+  assert.equal(n(top, 'ELBOW45'), 2);
+  assert.equal(n(top, 'START'), 0);
+  assert.ok(top.lines.some((l) => l.horizontal), 'a pipe goes through the wall');
+  assert.equal(top.rise_mm, 300);
+  const back = e.recommend({ ...base, location: 'outside', connection: 'back', run_mm: 0, wall_gap_mm: 800 });
+  assert.equal(back.input.run_mm, 1100, 'the wall and the gap');
+  assert.ok(back.input_issues.some((i) => /cannot reach through the wall/.test(i.message)));
+  assert.ok(back.compatible[0].kit.lines.some((l) => l.horizontal));
+});
+
+test('roof: a flue ending under the covering or towering far above it is refused', () => {
+  const e = engine();
+  const roof = { kind: 'flat', surface_height_mm: 2500 };
+  assert.ok(rejectedIds(e.recommend({ ...base, height_mm: 14000, roof }), 'twin-316').includes('R18'));
+  assert.ok(rejectedIds(e.recommend({ ...base, height_mm: 5000, roof: { kind: 'flat', surface_height_mm: 8000 } }), 'twin-316').includes('R18'));
+  const ok = e.recommend({ ...base, height_mm: 5500, roof }).compatible.find((c) => c.system.id === 'twin-316').kit;
+  assert.ok(ok.support.positions_mm.every((p) => p <= 2400), 'brackets only under the roof');
+});
+
+test('offsets and floors need height', () => {
+  const e = engine();
+  assert.ok(rejectedIds(e.recommend({ ...base, appliance: 'gas_boiler', outlet_mm: 100, height_mm: 1500, offset_pairs: 2 }), 'twin-316').includes('R10'));
+  assert.ok(ids(e.recommend({ ...base, offset_pairs: 1, height_mm: 5000 })).includes('twin-316'));
+  const six = e.recommend({ ...base, height_mm: 5000, floors: 6 });
+  assert.equal(six.compatible.length, 0);
+  assert.ok(rejectedIds(six, 'twin-316').includes('R17') && rejectedIds(six, 'ceramic').includes('R17'));
+  assert.ok(ids(e.recommend({ ...base, height_mm: 6000, floors: 3 })).includes('twin-316'));
+});
+
+test('a horizontal run the pipes cannot make is reported as that, not as a catalog gap', () => {
+  const r = engine().recommend({ ...base, appliance: 'gas_condensing', outlet_mm: 80, task: 'retrofit_liner', connection: 'back', run_mm: 2000 });
+  const pp = r.rejected.find((x) => x.system.id === 'pp-condens');
+  assert.ok(pp.reasons.some((q) => /cannot be made from these pipe lengths/.test(q.text)));
+  assert.ok(!pp.reasons.some((q) => /Catalog gap/.test(q.text)));
 });

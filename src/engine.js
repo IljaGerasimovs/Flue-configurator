@@ -166,7 +166,10 @@
       // an appliance outlet at the back or side joins the flue through a tee; the tee takes the place of the appliance adapter.
       // Under the tee goes a cleaning section with a door and a drain, for every fuel: a flue that turns through a tee is not a short straight one (point 53).
       // It is a part of its own so that its door can be turned to face whoever cleans, and so that condensate runs out of the lowest point
-      var sideTee = o.connection === 'back' && sys.side_tee;
+      // On the facade the appliance is indoors and the flue outdoors, so whatever side the outlet is on, the way goes through the wall into a tee
+      var viaWall = o.location === 'outside' && !!sys.side_tee;
+      var sideTee = (o.connection === 'back' || viaWall) && sys.side_tee;
+      var wallBend = viaWall && o.connection !== 'back';   // a top outlet needs two 45° elbows to turn towards the wall
       var connectTee = sideTee ? one('TEE') : null;
       var start = connectTee || one('START');
       var clean = sideTee ? one('CLEAN') : null;   // below the connection, so it adds nothing to the flue height
@@ -177,7 +180,7 @@
       var inMasonry = !!o.in_existing_chimney && sys.element !== 'liner';
       // a liner has no flashing either: the existing chimney has its own roof passage, and the top clamp and plate hold the liner
       var flash = o.location === 'inside' && !inMasonry && sys.element !== 'liner' ? oneVariant('FLASH', o.pitch_deg) : null;
-      var elbow = o.offset_pairs > 0 ? one('ELBOW45') : null;
+      var elbow = o.offset_pairs > 0 || wallBend ? one('ELBOW45') : null;
       // A door at the foot (the cleaning section under the tee, or the ceramic base element with its cleanout door) already is the cleaning access.
       // Without one, as on a straight connection, two parts stand in line above the adapter: a condensate collector (a gutter round an open bore,
       // because the flue gas comes up through it) and above it an inspection tee with a door. A short straight flue does not have to have the door
@@ -199,13 +202,13 @@
       // With a back or side outlet the height is measured from the axis of the branch the appliance joins, so only the part of the foot piece above
       // that axis counts. What is below it (and the cleaning section) still stands on the lower support
       // A chimney with a built-in tee stands on its own foundation: nothing can sit under it, so a top outlet joins it from the side as well
-      var fromSide = o.connection === 'back' || !!(sys.start_has_hatch && !sys.side_tee);
+      var fromSide = o.connection === 'back' || viaWall || !!(sys.start_has_hatch && !sys.side_tee);
       var belowAxis = fromSide ? Math.round(start.length_mm * (1 - params.branch_axis_from_top_share)) : 0;
       var footAbove = start.length_mm - belowAxis;
       // Every height starts at the appliance outlet. A top outlet that joins from the side gets up to the branch through a connecting pipe,
       // so that rise is part of the height and the chimney itself has to make up only the rest
-      var bent = fromSide && o.connection !== 'back';
-      var inletRise = bent ? o.rise_mm : 0;
+      var bent = fromSide && o.connection !== 'back' && !viaWall;
+      var inletRise = bent ? o.rise_mm : wallBend ? params.facade_bend_rise_mm : 0;
       // the parts in line have a height of their own and take the place of pipe
       var inLine = (drain ? drain.length_mm : 0) + (inspect ? inspect.length_mm : 0);
       var required = heightMm - inletRise - footAbove - cap.length_mm - inLine;
@@ -218,7 +221,12 @@
       var runPossible = sideTee && sys.element !== 'liner';
       if (runPossible && o.run_mm > 0) {
         runPick = pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, params.max_run_mm - o.run_mm), true);
-        if (!runPick) return { ok: false, missing: [{ combo: true, height: o.run_mm }] };
+        if (!runPick) {
+          // not a hole in the catalog: these lengths cannot make the run without going past the maximum
+          var longest = params.max_run_mm;
+          while (longest > 0 && !pickPipes(longest, options, 0, true)) longest -= 5;
+          return { ok: false, missing: [{ combo: true, height: o.run_mm, run: o.run_mm, longest: longest }] };
+        }
       }
 
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
@@ -243,8 +251,8 @@
         });
         if (typeof it.range_min === 'number') lines[lines.length - 1].variant = { min: it.range_min, max: it.range_max };
       };
-      add(start, 1, connectTee ? msg('tee_note', {}) : '');
-      if (clean) add(clean, 1, msg('clean_note', {}));
+      add(start, 1, connectTee ? msg(wallBend ? 'tee_wall_note' : 'tee_note', {}) : '');
+      if (clean) add(clean, 1, msg(viaWall ? 'clean_note_outside' : 'clean_note', {}));
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
       if (runPick) {
         var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
@@ -255,7 +263,12 @@
           }
         });
       }
-      if (elbow) add(elbow, 2 * o.offset_pairs, msg('offset_note', { pairs: o.offset_pairs }));
+      if (elbow) {
+        var elbowNotes = [];
+        if (wallBend) elbowNotes.push(msg('wall_bend_note', {}));
+        if (o.offset_pairs > 0) elbowNotes.push(msg('offset_note', { pairs: o.offset_pairs }));
+        add(elbow, 2 * o.offset_pairs + (wallBend ? 2 : 0), elbowNotes.join('. '));
+      }
       if (drain) add(drain, 1, msg('drain_note', {}));
       if (base) add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
@@ -265,15 +278,21 @@
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
         var top = sys.max_unsupported_top_mm || 0;
         // Positions are heights above the zero of the flue height; the lowest support is under everything that hangs below that zero.
-        var foot = belowAxis + (clean ? clean.length_mm : 0);
-        var n = achieved > top ? Math.ceil((achieved + foot - top) / bracketSpacing) : 0;
+        var foot = belowAxis + (clean ? clean.length_mm : 0) - (viaWall ? inletRise : 0);
+        // nothing above the roof can take a bracket: there the flue is held by the roof passage and, when it stands high, by the brace kit
+        var highest = achieved - top, underRoof = false;
+        if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined && o.roof_surface_mm - params.bracket_below_roof_mm < highest) {
+          highest = o.roof_surface_mm - params.bracket_below_roof_mm;
+          underRoof = true;
+        }
+        var n = achieved > top && highest + foot > 0 ? Math.ceil((highest + foot) / bracketSpacing) : 0;
         var positions = [];
-        for (var i = 1; i <= n; i++) positions.push(Math.round(((achieved + foot - top) * i) / n - foot));
-        support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions };
+        for (var i = 1; i <= n; i++) positions.push(Math.round(((highest + foot) * i) / n - foot));
+        support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions, under_roof: underRoof };
         if (n > 0) {
           bracket = oneVariant('BRACKET', o.gap_mm);   // only needed when the flue is tall enough to want brackets
           if (!bracket) return { ok: false, missing: missing };
-          add(bracket, n, msg('bracket_note', { spacing: bracketSpacing, top: top }));
+          add(bracket, n, msg(underRoof ? 'bracket_roof_note' : 'bracket_note', { spacing: bracketSpacing, top: top }));
         }
       }
       // a rigid roof brace kit when too much of the flue stands free above the roof
@@ -311,7 +330,9 @@
 
       var notes = [];
       // what has to be done or looked at on site, because the catalog does not have it
-      if (clean) notes.push(msg('clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
+      if (clean) notes.push(msg(viaWall ? 'clean_space_note_outside' : 'clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
+      if (viaWall) notes.push(msg('through_wall_note', { wall: params.facade_wall_mm, gap: o.gap_mm }));
+      if (wallBend) notes.push(msg('wall_bend_rise_note', { rise: inletRise }));
       if ((clean || inspect || drain) && (sys.element === 'liner' || inMasonry)) notes.push(msg('masonry_door_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('siphon_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('condensing_bottom_note', {}));
@@ -352,6 +373,11 @@
         support: support,
         notes: notes
       };
+    }
+
+    /** How high the flue has to turn and cross floors: the whole height, or up to the roof covering when the roof is known. */
+    function roomBelowRoof(inp) {
+      return inp.roof ? Math.min(inp.height_mm, inp.roof.surface_height_mm) : inp.height_mm;
     }
 
     // --- rule kinds -------------------------------------------------------
@@ -420,8 +446,35 @@
         };
       },
       offsets: function (c) {
-        if (!c.input.offset_pairs) return { na: true };
-        return { ok: c.input.offset_pairs <= c.sys.max_offset_pairs, vars: { pairs: c.input.offset_pairs, elbows: 2 * c.input.offset_pairs, max: c.sys.max_offset_pairs } };
+        var pairs = c.input.offset_pairs, max = c.sys.max_offset_pairs;
+        if (!pairs) return { na: true };
+        // each offset needs height for its two elbows, the slanted piece and straight pipe either side, all below the roof
+        var need = (pairs + 1) * params.offset_room_mm, avail = roomBelowRoof(c.input);
+        return {
+          ok: pairs <= max && avail >= need,
+          variant: max === 0 ? 'none' : pairs > max ? undefined : avail < need ? 'short' : undefined,
+          vars: { pairs: pairs, elbows: 2 * pairs, max: max, need: need, avail: avail }
+        };
+      },
+      floors_fit: function (c) {
+        var inp = c.input;
+        // for a new flue inside the building, and only when the person gave the number; an existing chimney already passes its floors
+        if (inp.location !== 'inside' || inp.task === 'retrofit_liner' || inp.floors_assumed || !inp.floors) return { na: true };
+        var need = inp.floors * params.min_storey_mm, avail = roomBelowRoof(inp);
+        return { ok: avail >= need, vars: { floors: inp.floors, need: need, avail: avail } };
+      },
+      roof_fit: function (c) {
+        var roof = c.input.roof;
+        if (!roof || !c.kit || !c.kit.ok) return { na: true };
+        var surface = roof.surface_height_mm, need = roofMinimum(roof, lv.roof).need, top = c.kit.achieved_mm;
+        // never refuse the height the Latvian rule itself asks for
+        var limit = Math.max(surface + params.max_free_above_roof_mm, need + params.height_tolerance_mm);
+        var below = c.input.location === 'inside' && top <= surface, tall = c.input.height_mm > limit;
+        return {
+          ok: !below && !tall,
+          variant: below ? 'below' : tall ? 'tall' : undefined,
+          vars: { surface: surface, need: need, top: top, height: c.input.height_mm, free: c.input.height_mm - surface, max: limit - surface, limit: limit }
+        };
       },
       height_max: function (c) {
         return { ok: c.input.height_mm <= c.sys.max_height_mm, vars: { max_h: c.sys.max_height_mm, height: c.input.height_mm } };
@@ -465,7 +518,15 @@
           floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed, rise_mm: c.input.rise_mm, rise_assumed: c.input.rise_assumed,
           in_existing_chimney: c.input.task === 'retrofit_liner'
         });
-        return { ok: c.kit.ok, vars: { diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '' } };
+        var run = c.kit.missing && c.kit.missing.filter(function (m) { return m.run; })[0];
+        return {
+          ok: c.kit.ok,
+          variant: run ? 'run' : undefined,
+          vars: {
+            diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '',
+            run: run ? run.run : '', longest: run ? run.longest : '', max: params.max_run_mm
+          }
+        };
       }
     };
 
@@ -537,7 +598,7 @@
       if (given(run)) {
         var rn = Number(run);
         if (isFinite(rn) && Math.round(rn) >= 0 && Math.round(rn) <= params.max_run_mm) inp.run_mm = Math.round(rn);
-        else { inp.run_assumed = true; if (inp.connection === 'back') inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
+        else { inp.run_assumed = true; if (inp.connection === 'back' || inp.location === 'outside') inp.variant_issues.push(msg('run_invalid', { value: run, max: params.max_run_mm, run: params.default_run_mm })); }
       }
       var rise = inp.rise_mm;
       inp.rise_assumed = !given(rise);
@@ -569,6 +630,14 @@
         var ga = axes.BRACKET || { min: 0, max: 100000 };
         if (isFinite(Number(gap)) && Math.round(Number(gap)) >= ga.min && Math.round(Number(gap)) <= ga.max) inp.gap_mm = Math.round(Number(gap));
         else { inp.gap_assumed = true; inp.variant_issues.push(msg('gap_invalid', { value: gap, min: ga.min, max: ga.max })); }
+      }
+      // on the facade the horizontal pipe goes through the wall, so it cannot be shorter than the wall and the gap behind it
+      if (inp.location === 'outside') {
+        var through = params.facade_wall_mm + inp.gap_mm;
+        if (inp.run_mm < through) {
+          if (!inp.run_assumed) inp.variant_issues.push(msg('run_raised', { value: inp.run_mm, run: through }));
+          inp.run_mm = through;
+        }
       }
       return inp;
     }

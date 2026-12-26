@@ -117,7 +117,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         const p = kit.support.positions_mm;
         assert.equal(p.length, brackets, 'one position per bracket: ' + where);
         for (let k = 1; k < p.length; k++) assert.ok(p[k] > p[k - 1] && p[k] - p[k - 1] <= kit.support.spacing_mm, 'bracket spacing: ' + where);
-        if (p.length) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
+        // below the roof: either the last bracket is close to the top, or it is the last place under the roof covering
+        if (p.length && !kit.support.under_roof) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
+        if (res.input.roof) p.forEach((q) => assert.ok(q <= res.input.roof.surface_height_mm - 100, 'no bracket above the roof: ' + where));
       } else {
         assert.equal(brackets, 0, 'no support plan, no brackets: ' + where);
       }
@@ -148,7 +150,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
 
       // an outlet at the back or side is joined by exactly one tee, and for solid fuel that tee is the cleaning access
-      const joined = res.input.connection === 'back' && sys.side_tee;
+      const joined = (res.input.connection === 'back' || res.input.location === 'outside') && sys.side_tee;
       const solidFuel = R.appliances.find((x) => x.id === res.input.appliance).fuel === 'solid';
       const nOf = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
       // the tee takes the place of the appliance adapter: one foot piece
@@ -166,8 +168,11 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
       // from the back or side the height starts at the axis of the branch, half way up the foot piece
       const footLen = kit.lines.find((l) => l.part_type === 'START' || l.part_type === 'TEE').length_mm;
-      assert.equal(kit.below_axis_mm, res.input.connection === 'back' || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
-      assert.equal(kit.rise_mm, res.input.connection === 'top' && c.system.id === 'ceramic' ? res.input.rise_mm : 0, 'rise to a side inlet: ' + where);
+      const facade = res.input.location === 'outside';
+      assert.equal(kit.below_axis_mm, res.input.connection === 'back' || facade || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
+      assert.equal(kit.rise_mm, res.input.connection !== 'top' ? 0 : c.system.id === 'ceramic' ? res.input.rise_mm : facade ? 300 : 0, 'rise to a side inlet: ' + where);
+      // on the facade the horizontal pipe reaches through the wall
+      if (facade) assert.ok(res.input.run_mm >= 300 + res.input.gap_mm, 'run through the wall: ' + where);
       assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
       const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));

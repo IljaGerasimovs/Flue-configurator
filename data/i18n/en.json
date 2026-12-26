@@ -237,7 +237,9 @@
     "rise_hint": "Only the ceramic chimney needs it, because it takes the connection from the side. Leave empty to take 500 mm. It is part of the height.",
     "horizontal_section": "horizontal section",
     "drawing_dashed": "A dashed opening or drain hose is site work and is not part of the kit.",
-    "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm."
+    "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm.",
+    "run_wall": "Horizontal pipe from the appliance through the wall to the tee",
+    "run_wall_hint": "The chimney stands outside, so this pipe goes through the wall. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm) plus the gap to the flue. At most 2000 mm, with a slope of at least 20 mm per metre."
   },
   "appliances": {
     "wood_stove": {

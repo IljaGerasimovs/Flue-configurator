@@ -228,7 +228,7 @@
       "diameters_mm": [160, 180, 200],
       "outer_extra_mm": 100,
       "max_height_mm": 12000,
-      "max_offset_pairs": 2,
+      "max_offset_pairs": 0,
       "pipe_lengths_mm": [500, 250],
       "joint_overlap_mm": 0,
       "bracket_spacing_mm": null,

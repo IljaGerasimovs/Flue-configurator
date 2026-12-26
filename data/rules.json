@@ -18,6 +18,12 @@
     "min_rise_mm": 200,
     "max_rise_mm": 2000,
     "max_run_mm": 2000,
+    "facade_wall_mm": 300,
+    "facade_bend_rise_mm": 300,
+    "offset_room_mm": 1500,
+    "min_storey_mm": 2000,
+    "max_free_above_roof_mm": 3000,
+    "bracket_below_roof_mm": 100,
     "min_run_slope_mm_per_m": 20,
     "min_shaft_mm": 80,
     "max_shaft_mm": 600
@@ -277,6 +283,8 @@
       "label": "Offsets",
       "pass": "The number of offsets is fine: {pairs} ({elbows} elbows at 45°). This system allows at most {max}.",
       "fail": "You asked for {pairs} offset(s) ({elbows} elbows at 45°). This system allows at most {max}.",
+      "fail_none": "An offset is not available in this demo for this chimney: a block chimney that steps sideways needs its own design.",
+      "fail_short": "{pairs} offset(s) need at least {need} mm of height below the roof; there is {avail} mm.",
       "status": "sourced",
       "source": "Schiedel ICS manual: at most four changes of direction of 45 degrees"
     },
@@ -290,11 +298,21 @@
       "source": "Maximum heights are estimates, except for the liner (manual: 20 m)"
     },
     {
+      "id": "R17",
+      "kind": "floors_fit",
+      "label": "Floors and height",
+      "pass": "",
+      "fail": "{floors} floor(s) between the appliance and the roof need at least {need} mm of height; there is {avail} mm. Check the number of floors, the height and the roof.",
+      "status": "design_choice",
+      "source": "A modelling limit, not a standard"
+    },
+    {
       "id": "R12",
       "kind": "catalog_coverage",
       "label": "Catalog coverage",
       "pass": "",
       "fail": "Catalog gap for Ø{diameter} mm. Missing: {missing}. Run the catalog check.",
+      "fail_run": "A horizontal run of {run} mm cannot be made from these pipe lengths without going over {max} mm, and pipes cannot be cut. Enter {longest} mm or less.",
       "status": "design_choice",
       "source": "Catalog completeness check"
     },
@@ -328,6 +346,17 @@
       "source": "Same estimate as R11, checked on the finished kit"
     },
     {
+      "id": "R18",
+      "kind": "roof_fit",
+      "label": "Flue and roof",
+      "pass": "",
+      "fail": "The height does not suit the roof.",
+      "fail_below": "The flue would end at {top} mm, not above the roof covering at {surface} mm. Enter a height of at least {need} mm.",
+      "fail_tall": "{height} mm leaves {free} mm of flue above the roof covering; this demo supports at most {max} mm, even with the brace kit. Enter {limit} mm or less, or check the roof measurements.",
+      "status": "design_choice",
+      "source": "A modelling limit, not a standard"
+    },
+    {
       "id": "R16",
       "kind": "lv_roof",
       "level": "warn",
@@ -339,6 +368,12 @@
     }
   ],
   "params_basis": {
+    "bracket_below_roof_mm": "Design choice: the highest wall bracket stays at least 100 mm under the roof covering.",
+    "max_free_above_roof_mm": "Design choice: the model accepts up to 3 m of flue above the roof covering, or more where the Latvian ridge rule needs it.",
+    "min_storey_mm": "Design choice: each floor between the appliance and the roof takes at least 2 m of height.",
+    "offset_room_mm": "Design choice: one offset needs at least 3 m and two need at least 4.5 m of height, all below the roof.",
+    "facade_bend_rise_mm": "Assumption: the height two 45° elbows take to turn a top outlet towards the wall. The catalog states no length for an elbow.",
+    "facade_wall_mm": "Assumption: the thickness of the outside wall. The pipe through the wall is never shorter than this plus the gap to the flue.",
     "max_step_up_mm": "Design choice: a flue much wider than the outlet cools the gas and weakens the draught.",
     "shaft_clearance_mm": "Assumption.",
     "height_tolerance_mm": "Design choice: pipes cannot be cut, so a kit may be a little taller than requested.",
@@ -358,6 +393,12 @@
     "max_shaft_mm": "Design choice: a larger shaft is outside what the form is meant for."
   },
   "params_status": {
+    "bracket_below_roof_mm": "design_choice",
+    "max_free_above_roof_mm": "design_choice",
+    "min_storey_mm": "design_choice",
+    "offset_room_mm": "design_choice",
+    "facade_bend_rise_mm": "assumption",
+    "facade_wall_mm": "assumption",
     "max_step_up_mm": "design_choice",
     "shaft_clearance_mm": "assumption",
     "height_tolerance_mm": "design_choice",
@@ -412,6 +453,14 @@
     "oil": "oil"
   },
   "messages": {
+    "run_raised": "A run of {value} mm cannot reach through the wall to the flue. {run} mm was taken.",
+    "bracket_roof_note": "At most {spacing} mm between supports, the highest one under the roof: nothing above it can take a bracket",
+    "wall_bend_rise_note": "The bend above the appliance is counted as {rise} mm of the height (an assumption).",
+    "wall_bend_note": "Two of the elbows make the bend from the top outlet towards the wall",
+    "through_wall_note": "The horizontal pipe goes through the wall, so it is counted as at least the wall ({wall} mm, assumed) plus the gap to the flue ({gap} mm). The fire-safe wall sleeve and its sealing are not in the catalog.",
+    "clean_space_note_outside": "Check on site before ordering: the cleaning section and its drain hang below the tee outside, so there has to be room under the pipe that comes through the wall and free space in front of the door. The height of the outlet above the ground is not asked here.",
+    "clean_note_outside": "Goes under the tee. Its door is the cleaning access, and the outlet at its bottom, supplied with a plug, lets out condensate and rainwater. Turn the door away from the wall, where it can be reached. Water left in it can freeze. It is below the connection, so it does not count in the flue height.",
+    "tee_wall_note": "The chimney stands outside, so the pipe from the appliance comes through the wall into this tee. The height is measured from the appliance outlet.",
     "offset_note": "{pairs} offset(s), two 45° elbows each",
     "drain_note": "Stands right above the appliance adapter and catches liquid running down the walls before it gets into the appliance. It counts in the height. This part is an assumption of this demo.",
     "lower_support_note": "Lower support bracket, because {why}",
