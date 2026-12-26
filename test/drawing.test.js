@@ -50,6 +50,17 @@ const roofs = [null, { kind: 'flat', surface_height_mm: 4000 }, { kind: 'pitched
 
 function everyDrawing(check) {
   let drawn = 0;
+  for (const appliance of [['wood_stove', 150], ['gas_condensing', 80]]) for (const task of ['new_build', 'retrofit_liner'])
+    for (const location of ['inside', 'outside']) for (const connection of ['top', 'back']) for (const height_mm of [5000, 9000, 14000])
+      for (const roof of roofs) for (const offset_pairs of [1, 2]) {
+        if (task === 'retrofit_liner' && location === 'outside') continue;
+        const res = page.engine().recommend({ ...base, appliance: appliance[0], outlet_mm: appliance[1], task, location, connection, height_mm, roof, floors: null, offset_pairs, offset_mm: offset_pairs === 1 ? 600 : 300 });
+        res.compatible.forEach((sel) => {
+          page.draw(res, sel);
+          drawn++;
+          check(sel.kit, `${sel.system.id} ${appliance[0]} ${task} ${location} ${connection} h=${height_mm} roof=${roof ? roof.kind : '-'} offsets=${offset_pairs}`, res, sel);
+        });
+      }
   for (const appliance of [['wood_stove', 150], ['gas_boiler', 130], ['gas_condensing', 80], ['open_fireplace', 200]])
     for (const task of ['new_build', 'retrofit_liner']) for (const location of ['inside', 'outside']) for (const connection of ['top', 'back'])
       for (const height_mm of [1500, 3500, 7000, 13000]) for (const roof of roofs) for (const run_mm of [null, 1700]) {
@@ -93,6 +104,8 @@ test('drawing: moving any mounted part in the plan moves its shape by the same h
     { height_mm: 8000, location: 'outside', roof: { kind: 'flat', surface_height_mm: 4000 } },
     { height_mm: 9000, location: 'outside', connection: 'back' },
     { height_mm: 7000, task: 'retrofit_liner' },
+    { height_mm: 9000, offset_pairs: 2, floors: 1 },
+    { height_mm: 9000, offset_pairs: 1, location: 'outside' },
     { height_mm: 7000, connection: 'back', roof: { kind: 'pitched', ridge_distance_mm: 2500, ridge_height_mm: 6000, surface_height_mm: 4500 } }
   ];
   const moved = new Set();
@@ -120,7 +133,7 @@ test('drawing: moving any mounted part in the plan moves its shape by the same h
 
 test('drawing: the pipes and the roof stand at the heights of the plan', () => {
   everyDrawing((kit, where) => {
-    for (const piece of kit.layout.inline.filter((p) => p.part_type === 'PIPE' && !p.horizontal)) {
+    for (const piece of kit.layout.inline.filter((p) => p.part_type === 'PIPE' && !p.horizontal && !p.slanted)) {
       const shape = shapes(box).find((n) => n.attrs['data-plan'] === key(piece));
       assert.ok(Math.abs(Number(shape.attrs.y) - page.yAt(piece.to_mm)) < 0.01, where);
       assert.ok(Math.abs(Number(shape.attrs.y) + Number(shape.attrs.height) - page.yAt(piece.from_mm)) < 1.6, where);
@@ -131,4 +144,35 @@ test('drawing: the pipes and the roof stand at the heights of the plan', () => {
       assert.ok(Math.abs(Number(shape.attrs.y) + Number(shape.attrs.height) - page.yAt(part.at_mm)) < 0.01, where);
     }
   });
+});
+
+test('drawing: offsets are drawn from the plan, at 45°, and what is above them moves with them', () => {
+  let checked = 0;
+  everyDrawing((kit, where) => {
+    if (!kit.offset) return;
+    const inline = kit.layout.inline, column = inline.slice(inline.findIndex((p) => p.part_type === 'START' || p.part_type === 'TEE'));
+    const shape = (p) => shapes(box).find((n) => n.attrs['data-plan'] === key(p));
+    let scale = null;   // picture units per mm of sideways shift: the same everywhere in one drawing
+    for (const piece of column.filter((p) => p.part_type === 'ELBOW45' || p.slanted)) {
+      const pts = shape(piece).attrs.d.slice(1).split(' L').map((q) => q.split(',').map(Number));
+      const [from, to] = [pts[0], pts[pts.length - 1]];
+      assert.ok(Math.abs(from[1] - page.yAt(piece.from_mm)) < 0.01 && Math.abs(to[1] - page.yAt(piece.to_mm)) < 0.01, 'height: ' + where);
+      const k = (to[0] - from[0]) / (piece.to_off_mm - piece.from_off_mm);
+      if (scale === null) scale = k;
+      assert.ok(k > 0 && Math.abs(k - scale) < 1e-6, 'shift: ' + where);
+      // the slanted part of every piece is as far across as it is up
+      const lean = pts.slice(1).map((q, i) => [q[0] - pts[i][0], q[1] - pts[i][1]]).filter((v) => Math.abs(v[0]) > 0.01);
+      assert.equal(lean.length, 1, where);
+      assert.ok(Math.abs(Math.abs(lean[0][0]) - Math.abs(lean[0][1])) < 0.2, `not 45°: ${lean} ${where}`);
+    }
+    const parents = new Map();
+    all(box).forEach((n) => (n.children || []).forEach((c) => parents.set(c, n)));
+    for (const piece of column.filter((p) => p.part_type === 'PIPE' && !p.slanted)) {
+      const move = (parents.get(shape(piece)).attrs || {}).transform;
+      const moved = move ? Number(/translate\((-?[\d.]+)/.exec(move)[1]) : 0;
+      assert.ok(Math.abs(moved - scale * piece.from_off_mm) < 1e-6, 'a pipe left beside its axis: ' + where);
+    }
+    checked++;
+  });
+  assert.ok(checked >= 90, 'drawings with offsets were checked: ' + checked);
 });

@@ -29,6 +29,7 @@ function randomInput(r) {
     height_mm: between(r, 1000, 20000),
     shaft_mm: between(r, 100, 400),
     offset_pairs: between(r, 0, 3),
+    offset_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 200, 600) : pick(r, [10, 5000, 'far'])),
     priority: pick(r, R.priorities).id,
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
@@ -137,7 +138,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // a part with variants is the one whose range holds the roof pitch or the gap to the wall
       const inRange = (l, v) => l.variant.min <= v && (v < l.variant.max || v === l.variant.max);
       kit.lines.filter((l) => l.part_type === 'FLASH').forEach((l) => assert.ok(inRange(l, res.input.pitch_deg), `flashing ${JSON.stringify(l.variant)} holds the pitch ${res.input.pitch_deg}: ` + where));
-      kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(inRange(l, res.input.gap_mm), 'bracket holds the gap: ' + where));
+      // above an offset the flue stands further from the wall by the shift
+      const gaps = [res.input.gap_mm].concat(kit.offset ? [res.input.gap_mm + kit.offset.shift_mm] : []);
+      kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(gaps.some((g) => inRange(l, g)), 'bracket holds the gap: ' + where));
       kit.lines.filter((l) => l.part_type !== 'FLASH' && l.part_type !== 'BRACKET').forEach((l) => assert.equal(l.variant, undefined, 'only flashings and brackets have variants: ' + where));
 
       // a single-wall pipe in an existing masonry chimney is carried by the masonry: no brackets, plates, supports, collar, brace or flashing
@@ -162,10 +165,15 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // a straight flue has a condensate collector and a door above it, unless the start piece has its own
       const inLine = !joined && !sys.start_has_hatch;
       assert.equal(nOf('DRAIN'), inLine ? 1 : 0, 'condensate collector: ' + where);
-      if (!joined) assert.equal(nOf('INSPECT'), inLine || res.input.offset_pairs > 0 ? 1 : 0, 'cleaning door: ' + where);
+      if (!joined) assert.equal(nOf('INSPECT'), (inLine ? 1 : 0) + (res.input.offset_pairs > 0 ? 1 : 0), 'cleaning door, and one more above an offset: ' + where);
       // the height reached counts every part with a height, the collector and the inspection tee too
-      const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT', 'DRAIN'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
-        + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      let heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT', 'DRAIN'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
+        + kit.lines.filter((l) => !l.horizontal && !l.slanted && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      // an offset rises by its two elbows and by its slanted pipes, which stand at 45°
+      if (res.input.offset_pairs) {
+        const slanted = kit.lines.filter((l) => l.slanted).reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0) / res.input.offset_pairs;
+        heightOf += res.input.offset_pairs * (2 * R.params.elbow45_along_mm + Math.round(slanted * Math.SQRT1_2));
+      }
       // from the back or side the height starts at the axis of the branch, half way up the foot piece
       const footLen = kit.lines.find((l) => l.part_type === 'START' || l.part_type === 'TEE').length_mm;
       const facade = res.input.location === 'outside';
@@ -175,7 +183,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       if (facade) assert.ok(res.input.run_mm >= 300 + res.input.gap_mm, 'run through the wall: ' + where);
       assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
-      const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));
+      const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : l.slanted ? '|slanted' : ''));
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);
       // the horizontal pipe exists only with a joined back outlet, is at least the run, and is outside the height
       const horiz = kit.lines.filter((l) => l.horizontal);
