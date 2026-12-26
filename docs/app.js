@@ -393,10 +393,14 @@
     var doorPx = doorPart ? Math.max(26, doorPart.length_mm * scale) : 0;
     var cleanPx = byType.CLEAN ? Math.max(30, byType.CLEAN[0].length_mm * scale) : 0;
     var capPx = Math.max(16, byType.CAP[0].length_mm * scale);
-    var pipes = [];
-    (byType.PIPE || []).filter(function (l) { return !l.horizontal; }).sort(function (a, b) { return b.length_mm - a.length_mm; }).forEach(function (l) {
-      for (var i = 0; i < l.qty; i++) pipes.push(Math.max(1.5, (l.length_mm - sys.joint_overlap_mm) * scale));
+    // the installation plan of the engine says where each part stands; without one (not yet made for this kind of flue) the drawing arranges them itself
+    var plan = kit.layout;
+    var pipeMm = [];                                       // bottom to top
+    if (plan) pipeMm = plan.inline.filter(function (x) { return x.part_type === 'PIPE'; }).map(function (x) { return x.to_mm - x.from_mm; });
+    else (byType.PIPE || []).filter(function (l) { return !l.horizontal; }).sort(function (a, b) { return b.length_mm - a.length_mm; }).forEach(function (l) {
+      for (var i = 0; i < l.qty; i++) pipeMm.push(l.length_mm - sys.joint_overlap_mm);
     });
+    var pipes = pipeMm.map(function (mm) { return Math.max(1.5, mm * scale); });
     var pipesPx = pipes.reduce(function (a, b) { return a + b; }, 0);
     var sY = y0 - startPx;
     var pipeY = sY - drainPx - doorPx;                      // where the pipes start
@@ -404,6 +408,23 @@
     var crownY = topY + capPx;
     // the zero of the flue height: its foot, or the axis of the branch when the appliance joins from the back or side
     var zeroY = sY + startPx * (1 - below / footLine.length_mm);
+
+    // a height of the plan in the picture: small parts are drawn taller than they are, so it goes segment by segment
+    var yAt = null;
+    if (plan) {
+      var marks = [[0, y0]], yy = y0, pipeNo = 0;
+      plan.inline.forEach(function (x) {
+        yy -= x.part_type === 'START' ? startPx : x.part_type === 'DRAIN' ? drainPx : x.part_type === 'INSPECT' ? doorPx : x.part_type === 'PIPE' ? pipes[pipeNo++] : capPx;
+        marks.push([x.to_mm, yy]);
+      });
+      yAt = function (mm) {
+        var i = 1;
+        while (i < marks.length - 1 && mm > marks[i][0]) i++;
+        var a = marks[i - 1], b = marks[i];
+        return a[1] + (b[1] - a[1]) * (mm - a[0]) / (b[0] - a[0]);
+      };
+    }
+    var planAt = function (kind) { return plan ? plan.crossings.filter(function (c) { return c.kind === kind; }).map(function (c) { return yAt(c.at_mm); }) : []; };
 
     // offsets: a jog is two 45° elbows with a diagonal pipe between them, so it moves the flue sideways by as much as it rises
     var JH = 15, jogs = [];
@@ -423,6 +444,7 @@
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
     if (inside && rec.input.roof) roofCross = clamp(zeroY - (rec.input.roof.surface_height_mm - rise) * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
+    if (planAt('roof').length) roofCross = clamp(planAt('roof')[0], topY + capPx + 18, y0 - 60);
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
     var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
@@ -467,7 +489,8 @@
       svg.appendChild(s('path', { d: 'M' + rx1 + ',' + (roofY(rx1) - th) + ' L' + rx2 + ',' + (roofY(rx2) - th) + ' L' + rx2 + ',' + roofY(rx2) + ' L' + rx1 + ',' + roofY(rx1) + ' Z', fill: 'url(#hatch)', style: stroke, 'data-fix': 'roof' }));
       svg.appendChild(textLabel(wallL + 4, roofY(wallL + 4) - th - 5, T(rec.input.pitch_assumed ? 'svg_roof_assumed' : 'svg_roof_pitch', { n: rec.input.pitch_deg }), 'start', -Math.atan(slope) * 180 / Math.PI));   // runs along the roof, not across it
       // the floors the flue passes through, one slab for each; the flue goes through an opening in each
-      for (var ci = 1; ci <= rec.input.floors; ci++) slabs.push(y0 - (y0 - roofCross) * ci / (rec.input.floors + 1));
+      if (plan) slabs = planAt('floor');
+      else for (var ci = 1; ci <= rec.input.floors; ci++) slabs.push(y0 - (y0 - roofCross) * ci / (rec.input.floors + 1));
       slabs.forEach(function (cy) {
         var fxs = cx + buildingShift(cy), half = ow / 2 + (style === 'liner' || style === 'ceramic' ? 0 : 6);
         svg.appendChild(s('rect', { x: wallR, y: cy - 4, width: Math.max(0, fxs - half - wallR), height: 8, fill: 'url(#hatch)', style: stroke }));
@@ -732,7 +755,9 @@
       // what is there: on the wall below the top of the wall, on a rafter under the sloping roof, and none above the roof, where the flue stands free
       var mounted = [];
       pos.forEach(function (mm) {
-        var by2 = zeroY - (mm - rise) * scale, sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
+        var by2 = yAt ? yAt(mm) : zeroY - (mm - rise) * scale;
+        if (yAt && inside && kit.support.under_roof) by2 = Math.max(by2, roofCross + 8);   // just under the roof, not inside its line
+        var sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
         if (by2 >= wallTopR + 3) armL = wallR;
         else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
         if (armL === null) return;

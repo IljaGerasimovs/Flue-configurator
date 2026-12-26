@@ -273,6 +273,10 @@
       if (base) add(base, 1);
       if (lowerSupport) add(lowerSupport, 1, msg('lower_support_note', { why: lowerWhy }));
       if (inspect) add(inspect, 1, msg(sideTee ? 'inspect_offsets_note' : needsInspection(achieved, o.offset_pairs) ? 'inspect_note' : 'inspect_standard_note', {}));
+      // where the roof covering stands: as entered, or taken about 1 m below the top
+      var roofZ = o.roof_surface_mm !== null && o.roof_surface_mm !== undefined ? o.roof_surface_mm : achieved - Math.min(1000, Math.round(0.32 * achieved));
+      // a flue too short to reach a ceiling gets no plate for one, unless the person says there is one
+      var floors = o.floors_assumed && roofZ < params.min_storey_mm ? 0 : o.floors;
       var support = null;
       if (bracketSpacing) {
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
@@ -286,8 +290,17 @@
           underRoof = true;
         }
         var n = achieved > top && highest + foot > 0 ? Math.ceil((highest + foot) / bracketSpacing) : 0;
-        var positions = [];
-        for (var i = 1; i <= n; i++) positions.push(Math.round(((highest + foot) * i) / n - foot));
+        // where no bracket can go: on a cleaning door and inside a floor or roof passage
+        var taken = [];
+        if (inspect) {
+          var doorFrom = footAbove + inletRise + (drain ? drain.length_mm : 0);
+          taken.push([doorFrom, doorFrom + inspect.length_mm]);
+        }
+        if (o.location === 'inside' && sys.crossings && !inMasonry) {
+          for (var f = 1; f <= floors; f++) { var level = Math.round(roofZ * f / (floors + 1)); taken.push([level - params.joint_clear_mm, level + params.joint_clear_mm]); }
+        }
+        var positions = placeBrackets(n, -foot, highest, underRoof ? highest : achieved - 1, bracketSpacing, underRoof ? Infinity : achieved - top, taken);
+        n = positions.length;
         support = { spacing_mm: bracketSpacing, top_unsupported_mm: top, positions_mm: positions, under_roof: underRoof };
         if (n > 0) {
           bracket = oneVariant('BRACKET', o.gap_mm);   // only needed when the flue is tall enough to want brackets
@@ -316,8 +329,8 @@
           var joist = one('JOIST'), collar = one('COLLAR');
           if (!plate || !joist || !collar) return { ok: false, missing: missing };
           add(collar, 1, msg('collar_note'));
-          if (o.floors > 0) add(plate, o.floors, msg('plate_note_inside', { n: o.floors }));
-          add(joist, o.floors + 1, msg('joist_note', { n: o.floors + 1 }));
+          if (floors > 0) add(plate, floors, msg('plate_note_inside', { n: floors }));
+          add(joist, floors + 1, msg('joist_note', { n: floors + 1 }));
           if (o.floors_assumed) assumedFloors = true;
         } else {
           if (!plate) return { ok: false, missing: missing };
@@ -350,7 +363,7 @@
       if (sys.start_has_hatch && !o.condensing) notes.push(msg('plug_base_note', {}));
       if (o.connection === 'back' && sideTee && !runPossible && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
-      if (assumedFloors) notes.push(msg('assumed_floors', { n: o.floors }));
+      if (assumedFloors) notes.push(msg(floors ? 'assumed_floors' : 'assumed_no_floor', { n: floors }));
       if (runPick && o.run_assumed) notes.push(msg('assumed_run', { run: o.run_mm }));
       if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
@@ -360,8 +373,25 @@
       if (o.offset_pairs > 0) {
         notes.push(msg('elbow_note', {}));
       }
+      // the installation plan: where every part of the list stands. So far for a straight flue inside the building
+      var layout = null;
+      if (o.location === 'inside' && !fromSide && !o.offset_pairs) {
+        var crossings = [];
+        if (sys.crossings && !inMasonry) {
+          for (var f = 1; f <= floors; f++) crossings.push({ kind: 'floor', at_mm: Math.round(roofZ * f / (floors + 1)), assumed: true });
+          crossings.push({ kind: 'roof', at_mm: roofZ, assumed: o.roof_surface_mm === null || o.roof_surface_mm === undefined });
+        }
+        layout = planStraight({
+          sys: sys, start: start, footAbove: footAbove, drain: drain, inspect: inspect, cap: cap, pipes: pipeItems, counts: pick.counts, crossings: crossings,
+          base: base, support: lowerSupport, clamp: clamp, lines: lines, brackets: support ? support.positions_mm : [], achieved: achieved
+        });
+        // a joint that no order of these pipes keeps out of the roof passage is for the installer to know about
+        var roofHit = layout.joints_in_crossing.filter(function (j) { return j.kind === 'roof' && !j.assumed; })[0];
+        if (roofHit) notes.push(msg('joint_in_roof', { at: roofHit.at_mm }));
+      }
       return {
         ok: true,
+        layout: layout,
         lines: lines,
         total: money(lines.reduce(function (s, l) { return s + l.line_total; }, 0)),
         weight_kg: money(lines.reduce(function (s, l) { return s + l.weight_kg; }, 0)),
@@ -378,6 +408,105 @@
     /** How high the flue has to turn and cross floors: the whole height, or up to the roof covering when the roof is known. */
     function roomBelowRoof(inp) {
       return inp.roof ? Math.min(inp.height_mm, inp.roof.surface_height_mm) : inp.height_mm;
+    }
+
+    /**
+     * Bracket heights: n of them spread evenly from `bottom` to `highest`, moved off the places in `taken`. A move must keep the spacing and
+     * leave the last bracket at `reach` or higher; where it cannot, one more bracket is used.
+     */
+    function placeBrackets(n, bottom, highest, ceiling, spacing, reach, taken) {
+      var zones = [];
+      taken.slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (z) {
+        var last = zones[zones.length - 1];
+        if (last && z[0] <= last[1]) last[1] = Math.max(last[1], z[1]); else zones.push([z[0], z[1]]);
+      });
+      var even = function (count) {
+        var out = [];
+        for (var i = 1; i <= count; i++) out.push(Math.round(((highest - bottom) * i) / count + bottom));
+        return out;
+      };
+      if (!n) return [];
+      for (var count = n; count <= n + 3; count++) {
+        var positions = even(count);
+        for (var k = 0; k < positions.length; k++) {
+          var q = positions[k], previous = k ? positions[k - 1] : bottom;
+          zones.forEach(function (z) {
+            if (q > z[0] && q < z[1]) q = z[1] - previous <= spacing && z[1] <= ceiling ? z[1] : z[0];
+          });
+          positions[k] = q;
+        }
+        var good = positions.every(function (p, i) { var gap = p - (i ? positions[i - 1] : bottom); return gap > 0 && gap <= spacing; });
+        if (good && positions[positions.length - 1] >= Math.min(reach, highest)) return positions;
+      }
+      return even(n);
+    }
+
+    /**
+     * An order of the pipes, bottom to top, in which no joint falls inside a floor or roof passage. Longest first where that already works.
+     * pieces: [{ item, eff, count }]; returns a list of items, or null when every order has such a joint.
+     */
+    function orderPipes(pieces, from, blocked) {
+      var left = pieces.map(function (p) { return p.count; }), order = [], dead = Object.create(null);
+      function step(z) {
+        if (!left.some(function (n) { return n > 0; })) return true;
+        var key = left.join(',');
+        if (dead[key]) return false;
+        for (var i = 0; i < pieces.length; i++) {
+          if (!left[i] || blocked(z + pieces[i].eff)) continue;
+          left[i]--; order.push(pieces[i]);
+          if (step(z + pieces[i].eff)) return true;
+          left[i]++; order.pop();
+        }
+        dead[key] = true;
+        return false;
+      }
+      return step(from) ? order : null;
+    }
+
+    /**
+     * The installation plan of a straight flue. Heights are millimetres above the appliance outlet.
+     * inline: the parts the flue gas passes through, bottom to top. fixed: the parts mounted on or around them.
+     */
+    function planStraight(p) {
+      var inline = [], z = 0;
+      var stack = function (it, height) { inline.push({ sku: it.sku, part_type: it.part_type, from_mm: z, to_mm: z + height }); z += height; };
+      stack(p.start, p.footAbove);
+      if (p.drain) stack(p.drain, p.drain.length_mm);
+      if (p.inspect) stack(p.inspect, p.inspect.length_mm);
+
+      var clear = params.joint_clear_mm;
+      var blocked = function (at) { return p.crossings.some(function (c) { return Math.abs(at - c.at_mm) < clear; }); };
+      var pieces = p.pipes.map(function (it, i) { return { item: it, eff: it.length_mm - p.sys.joint_overlap_mm, count: p.counts[i] }; })
+        .filter(function (x) { return x.count > 0; }).sort(function (a, b) { return b.eff - a.eff; });
+      var order = orderPipes(pieces, z, blocked);
+      if (!order) order = pieces.reduce(function (all, x) { for (var q = 0; q < x.count; q++) all.push(x); return all; }, []);
+      order.forEach(function (x) { stack(x.item, x.eff); });
+      stack(p.cap, p.cap.length_mm);
+
+      var hits = [];
+      inline.slice(0, -1).forEach(function (seg) {
+        p.crossings.forEach(function (c) { if (Math.abs(seg.to_mm - c.at_mm) < clear) hits.push({ kind: c.kind, at_mm: seg.to_mm, assumed: c.assumed }); });
+      });
+
+      // everything else in the list is mounted somewhere along that column
+      var fixed = [];
+      var put = function (type, heights) {
+        var line = p.lines.filter(function (l) { return l.part_type === type; })[0];
+        if (line) heights.slice(0, line.qty).forEach(function (h) { fixed.push({ sku: line.sku, part_type: type, at_mm: h }); });
+      };
+      var footTop = inline[0].to_mm;
+      var floorAt = p.crossings.filter(function (c) { return c.kind === 'floor'; }).map(function (c) { return c.at_mm; });
+      var roofAt = p.crossings.filter(function (c) { return c.kind === 'roof'; }).map(function (c) { return c.at_mm; });
+      put('BASE', [footTop]);
+      put('SUPPORT', [footTop]);
+      put('BRACKET', p.brackets);
+      put('PLATE', floorAt);
+      put('JOIST', floorAt.concat(roofAt));
+      put('COLLAR', roofAt);
+      put('FLASH', roofAt);
+      put('BRACE', roofAt.map(function (h) { return Math.min(h + 400, p.achieved - p.cap.length_mm); }));
+      put('CLAMP', [p.achieved - p.cap.length_mm]);
+      return { inline: inline, fixed: fixed, crossings: p.crossings, joints_in_crossing: hits };
     }
 
     // --- rule kinds -------------------------------------------------------

@@ -192,7 +192,10 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       if (inMasonry) {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [0, 0, 0], 'existing chimney, no crossings: ' + where);
       } else if (sys.crossings && res.input.location === 'inside') {
-        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [res.input.floors, res.input.floors + 1, 1], 'inside crossings: ' + where);
+        // a flue too short to reach a ceiling counts none, unless the person gave the number
+        const roofAt = res.input.roof ? res.input.roof.surface_height_mm : kit.achieved_mm - Math.min(1000, Math.round(0.32 * kit.achieved_mm));
+        const floors = res.input.floors_assumed && roofAt < 2000 ? 0 : res.input.floors;
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [floors, floors + 1, 1], 'inside crossings: ' + where);
       } else if (sys.crossings) {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [1, 0, 0], 'outside crossings: ' + where);
       } else {

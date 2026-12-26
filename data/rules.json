@@ -18,6 +18,7 @@
     "min_rise_mm": 200,
     "max_rise_mm": 2000,
     "max_run_mm": 2000,
+    "joint_clear_mm": 100,
     "facade_wall_mm": 300,
     "facade_bend_rise_mm": 300,
     "offset_room_mm": 1500,
@@ -368,6 +369,7 @@
     }
   ],
   "params_basis": {
+    "joint_clear_mm": "Assumption: no pipe joint within 100 mm of the middle of a floor or roof passage.",
     "bracket_below_roof_mm": "Design choice: the highest wall bracket stays at least 100 mm under the roof covering.",
     "max_free_above_roof_mm": "Design choice: the model accepts up to 3 m of flue above the roof covering, or more where the Latvian ridge rule needs it.",
     "min_storey_mm": "Design choice: each floor between the appliance and the roof takes at least 2 m of height.",
@@ -393,6 +395,7 @@
     "max_shaft_mm": "Design choice: a larger shaft is outside what the form is meant for."
   },
   "params_status": {
+    "joint_clear_mm": "assumption",
     "bracket_below_roof_mm": "design_choice",
     "max_free_above_roof_mm": "design_choice",
     "min_storey_mm": "design_choice",
@@ -453,6 +456,8 @@
     "oil": "oil"
   },
   "messages": {
+    "assumed_no_floor": "The flue is too short to reach a ceiling below the roof, so no floor plate is counted. Fill in the number of floors to change it.",
+    "joint_in_roof": "With these pipe lengths a pipe joint falls inside the roof passage, about {at} mm above the appliance outlet. Change the height or check the place on site: a joint must stay reachable.",
     "run_raised": "A run of {value} mm cannot reach through the wall to the flue. {run} mm was taken.",
     "bracket_roof_note": "At most {spacing} mm between supports, the highest one under the roof: nothing above it can take a bracket",
     "wall_bend_rise_note": "The bend above the appliance is counted as {rise} mm of the height (an assumption).",

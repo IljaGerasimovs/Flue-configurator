@@ -67,6 +67,8 @@ src/localize.js     applies a translation to the rule and system texts
 docs/               the web page (plain HTML, CSS and JS, no framework)
 ```
 
+**Installation plan.** For a straight flue inside the building the engine also says where every part of the list stands: the height of each piece in the gas path, of each bracket, plate and support, and of the floors and the roof. The drawing is made from this plan. `test/layout.test.js` checks it over a wide range of requests: no gap in the gas path, nothing in the list left unplaced, no bracket on the cleaning door or inside a floor, and no pipe joint inside a floor or roof passage unless the kit says so. The floor heights are not asked, so they are assumed to be evenly spaced below the roof. Back outlets, facade flues, offsets and the ceramic chimney are not planned yet.
+
 The engine and the validator are plain JavaScript with no dependencies. They run in Node and in the browser, so the tests and the page use the same code.
 
 ### The rules
