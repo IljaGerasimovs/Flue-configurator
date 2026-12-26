@@ -382,6 +382,7 @@
           for (var f = 1; f <= floors; f++) crossings.push({ kind: 'floor', at_mm: Math.round(roofZ * f / (floors + 1)), assumed: true });
           crossings.push({ kind: 'roof', at_mm: roofZ, assumed: o.roof_surface_mm === null || o.roof_surface_mm === undefined });
         }
+        if (o.location === 'outside') crossings.push({ kind: 'eave', at_mm: roofZ, assumed: o.roof_surface_mm === null || o.roof_surface_mm === undefined });
         layout = planFlue({
           sys: sys, start: start, footAbove: footAbove, belowAxis: belowAxis, fromSide: fromSide, sideTee: sideTee, wallBend: wallBend, inletRise: inletRise,
           runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, facade: o.location === 'outside', elbow: elbow, clean: clean, drain: drain, inspect: inspect, cap: cap,
@@ -519,7 +520,7 @@
       if (p.drain) stack(p.drain, p.drain.length_mm);
       if (p.inspect) stack(p.inspect, p.inspect.length_mm);
       // joints matter where the pipe itself goes through; inside brickwork or a block chimney it does not
-      var through = p.passes ? p.crossings : [];
+      var through = p.passes ? p.crossings.filter(function (c) { return c.kind !== 'eave'; }) : [];   // the flue passes beside the eaves
       var blocked = function (at) { return through.some(function (c) { return Math.abs(at - c.at_mm) < clear; }); };
       ordered(stock(p.counts), z, blocked).forEach(function (piece) { stack(piece.item, piece.eff); });
       stack(p.cap, p.cap.length_mm);
@@ -549,7 +550,7 @@
       put('JOIST', floorAt.concat(roofAt));
       put('COLLAR', roofAt);
       put('FLASH', roofAt);
-      put('BRACE', [Math.min(p.roofZ + 400, p.achieved - p.cap.length_mm)]);
+      put('BRACE', [Math.min(p.roofZ + Math.round((p.achieved - p.roofZ) * 2 / 3), p.achieved - p.cap.length_mm)]);
       put('CLAMP', [p.achieved - p.cap.length_mm]);
       return { inline: inline, fixed: fixed, crossings: p.crossings, passes: p.passes, wall: wall, joints_in_crossing: hits, joints_in_wall: wallHits };
     }

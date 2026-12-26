@@ -74,7 +74,7 @@ test('plan: a pipe joint stays out of floor and roof passages, or the kit says s
   everyPlan((kit, where) => {
     const column = kit.layout.inline.findIndex((p) => p.part_type === 'START' || p.part_type === 'TEE');
     const joints = kit.layout.inline.slice(column, -1).map((p) => p.to_mm);
-    const inPassage = joints.filter((j) => (kit.layout.passes ? kit.layout.crossings : []).some((c) => Math.abs(j - c.at_mm) < clear));
+    const inPassage = joints.filter((j) => (kit.layout.passes ? kit.layout.crossings.filter((c) => c.kind !== 'eave') : []).some((c) => Math.abs(j - c.at_mm) < clear));
     assert.equal(inPassage.length, kit.layout.joints_in_crossing.length, where);
     const roof = kit.layout.joints_in_crossing.find((j) => j.kind === 'roof' && !j.assumed);
     assert.equal(!!roof, kit.notes.some((n) => /joint falls inside the roof passage/.test(n)), where);

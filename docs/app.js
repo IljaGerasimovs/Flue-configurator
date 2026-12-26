@@ -424,7 +424,8 @@
         yy -= x === footSeg ? startPx : x.part_type === 'DRAIN' ? drainPx : x.part_type === 'INSPECT' ? doorPx : x.part_type === 'PIPE' ? pipes[pipeNo++] : capPx;
         marks.push([x.to_mm, yy]);
       });
-      if (first('CLEAN')) marks.unshift([first('CLEAN').at_mm, y0 + cleanPx]);   // the cleaning section hangs below the tee
+      // the cleaning section hangs below the tee: the scale there goes by its catalog length, so that the plan alone says where it stands
+      if (byType.CLEAN) marks.unshift([footSeg.from_mm - byType.CLEAN[0].length_mm, y0 + cleanPx]);
       yAt = function (mm) {
         var i = 1;
         while (i < marks.length - 1 && mm > marks[i][0]) i++;
@@ -452,14 +453,17 @@
     // roof (inside) and wall height
     var roofCross = topY + Math.min(Math.max(1000 * scale, 34), 0.32 * (y0 - topY));   // where the flue leaves the roof: about 1 m below the top ...
     if (inside && rec.input.roof) roofCross = clamp(zeroY - (rec.input.roof.surface_height_mm - rise) * scale, topY + capPx + 18, y0 - 120);   // ... or where the entered roof height puts it
-    if (planAt('roof').length) roofCross = clamp(planAt('roof')[0], topY + capPx + 18, y0 - 60);
+    if (planAt('roof').length) roofCross = planAt('roof')[0];
+    if (window.FLUE_TEST) window.FLUE_TEST.yAt = yAt;
+    // the height of a mounted part in the picture
+    var yOf = function (p) { return yAt(p.at_mm); };
     var slope = Math.min(Math.tan(rec.input.pitch_deg * Math.PI / 180), 3);              // the pitch the engine used, not a fixed one
     var roofX = cx + buildingShift(roofCross);
     var roofY = function (x) { return roofCross - (x - roofX) * slope; };
-    var wallTop = inside ? roofY(wallL) : topY + 0.4 * (y0 - topY);
+    var wallTop = inside ? roofY(wallL) : planAt('eave').length ? planAt('eave')[0] : topY + 0.4 * (y0 - topY);
     // on the facade the wall is drawn tall enough to carry every bracket: a bracket has to be fixed to something
     var bracketMm = plan ? planned('BRACKET').map(function (p) { return p.at_mm; }) : kit.support ? kit.support.positions_mm : [];
-    if (!inside && bracketMm.length) {
+    if (!plan && !inside && bracketMm.length) {
       var highest = Math.max.apply(null, bracketMm);
       wallTop = Math.min(wallTop, (yAt ? yAt(highest) : zeroY - (highest - rise) * scale) - 28);
     }
@@ -661,17 +665,17 @@
     };
     var condensing = !!rec.appliance.condensing;
     if (has('CLEAN')) {
-      var cyTop = y0, sh = 0;
-      svg.appendChild(s('rect', { x: cx - bodyW / 2, y: cyTop, width: bodyW, height: cleanPx, style: 'fill:' + bodyFill + ';' + stroke, 'data-plan': mark(first('CLEAN')) }));
-      door(svg, cx, cyTop + 5, Math.max(11, bodyW - 8), cleanPx - 10);
-      opening(cyTop + 1, cleanPx - 1);
+      var door0 = first('CLEAN'), cyTop = door0 ? yAt(door0.to_mm) : y0, sh = 0, cleanH = door0 ? yAt(door0.at_mm) - cyTop : cleanPx;
+      svg.appendChild(s('rect', { x: cx - bodyW / 2, y: cyTop, width: bodyW, height: cleanH, style: 'fill:' + bodyFill + ';' + stroke, 'data-plan': mark(first('CLEAN')) }));
+      door(svg, cx, cyTop + 5, Math.max(11, bodyW - 8), cleanH - 10);
+      opening(cyTop + 1, cleanH - 1);
       // the outlet at the lowest point; the base plate or the support arms sit at the same level
-      var nipY = cyTop + cleanPx;
+      var nipY = cyTop + cleanH;
       svg.appendChild(s('rect', { x: cx - 3, y: nipY, width: 6, height: has('BASE') || has('SUPPORT') ? 10 : 7, style: 'fill:var(--steel-2);' + stroke }));
       var trapX = cx + free * ((style === 'liner' ? ow / 2 : bodyW / 2) + 12);   // the trap is outside the flue and the brickwork, where it can be reached
       if (condensing) siphon('M' + cx + ',' + (nipY + 10) + ' v3 H' + trapX, trapX, floorY, free);
       else svg.appendChild(s('rect', { x: cx - 4.5, y: nipY + (has('BASE') || has('SUPPORT') ? 9 : 6), width: 9, height: 3, style: 'fill:var(--ink)' }));   // closed with a plug
-      anchors.push({ type: 'CLEAN', ax: free > 0 ? cx + bodyW / 2 : cx - bodyW / 2, ay: cyTop + cleanPx / 2, side: footSide });
+      anchors.push({ type: 'CLEAN', ax: free > 0 ? cx + bodyW / 2 : cx - bodyW / 2, ay: cyTop + cleanH / 2, side: footSide });
     }
     if (has('DRAIN')) {
       var dy = sY - drainPx, dw = bodyW + 6, bore = style === 'liner' || style === 'single_wall' ? pw : 8 + d * 0.1;
@@ -786,11 +790,10 @@
       var mounted = [];
       pos.forEach(function (mm, bi) {
         var by2 = yAt ? yAt(mm) : zeroY - (mm - rise) * scale;
-        if (yAt && inside && kit.support.under_roof) by2 = Math.max(by2, roofCross + 8);   // just under the roof, not inside its line
         var sh = shiftAt(by2), pipeL = cx + sh - ow / 2, armL = null;
         if (by2 >= wallTopR + 3) armL = wallR;
-        else if (inside && by2 > roofCross + 6 && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
-        if (armL === null) return;
+        else if (inside && by2 > roofCross && slope > 0.05) armL = Math.min(pipeL - 6, Math.max(wallR, roofX - (by2 - roofCross) / slope));
+        if (armL === null) { if (!plan) return; armL = wallR; }
         mounted.push({ y: by2, x: armL === wallR ? wallL + 8 : armL });
         if (pipeL - armL > 1) svg.appendChild(s('rect', { x: armL, y: by2 - 2.5, width: pipeL - armL, height: 5, style: 'fill:var(--ink);opacity:0.8', 'data-fix': 'arm' }));
         svg.appendChild(s('rect', { x: pipeL - 2, y: by2 - 5, width: ow + 4, height: 10, rx: 1.5, style: 'fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0.8', 'data-plan': mark(planned('BRACKET')[bi]) }));
@@ -802,31 +805,27 @@
     }
 
     // flashing where the flue leaves the roof
-    var flashY = roofCross;
+    var flashY = first('FLASH') ? yOf(first('FLASH')) : roofCross, lifted = flashY - roofCross;
     if (inside && has('FLASH')) {
       var fx = roofX, fwid = ow / 2 + 14;
       // a flange that lies along the roof and a sleeve around the flue
       var tk = 4, sl = ow / 2 + 3, sTop = roofY(fx + sl) - 14;
-      svg.appendChild(s('path', { d: 'M' + (fx - fwid) + ',' + (roofY(fx - fwid) + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + 1 - tk) + ' L' + (fx - fwid) + ',' + (roofY(fx - fwid) + 1 - tk) + ' Z', style: 'fill:var(--accent);opacity:0.9', 'data-plan': mark(first('FLASH')) }));
+      svg.appendChild(s('path', { d: 'M' + (fx - fwid) + ',' + (roofY(fx - fwid) + lifted + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + lifted + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + lifted + 1 - tk) + ' L' + (fx - fwid) + ',' + (roofY(fx - fwid) + lifted + 1 - tk) + ' Z', style: 'fill:var(--accent);opacity:0.9', 'data-plan': mark(first('FLASH')) }));
       var boot = 'stroke:var(--accent);stroke-width:3;fill:none;opacity:0.9';
       svg.appendChild(s('path', { d: 'M' + (fx - sl) + ',' + (roofY(fx - sl) + 1) + ' V' + sTop + ' H' + (fx + sl) + ' V' + (roofY(fx + sl) + 1), style: boot }));
       anchors.push({ type: 'FLASH', ax: fx + fwid - 3, ay: roofY(fx + fwid - 3) - 3, side: 'r' });
     }
     // rigid roof brace: two struts from the flue down to the roof, drawn above the flashing
-    if (has('BRACE') && !inside) {
-      // on the facade the brace goes from the flue to the roof edge of the wall
-      var fy = wallTop - 34;
-      svg.appendChild(s('path', { d: 'M' + cx + ',' + fy + ' L' + wallR + ',' + (wallTop - 6) + ' M' + cx + ',' + fy + ' L' + (wallL + 6) + ',' + (wallTop - 1), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8', 'data-plan': mark(first('BRACE')) }));
-      anchors.push({ type: 'BRACE', ax: cx + ow / 2 + 4, ay: fy + 10, side: 'r' });
-    }
-    if (has('BRACE') && inside) {
-      var by3 = first('BRACE') ? Math.max(crownY + 2, Math.min(yAt(first('BRACE').at_mm), flashY - 36)) : flashY - 36, bx = cx + shiftAt(by3);
-      svg.appendChild(s('path', { d: 'M' + bx + ',' + by3 + ' L' + (bx - 34) + ',' + (roofY(bx - 34) - 2) + ' M' + bx + ',' + by3 + ' L' + (bx + 34) + ',' + (roofY(bx + 34) - 2), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8', 'data-plan': mark(first('BRACE')) }));
-      anchors.push({ type: 'BRACE', ax: bx + 24, ay: by3 + 18, side: 'r' });
+    if (has('BRACE')) {
+      // it grips the flue where the plan says and goes down to the roof, or on a facade to the roof edge of the wall
+      var by3 = first('BRACE') ? yOf(first('BRACE')) : inside ? flashY - 36 : wallTop - 34, bx = cx + shiftAt(by3);
+      var feet = inside ? [[bx - 34, roofY(bx - 34) - 2], [bx + 34, roofY(bx + 34) - 2]] : [[wallR, wallTop - 6], [wallL + 6, wallTop - 1]];
+      svg.appendChild(s('path', { d: feet.map(function (f) { return 'M' + bx + ',' + by3 + ' L' + f[0] + ',' + f[1]; }).join(' '), style: 'stroke:var(--ink);stroke-width:2;fill:none;opacity:0.8', 'data-plan': mark(first('BRACE')) }));
+      anchors.push({ type: 'BRACE', ax: inside ? bx + 24 : cx + ow / 2 + 4, ay: inside ? by3 + 18 : by3 + 10, side: 'r' });
     }
     // rain collar above the flashing, plates and supports where the flue crosses a ceiling or a wall
     if (inside && has('COLLAR')) {
-      var kx = cx + shiftAt(flashY - 22), ky = flashY - 22;
+      var ky = (first('COLLAR') ? yOf(first('COLLAR')) : flashY) - 22, kx = cx + shiftAt(ky);
       svg.appendChild(s('rect', { x: kx - ow / 2 - 4, y: ky, width: ow + 8, height: 5, rx: 1, style: 'fill:var(--ink);opacity:0.85', 'data-plan': mark(first('COLLAR')) }));
       anchors.push({ type: 'COLLAR', ax: kx + ow / 2 + 4, ay: ky + 2.5, side: 'r' });
     }
@@ -839,7 +838,8 @@
       if (slabs.length) { var qm = slabs[Math.floor((slabs.length - 1) / 2)]; anchors.push({ type: 'PLATE', ax: cx + shiftAt(qm) + ow / 2 + 16, ay: qm, side: 'r' }); }
     } else if (has('PLATE') && hasWall) {
       // round the pipe where it comes through the wall
-      svg.appendChild(s('rect', { x: wallR - 3, y: tyArm - 13, width: 6, height: 26, style: 'fill:var(--ink);opacity:0.55', 'data-plan': mark(first('PLATE')) }));
+      var py2 = first('PLATE') ? yOf(first('PLATE')) : tyArm;
+      svg.appendChild(s('rect', { x: wallR - 3, y: py2 - 13, width: 6, height: 26, style: 'fill:var(--ink);opacity:0.55', 'data-plan': mark(first('PLATE')) }));
       anchors.push({ type: 'PLATE', ax: wallL + 8, ay: tyArm - 12, side: 'l' });
     }
     if (inside && has('JOIST')) {
@@ -848,9 +848,11 @@
         svg.appendChild(s('path', { d: 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, style: 'stroke:var(--ink);stroke-width:3;stroke-dasharray:6 3;opacity:0.7', 'data-plan': mark(p) }));
       };
       var joists = planned('JOIST');      // one under each floor, the last one at the roof
-      slabs.forEach(function (cy, ji) { var sx = cx + shiftAt(cy); support(sx - ow / 2 - 14, cy + 5.5, sx + ow / 2 + 14, cy + 5.5, joists[ji]); });
-      var jlx = cx + shiftAt(flashY + 14), jx1 = jlx - ow / 2 - 14, jx2 = jlx + ow / 2 + 14;
-      support(jx1, roofY(jx1) + 2.5, jx2, roofY(jx2) + 2.5, joists[joists.length - 1]);
+      var levels = plan ? joists.slice(0, -1).map(yOf) : slabs;
+      levels.forEach(function (cy, ji) { var sx = cx + shiftAt(cy); support(sx - ow / 2 - 14, cy + 5.5, sx + ow / 2 + 14, cy + 5.5, joists[ji]); });
+      var atRoof = joists[joists.length - 1], drop = (atRoof ? yOf(atRoof) : flashY) - roofCross;
+      var jlx = cx + shiftAt(roofCross + 14), jx1 = jlx - ow / 2 - 14, jx2 = jlx + ow / 2 + 14;
+      support(jx1, roofY(jx1) + drop + 2.5, jx2, roofY(jx2) + drop + 2.5, atRoof);
       anchors.push({ type: 'JOIST', ax: jx1, ay: roofY(jx1) + 2.5, side: 'l' });
     }
     if (has('CLAMP')) {

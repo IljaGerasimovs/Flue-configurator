@@ -30,13 +30,14 @@ function loadPage() {
     createElement: element, createElementNS: (ns, tag) => element(tag), createTextNode: (t) => ({ textContent: t, children: [], attrs: {} }),
     querySelector: get, getElementById: (id) => get('#' + id), querySelectorAll: () => [], documentElement: element('html'), body: element('body'), activeElement: null, title: ''
   };
-  const context = { document, navigator: { language: 'en' }, FLUE_TEST: {}, location: { search: '' }, innerWidth: 1200, scrollTo() {}, console };
+  const hook = {};
+  const context = { document, navigator: { language: 'en' }, FLUE_TEST: hook, location: { search: '' }, innerWidth: 1200, scrollTo() {}, console };
   context.window = context;
   vm.createContext(context);
   for (const file of ['data.js', 'localize.js', 'engine.js', 'validate.js', 'app.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'docs', file), 'utf8'), context, { filename: file });
   }
-  return { page: context.FLUE_TEST.page, box: get('#drawing') };
+  return { page: Object.assign(context.FLUE_TEST.page, { yAt: (mm) => hook.yAt(mm) }), box: get('#drawing') };
 }
 
 const all = (node, out = []) => { out.push(node); (node.children || []).forEach((c) => all(c, out)); return out; };
@@ -81,4 +82,53 @@ test('drawing: a part moved in the plan moves in the picture', () => {
   const before = where();
   bracket.at_mm += 400;
   assert.ok(where() < before - 5, 'the bracket went up');
+});
+
+// The height of a shape: its own y, or the first point of a line or path, which is where it holds the flue.
+const heightOf = (n) => (n.attrs.y !== undefined ? Number(n.attrs.y) : n.attrs.y1 !== undefined ? Number(n.attrs.y1) : Number(/^M\s*-?[\d.]+,(-?[\d.]+)/.exec(n.attrs.d)[1]));
+
+test('drawing: moving any mounted part in the plan moves its shape by the same height', () => {
+  const cases = [
+    { height_mm: 8000, roof: { kind: 'flat', surface_height_mm: 4500 }, floors: 2 },
+    { height_mm: 8000, location: 'outside', roof: { kind: 'flat', surface_height_mm: 4000 } },
+    { height_mm: 9000, location: 'outside', connection: 'back' },
+    { height_mm: 7000, task: 'retrofit_liner' },
+    { height_mm: 7000, connection: 'back', roof: { kind: 'pitched', ridge_distance_mm: 2500, ridge_height_mm: 6000, surface_height_mm: 4500 } }
+  ];
+  const moved = new Set();
+  for (const q of cases) {
+    const res = page.engine().recommend({ ...base, ...q });
+    for (const sel of res.compatible) {
+      for (const part of sel.kit.layout.fixed) {
+        const shapeAt = () => { page.draw(res, sel); return heightOf(shapes(box).find((n) => n.attrs['data-plan'] === key(part))); };
+        const before = shapeAt(), from = part.at_mm, yBefore = page.yAt(from);
+        const to = part.to_mm;                                   // a part with a length (the cleaning section) moves whole
+        part.at_mm = from - 250;
+        if (to !== undefined) part.to_mm = to - 250;
+        const after = shapeAt(), expected = page.yAt(part.at_mm) - yBefore;
+        const where = `${part.part_type} ${sel.system.id} ${JSON.stringify(q)}`;
+        assert.ok(expected > 1, 'the move shows: ' + where);
+        assert.ok(Math.abs(after - before - expected) < 0.01, `moved ${after - before}, expected ${expected}: ${where}`);
+        part.at_mm = from;
+        if (to !== undefined) part.to_mm = to;
+        moved.add(part.part_type);
+      }
+    }
+  }
+  for (const type of ['BASE', 'BRACKET', 'BRACE', 'CLAMP', 'COLLAR', 'FLASH', 'JOIST', 'PLATE', 'SUPPORT', 'CLEAN']) assert.ok(moved.has(type), 'never tried: ' + type);
+});
+
+test('drawing: the pipes and the roof stand at the heights of the plan', () => {
+  everyDrawing((kit, where) => {
+    for (const piece of kit.layout.inline.filter((p) => p.part_type === 'PIPE' && !p.horizontal)) {
+      const shape = shapes(box).find((n) => n.attrs['data-plan'] === key(piece));
+      assert.ok(Math.abs(Number(shape.attrs.y) - page.yAt(piece.to_mm)) < 0.01, where);
+      assert.ok(Math.abs(Number(shape.attrs.y) + Number(shape.attrs.height) - page.yAt(piece.from_mm)) < 1.6, where);
+    }
+    for (const part of kit.layout.fixed.filter((p) => p.part_type === 'CLEAN')) {
+      const shape = shapes(box).find((n) => n.attrs['data-plan'] === key(part));
+      assert.ok(Math.abs(Number(shape.attrs.y) - page.yAt(part.to_mm)) < 0.01, where);
+      assert.ok(Math.abs(Number(shape.attrs.y) + Number(shape.attrs.height) - page.yAt(part.at_mm)) < 0.01, where);
+    }
+  });
 });
