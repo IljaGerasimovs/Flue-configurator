@@ -233,13 +233,15 @@
       var runPick = null;
       // a liner hangs inside an existing chimney: the pipe from the appliance to it is a connecting pipe, which the catalog does not have
       var runPossible = sideTee && sys.element !== 'liner';
+      // the two elbows that turn a top outlet to the wall already take part of the horizontal section the manufacturer limits
+      var runBend = wallBend ? along + across : 0, maxStraight = params.max_run_mm - runBend;
       if (runPossible && o.run_mm > 0) {
-        runPick = pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, params.max_run_mm - o.run_mm), true);
+        runPick = o.run_mm <= maxStraight ? pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, maxStraight - o.run_mm), true) : null;
         if (!runPick) {
           // not a hole in the catalog: these lengths cannot make the run without going past the maximum
-          var longest = params.max_run_mm;
+          var longest = maxStraight;
           while (longest > 0 && !pickPipes(longest, options, 0, true)) longest -= 5;
-          return { ok: false, missing: [{ combo: true, height: o.run_mm, run: o.run_mm, longest: longest }] };
+          return { ok: false, missing: [{ combo: true, height: o.run_mm, run: o.run_mm, longest: longest, bend: runBend }] };
         }
       }
 
@@ -272,7 +274,7 @@
         var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
         pipeItems.forEach(function (it, i) {
           if (runPick.counts[i] > 0) {
-            add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg('run_note', { run: o.run_mm, covered: runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
+            add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg(runBend ? 'run_note_bend' : 'run_note', { run: o.run_mm, covered: runPick.covered, bend: runBend, total: runBend + runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
             lines[lines.length - 1].horizontal = true;
           }
         });
@@ -405,7 +407,7 @@
       // what has to be done or looked at on site, because the catalog does not have it
       if (clean) notes.push(msg(viaWall ? 'clean_space_note_outside' : 'clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
       if (viaWall) notes.push(msg('through_wall_note', { wall: params.facade_wall_mm, gap: o.gap_mm }));
-      if (wallBend) notes.push(msg('wall_bend_rise_note', { rise: inletRise }));
+      if (wallBend) notes.push(msg('wall_bend_rise_note', { rise: inletRise, bend: runBend }));
       if ((clean || inspect || drain) && (sys.element === 'liner' || inMasonry)) notes.push(msg('masonry_door_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('siphon_note', {}));
       if (o.condensing && (drain || clean)) notes.push(msg('condensing_bottom_note', {}));
@@ -424,7 +426,7 @@
       if (o.connection === 'back' && sideTee && !runPossible && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (o.connection === 'back' && !sys.side_tee && !o.run_assumed && o.run_mm > 0) notes.push(msg('run_not_in_catalog', {}));
       if (assumedFloors) notes.push(msg(floors ? 'assumed_floors' : 'assumed_no_floor', { n: floors }));
-      if (runPick && o.run_assumed) notes.push(msg('assumed_run', { run: o.run_mm }));
+      if (runPick && o.run_assumed) notes.push(msg(runBend ? 'assumed_run_bend' : 'assumed_run', { run: o.run_mm }));
       if (braceNote) notes.push(braceNote);
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
@@ -821,10 +823,10 @@
         var noPlace = c.kit.missing && c.kit.missing.some(function (m) { return m.offsets; });
         return {
           ok: c.kit.ok,
-          variant: run ? 'run' : noPlace ? 'offsets' : undefined,
+          variant: run ? (run.bend ? 'run_bend' : 'run') : noPlace ? 'offsets' : undefined,
           vars: {
             diameter: c.diameter, missing: c.kit.missing ? c.kit.missing.map(describeMissing).join(', ') : '',
-            run: run ? run.run : '', longest: run ? run.longest : '', max: params.max_run_mm
+            run: run ? run.run : '', longest: run ? run.longest : '', bend: run ? run.bend : '', max: params.max_run_mm
           }
         };
       }

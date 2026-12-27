@@ -1073,3 +1073,31 @@ test('a horizontal run the pipes cannot make is reported as that, not as a catal
   assert.ok(pp.reasons.some((q) => /cannot be made from these pipe lengths/.test(q.text)));
   assert.ok(!pp.reasons.some((q) => /Catalog gap/.test(q.text)));
 });
+
+test('facade with a top outlet: the elbows are shown apart, added to the horizontal total and counted in the 2000 mm', () => {
+  const e = engine();
+  const top = { ...base, location: 'outside', connection: 'top' };
+  const get = (r) => r.compatible.find((c) => c.system.id === 'twin-316') || r.compatible[0];
+  const r = e.recommend({ ...top, run_mm: 500 });
+  const kit = get(r).kit;
+  const run = kit.layout.inline.filter((p) => p.horizontal);
+  assert.equal(run[0].from_x_mm, 300, 'the straight pipe starts where the elbows end');
+  assert.equal(run[run.length - 1].to_x_mm, 950, '300 of elbows and 650 of pipe');
+  const note = kit.lines.find((l) => l.horizontal).note;
+  ['950 mm in all', '300 mm of it', 'straight pipe after them is 650 mm', 'taken for the calculation: 500 mm'].forEach((t) => assert.ok(note.includes(t), t + ' in: ' + note));
+  // the elbows count in the limit, whatever length is asked for
+  for (let asked = 400; asked <= 1700; asked += 50) {
+    const k = get(e.recommend({ ...top, run_mm: asked })).kit;
+    if (!k.ok) continue;
+    const h = k.layout.inline.filter((p) => p.horizontal);
+    assert.ok(h[h.length - 1].to_x_mm <= 2000, `run ${asked} ends at ${h[h.length - 1].to_x_mm}`);
+  }
+  const over = e.recommend({ ...top, run_mm: 1800 });
+  assert.equal(over.compatible.length, 0, '1800 and the elbows are over 2000');
+  const why = over.rejected.flatMap((x) => x.reasons).find((q) => q.id === 'R12').text;
+  assert.match(why, /elbows already take 300 mm/);
+  // a back outlet has no elbows: the same 1800 mm is allowed, and its note has no elbow figures
+  const back = get(e.recommend({ ...top, connection: 'back', run_mm: 1800 })).kit;
+  assert.ok(back.ok);
+  assert.ok(!back.lines.find((l) => l.horizontal).note.includes('elbows'));
+});

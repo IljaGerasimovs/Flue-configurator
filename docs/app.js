@@ -161,9 +161,9 @@
       h('p', { class: 'hint' }, T('q_connection_hint')),
       // on the facade the pipe goes through the wall whatever side the outlet is on
       inp.connection === 'back' || onFacade ? h('div', { class: 'run-field' },
-        h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T(onFacade ? 'run_wall' : 'run'))),
+        h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T(onFacade ? (inp.connection === 'back' ? 'run_wall' : 'run_wall_top') : 'run'))),
         h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
-        h('p', { class: 'hint' }, T(onFacade ? 'run_wall_hint' : 'run_hint'))) : null,
+        h('p', { class: 'hint' }, T(onFacade ? (inp.connection === 'back' ? 'run_wall_hint' : 'run_wall_top_hint') : 'run_hint'))) : null,
       // a chimney that takes the connection only from the side needs to know how far above a top outlet that inlet stands
       // shown by update() only while such a chimney is among the answers
       inp.connection === 'top' && !onFacade ? h('div', { class: 'run-field', id: 'rise-field', hidden: true },
@@ -745,6 +745,8 @@
       }
       var xAt = null;
       var runSegs = plan.inline.filter(function (p) { return p.horizontal && p.sku; });
+      // the label gives the length of the pipes drawn, which can be more than was asked for
+      var runShown = runSegs.length ? runSegs[runSegs.length - 1].to_x_mm - runSegs[0].from_x_mm : runMm;
       if (runSegs.length) {
         // each piece of the run where the plan has it. On the facade the wall is drawn wider or narrower than it is, so the pieces are placed by its two faces
         var startX = dir > 0 ? ax1 : bent ? riser : ax2, endX = armEnd, total = runSegs[runSegs.length - 1].to_x_mm;
@@ -765,7 +767,7 @@
           // a connecting pipe, which the catalog does not have: drawn dashed and not counted
           svg.appendChild(s('rect', { x: runFrom, y: tyArm - 5, width: runTo - runFrom, height: 10, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
         }
-        if (!bent && runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 18, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runMm) + ' ' + T('unit_mm')));
+        if (!bent && runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 18, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runShown) + ' ' + T('unit_mm')));
       }
       if (bent && !inside) {
         // the two elbows of the kit turn the top outlet towards the wall
@@ -777,7 +779,7 @@
             svg.appendChild(s('path', { d: elbowPath(p), style: 'fill:none;stroke:' + layer[1] + ';stroke-opacity:' + layer[2] + ';stroke-width:' + layer[0] + ';stroke-linejoin:miter', 'data-plan': li ? mark(p) : null }));
           });
         });
-        svg.appendChild(textLabel((wallR + runTo) / 2, tyArm - 18, num(runMm) + ' ' + T('unit_mm'), 'middle'));
+        svg.appendChild(textLabel((wallR + runTo) / 2, tyArm - 18, num(runShown) + ' ' + T('unit_mm'), 'middle'));
         if (!offsetSegs.length) anchors.push({ type: 'ELBOW45', ax: riser, ay: tyArm + 6, side: 'l' });
       } else if (bent) {
         svg.appendChild(s('rect', { x: riser - 5, y: tyArm - 5, width: 10, height: aTop - tyArm + 5, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
