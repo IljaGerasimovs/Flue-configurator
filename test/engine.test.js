@@ -1135,6 +1135,10 @@ test('slope: the run rises to the tee where the system has a rule, and the rise 
   assert.equal(f.rise_mm, 300);
   assert.equal(f.slope_mm, 13);
   assert.equal(column(f).find((p) => p.part_type === 'TEE').inlet_mm, 313);
+  // the direction is an assumption for the insulated systems and the note says so; the pipe falls towards the appliance, so no condensate claim about the tee
+  const note = f.lines.find((l) => l.horizontal).note;
+  assert.match(note, /direction is this project's assumption/);
+  assert.doesNotMatch(note, /condensate/);
   // a system the manuals say nothing about is drawn level and says so
   const pp = of(e.recommend({ appliance: 'gas_condensing', task: 'new_build', location: 'inside', connection: 'back', outlet_mm: 80, height_mm: 6000, offset_pairs: 0, priority: 'budget', run_mm: 1000 }), 'pp-condens');
   assert.equal(pp.slope_mm, 0);

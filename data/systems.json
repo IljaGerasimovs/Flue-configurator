@@ -9,7 +9,7 @@
   "systems": [
     {
       "id": "twin-316",
-      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection, and the condensate drain is under the tee." },
+      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection; applying that direction to the insulated system is this project's assumption." },
       "standard": "EN 1856-1",
       "element": "chimney",
       "draw": "double_wall",
@@ -50,7 +50,7 @@
     },
     {
       "id": "twin-black",
-      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection, and the condensate drain is under the tee." },
+      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection; applying that direction to the insulated system is this project's assumption." },
       "standard": "EN 1856-1",
       "element": "chimney",
       "draw": "double_wall",
