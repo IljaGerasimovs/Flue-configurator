@@ -234,7 +234,7 @@
       // a liner hangs inside an existing chimney: the pipe from the appliance to it is a connecting pipe, which the catalog does not have
       var runPossible = sideTee && sys.element !== 'liner';
       // the two elbows that turn a top outlet to the wall already take part of the horizontal section the manufacturer limits
-      var runBend = wallBend ? along + across : 0, maxStraight = params.max_run_mm - runBend;
+      var reach = runLimit(wallBend), runBend = reach.bend, maxStraight = reach.max;
       if (runPossible && o.run_mm > 0) {
         runPick = o.run_mm <= maxStraight ? pickPipes(o.run_mm, options, Math.min(params.height_tolerance_mm, maxStraight - o.run_mm), true) : null;
         if (!runPick) {
@@ -1024,7 +1024,14 @@
       };
     }
 
+    /** The longest straight run that can be asked for, and what the elbows of a facade bend already take of the horizontal section. */
+    function runLimit(wallBend) {
+      var bend = wallBend ? params.elbow45_along_mm + params.elbow45_across_mm : 0;
+      return { max: params.max_run_mm - bend, bend: bend };
+    }
+
     return {
+      runLimit: runLimit,
       recommend: recommend,
       buildKit: buildKit,
       flueOptions: flueOptions,

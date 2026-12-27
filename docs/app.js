@@ -162,7 +162,7 @@
       // on the facade the pipe goes through the wall whatever side the outlet is on
       inp.connection === 'back' || onFacade ? h('div', { class: 'run-field' },
         h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T(onFacade ? (inp.connection === 'back' ? 'run_wall' : 'run_wall_top') : 'run'))),
-        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: 2000, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
+        h('div', { class: 'unit-wrap' }, h('input', { id: 'f-run', name: 'run_mm', type: 'number', min: 0, max: engine.runLimit(onFacade && inp.connection !== 'back').max, step: 50, value: state.run, inputmode: 'numeric', placeholder: '500' }), h('span', null, T('unit_mm'))),
         h('p', { class: 'hint' }, T(onFacade ? (inp.connection === 'back' ? 'run_wall_hint' : 'run_wall_top_hint') : 'run_hint'))) : null,
       // a chimney that takes the connection only from the side needs to know how far above a top outlet that inlet stands
       // shown by update() only while such a chimney is among the answers
@@ -1223,6 +1223,9 @@
   }
 
   // for the checks in test/drawing.test.js, which load this script without a browser
-  if (window.FLUE_TEST) window.FLUE_TEST.page = { draw: renderDrawing, engine: function () { return engine; } };
+  if (window.FLUE_TEST) window.FLUE_TEST.page = {
+    draw: renderDrawing, engine: function () { return engine; }, setLang: setLang,
+    form: function (patch) { Object.assign(state.input, patch); renderForm(); return $('#form'); }
+  };
   init();
 })();

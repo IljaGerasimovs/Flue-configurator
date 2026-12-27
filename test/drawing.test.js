@@ -176,3 +176,25 @@ test('drawing: offsets are drawn from the plan, at 45°, and what is above them 
   });
   assert.ok(checked >= 90, 'drawings with offsets were checked: ' + checked);
 });
+
+test('the run field stops at the length the engine accepts, and its hint says the same figure', () => {
+  const { page: ui } = loadPage();
+  const cases = [['inside', 'back', 2000], ['outside', 'back', 2000], ['outside', 'top', 1700]];
+  for (const lang of ['en', 'ru']) {
+    ui.setLang(lang);
+    for (const [location, connection, max] of cases) {
+      const nodes = all(ui.form({ task: 'new_build', location, connection }));
+      const field = nodes.find((n) => n.attrs && n.attrs.id === 'f-run');
+      const where = `${lang} ${location} ${connection}`;
+      assert.equal(Number(field.attrs.max), max, where);
+      const unit = nodes.find((n) => n.children && n.children.includes(field));
+      const wrap = nodes.find((n) => n.children && n.children.includes(unit));
+      assert.ok(wrap.children[wrap.children.length - 1].textContent.includes(String(max)), where + ': the hint names ' + max);
+      // the figure on the field is the real edge: it is accepted, and one step more is not
+      const input = { ...base, location, connection };
+      assert.ok(ui.engine().recommend({ ...input, run_mm: max }).compatible.length > 0, where + ' accepts ' + max);
+      const over = ui.engine().recommend({ ...input, run_mm: max + 50 });
+      assert.ok(max === 2000 ? over.input.run_mm !== max + 50 : over.compatible.length === 0, where + ' refuses ' + (max + 50));
+    }
+  }
+});
