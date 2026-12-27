@@ -214,21 +214,7 @@
       // a 45° elbow takes `along` of the direction it starts in (or ends in) and `across` of the other; two of them make a bend
       var along = params.elbow45_along_mm, across = params.elbow45_across_mm;
       var inletRise = bent ? o.rise_mm : wallBend ? along + across : 0;
-      // the parts in line have a height of their own and take the place of pipe
-      var inLine = (drain ? drain.length_mm : 0) + (inspect ? doors * inspect.length_mm : 0);
-      var required = heightMm - inletRise - footAbove - cap.length_mm - inLine;
       var options = pipeItems.map(function (it) { return { eff: it.length_mm - sys.joint_overlap_mm }; });
-      // an offset is an elbow, a slanted length of pipe and a second elbow. The slanted length is made of catalog pipes, so the shift is what they give
-      var pairs = o.offset_pairs, slant = null, offsetRise = 0, offsetShift = 0;
-      if (pairs) {
-        slant = pickPipes(Math.max(0, Math.round((o.offset_mm - 2 * across) * Math.SQRT2)), options, params.height_tolerance_mm);
-        var leg = Math.round(slant.covered * Math.SQRT1_2);
-        offsetRise = 2 * along + leg;
-        offsetShift = 2 * across + leg;
-        required -= pairs * offsetRise;
-      }
-      var pick = pickPipes(required, options, params.height_tolerance_mm);
-      if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
       // the horizontal pipe from the appliance to the tee: at least the length asked for, with the tolerance of the vertical part but never above the manufacturer's maximum
       var runPick = null;
       // a liner hangs inside an existing chimney: the pipe from the appliance to it is a connecting pipe, which the catalog does not have
@@ -245,8 +231,27 @@
         }
       }
 
+      // where the manufacturer asks for a slope, the run rises towards the flue: the tee stands higher than the appliance outlet by this much
+      var slopeRule = sys.run_slope || null;
+      var tilt = runPick && slopeRule ? Math.ceil(runPick.covered * slopeRule.mm_per_m / 1000) : 0;
+      var branch = inletRise + tilt;   // height of the axis of the branch above the appliance outlet
+
+      // the parts in line have a height of their own and take the place of pipe
+      var inLine = (drain ? drain.length_mm : 0) + (inspect ? doors * inspect.length_mm : 0);
+      var required = heightMm - branch - footAbove - cap.length_mm - inLine;
+      // an offset is an elbow, a slanted length of pipe and a second elbow. The slanted length is made of catalog pipes, so the shift is what they give
+      var pairs = o.offset_pairs, slant = null, offsetRise = 0, offsetShift = 0;
+      if (pairs) {
+        slant = pickPipes(Math.max(0, Math.round((o.offset_mm - 2 * across) * Math.SQRT2)), options, params.height_tolerance_mm);
+        var leg = Math.round(slant.covered * Math.SQRT1_2);
+        offsetRise = 2 * along + leg;
+        offsetShift = 2 * across + leg;
+        required -= pairs * offsetRise;
+      }
+      var pick = pickPipes(required, options, params.height_tolerance_mm);
+      if (!pick) return { ok: false, missing: [{ combo: true, height: heightMm }] };
       // Decisions that depend on the finished height are taken here, after the pipes are chosen.
-      var achieved = inletRise + footAbove + cap.length_mm + inLine + pick.covered + pairs * offsetRise;
+      var achieved = branch + footAbove + cap.length_mm + inLine + pick.covered + pairs * offsetRise;
       var lowerSupport = null, lowerWhy = '';
       if (sys.lower_support_above_mm) {
         var tallLiner = achieved > sys.lower_support_above_mm;
@@ -271,10 +276,10 @@
       if (clean) add(clean, 1, msg(viaWall ? 'clean_note_outside' : 'clean_note', {}));
       pipeItems.forEach(function (it, i) { if (pick.counts[i] > 0) add(it, pick.counts[i]); });
       if (runPick) {
-        var rise = Math.ceil(runPick.covered * params.min_run_slope_mm_per_m / 1000);
         pipeItems.forEach(function (it, i) {
           if (runPick.counts[i] > 0) {
-            add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg(runBend ? 'run_note_bend' : 'run_note', { run: o.run_mm, covered: runPick.covered, bend: runBend, total: runBend + runPick.covered, max: params.max_run_mm, slope: params.min_run_slope_mm_per_m, rise: rise }));
+            add(it, runPick.counts[i], lines.some(function (l) { return l.horizontal; }) ? '' : msg(runBend ? 'run_note_bend' : 'run_note', { run: o.run_mm, covered: runPick.covered, bend: runBend, total: runBend + runPick.covered, max: params.max_run_mm })
+              + ' ' + (tilt ? msg('run_slope_note', { rise: tilt, slope: slopeRule.mm_per_m }) : msg('run_level_note', {})));
             lines[lines.length - 1].horizontal = true;
           }
         });
@@ -315,7 +320,7 @@
       var through = passes ? crossings.filter(function (c) { return c.kind !== 'eave'; }) : [];   // the flue passes beside the eaves
 
       // the flue above its foot piece: every part and where it stands. Brackets and supports are placed around it
-      var zero = fromSide ? inletRise - belowAxis : 0;
+      var zero = fromSide ? branch - belowAxis : 0;
       var column = arrangeColumn({
         from: zero + footAbove + (fromSide ? belowAxis : 0), drain: drain, inspect: inspect, cap: cap, elbow: elbow, pipes: pipeItems, counts: pick.counts,
         overlap: sys.joint_overlap_mm, pairs: pairs, slant: slant, offsetRise: offsetRise, footDoor: footDoor, doorAbove: upperDoor,
@@ -331,7 +336,7 @@
         // Last bracket at most `top` mm below the top; no gap between supports above `spacing`.
         var top = sys.max_unsupported_top_mm || 0;
         // Positions are heights above the zero of the flue height; the lowest support is under everything that hangs below that zero.
-        var foot = belowAxis + (clean ? clean.length_mm : 0) - (viaWall ? inletRise : 0);
+        var foot = belowAxis + (clean ? clean.length_mm : 0) - tilt - (viaWall ? inletRise : 0);
         // nothing above the roof can take a bracket: there the flue is held by the roof passage and, when it stands high, by the brace kit
         var highest = achieved - top, underRoof = false;
         if (o.roof_surface_mm !== null && o.roof_surface_mm !== undefined && o.roof_surface_mm - params.bracket_below_roof_mm < highest) {
@@ -341,7 +346,7 @@
         var n = achieved > top && highest + foot > 0 ? Math.ceil((highest + foot) / bracketSpacing) : 0;
         // where no bracket can go: on a cleaning door and inside a floor or roof passage
         var taken = [];
-        if (sideTee) taken.push([-foot, inletRise + footAbove]);   // the cleaning section and the tee above it, where the pipe from the appliance comes in
+        if (sideTee) taken.push([-foot, branch + footAbove]);   // the cleaning section and the tee above it, where the pipe from the appliance comes in
         column.entries.forEach(function (x) { if (x.item === inspect) taken.push([x.from, x.to]); });
         // nothing is clamped round an elbow, a slanted pipe or the joints at the two ends of an offset
         column.offsets.forEach(function (z) { taken.push([z[0] - params.joint_clear_mm, z[1] + params.joint_clear_mm]); });
@@ -438,7 +443,7 @@
       if (pairs || wallBend) notes.push(msg('elbow_note', { along: along, across: across }));
       // the installation plan: where every part of the list stands
       var layout = planFlue({
-        sys: sys, start: start, footAbove: footAbove, belowAxis: belowAxis, fromSide: fromSide, sideTee: sideTee, wallBend: wallBend, inletRise: inletRise,
+        sys: sys, start: start, footAbove: footAbove, belowAxis: belowAxis, fromSide: fromSide, sideTee: sideTee, wallBend: wallBend, inletRise: inletRise, tilt: tilt,
         runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, facade: o.location === 'outside', elbow: elbow, clean: clean, cap: cap,
         pipes: pipeItems, column: column, offAt: pairs ? offAt : null, crossings: crossings, passes: passes, lines: lines, brackets: bracketAt, roofZ: roofZ, achieved: achieved
       });
@@ -456,6 +461,7 @@
         achieved_mm: achieved,
         below_axis_mm: belowAxis,
         rise_mm: inletRise,
+        slope_mm: tilt,
         delta_mm: achieved - heightMm,
         pieces: lines.reduce(function (s, l) { return s + l.qty; }, 0),
         support: support,
@@ -614,7 +620,8 @@
       var axis = p.inletRise, along = params.elbow45_along_mm, across = params.elbow45_across_mm;
 
       // from the appliance to the flue: up to the branch axis, then across
-      var x = 0, wall = null, wallHits = [];
+      var x = 0, wall = null, wallHits = [], branch = axis + p.tilt;
+      var levelAt = function () { return axis; };   // height of the run at a distance along it
       if (p.wallBend) {
         add(p.elbow, 0, along, 0, across, { corner_mm: along - across, corner_x_mm: 0 });
         add(p.elbow, along, axis, across, along + across, { corner_mm: axis, corner_x_mm: 2 * across });
@@ -626,9 +633,11 @@
         if (p.runPick) {
           var inWall = function (at) { return !!wall && at > wall.from_x_mm && at < wall.to_x_mm; };
           var run = stockOf(p.pipes, p.runPick.counts, p.sys.joint_overlap_mm), start = x;
+          // one straight line from where the run begins up to the tee, so that the joints of the pieces meet
+          levelAt = function (at) { return axis + Math.round(p.tilt * Math.min(1, Math.max(0, (at - start) / p.runPick.covered))); };
           var runOrder = orderPipes(run, start, inWall) || each(run);
           runOrder.forEach(function (piece, i) {
-            add(piece.item, axis, axis, x, x + piece.eff, { horizontal: true });
+            add(piece.item, levelAt(x), levelAt(x + piece.eff), x, x + piece.eff, { horizontal: true });
             x += piece.eff;
             if (i < runOrder.length - 1 && inWall(x)) wallHits.push(x);
           });
@@ -639,8 +648,8 @@
       }
 
       // the flue itself, from the piece it stands on to the cap
-      var zero = p.fromSide ? axis - p.belowAxis : 0;
-      add(p.start, zero, zero + p.footAbove + (p.fromSide ? p.belowAxis : 0), x, x, p.fromSide ? { inlet_mm: axis } : null);
+      var zero = p.fromSide ? branch - p.belowAxis : 0;
+      add(p.start, zero, zero + p.footAbove + (p.fromSide ? p.belowAxis : 0), x, x, p.fromSide ? { inlet_mm: branch } : null);
       var foot = inline[inline.length - 1], column = inline.length - 1;
       p.column.entries.forEach(function (e) {
         var more = p.offAt ? { from_off_mm: e.off0, to_off_mm: e.off1 } : {};
@@ -672,7 +681,7 @@
       put('BASE', [p.fromSide ? bottom : foot.to_mm]);
       put('SUPPORT', [p.sideTee && p.sys.element === 'liner' ? bottom : foot.to_mm]);
       p.brackets.forEach(function (b) { fixed.push(Object.assign({ sku: b.sku, part_type: 'BRACKET', at_mm: b.at }, p.offAt ? { off_mm: p.offAt(b.at) } : {})); });
-      put('PLATE', p.facade ? [axis] : floorAt);
+      put('PLATE', p.facade ? [levelAt(wall.to_x_mm)] : floorAt);
       put('JOIST', floorAt.concat(roofAt));
       put('COLLAR', roofAt);
       put('FLASH', roofAt);
@@ -806,7 +815,7 @@
       },
       height_max_kit: function (c) {
         if (!c.kit || !c.kit.ok) return { na: true };
-        var own = c.kit.achieved_mm - c.kit.rise_mm;   // the connecting pipe below the chimney is not part of the system
+        var own = c.kit.achieved_mm - c.kit.rise_mm - c.kit.slope_mm;   // the connecting pipe below the chimney is not part of the system
         return { ok: own <= c.sys.max_height_mm, vars: { achieved: own, max_h: c.sys.max_height_mm, height: c.input.height_mm } };
       },
       catalog_coverage: function (c) {

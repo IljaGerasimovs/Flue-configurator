@@ -551,7 +551,8 @@ test('outlet at the back or side: the tee replaces the appliance adapter and cou
   const vertical = lines(back, 'twin-316').filter((l) => l.part_type === 'PIPE' && !l.horizontal);
   const sys316 = back.compatible.find((c) => c.system.id === 'twin-316');
   assert.ok(foot(back).length_mm > 0);
-  assert.equal(sys316.kit.achieved_mm, foot(back).length_mm / 2 + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
+  // the run of 500 mm is made of 650 mm of pipe, which rises 13 mm to the tee
+  assert.equal(sys316.kit.achieved_mm, 13 + foot(back).length_mm / 2 + cap + vertical.reduce((n, l) => n + l.qty * (l.length_mm - sys316.system.joint_overlap_mm), 0));
   const woodTop = e.recommend({ ...base, height_mm: 9000 });
   assert.equal(count(woodTop, 'twin-316', 'INSPECT'), 1, 'a tall solid-fuel flue needs cleaning access anyway');
   // a low flue: with a top outlet the collector and the door stand above the adapter, with a back outlet the tee and its section do both
@@ -633,9 +634,10 @@ test('horizontal run: pipes from the appliance to the tee, at most 2000 mm, not 
     assert.ok(cov >= run && cov <= 2000, `run ${run} covered by ${cov}`);
   });
   assert.match(horiz(k)[0].note, /1200 mm/);
-  assert.match(horiz(k)[0].note, /at least 24 mm higher/, '20 mm per metre over 1.2 m');
+  assert.match(horiz(k)[0].note, /by 24 mm \(20 mm per metre\)/, '20 mm per metre over 1.2 m');
   assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.lines.some((l) => l.horizontal), false, '0 means the appliance plugs into the tee');
-  assert.equal(get(e.recommend({ ...gas, run_mm: 0 })).kit.achieved_mm, get(e.recommend({ ...gas, run_mm: 2000 })).kit.achieved_mm, 'the height does not depend on the run');
+  // the run takes no part in the height except for its slope: the same pipes stand up, 40 mm higher over 2000 mm of run
+  assert.equal(get(e.recommend({ ...gas, run_mm: 2000 })).kit.achieved_mm - get(e.recommend({ ...gas, run_mm: 0 })).kit.achieved_mm, 40);
   // not given: 500 mm and a note
   const dflt = get(e.recommend(gas)).kit;
   assert.ok(horiz(dflt).length > 0);
@@ -703,7 +705,7 @@ test('slope rise is worked out from the pipes that are really laid, not from the
   const covered = horiz.reduce((n, l) => n + l.qty * (l.length_mm - 50), 0);
   assert.ok(covered > 500, 'test set-up: more pipe is laid than was asked for');
   assert.match(horiz[0].note, new RegExp(`${covered} mm of pipe`));
-  assert.match(horiz[0].note, new RegExp(`at least ${Math.ceil(covered * 20 / 1000)} mm higher`));
+  assert.match(horiz[0].note, new RegExp(`towards the chimney by ${Math.ceil(covered * 20 / 1000)} mm`));
 });
 
 test('ceramic chimney: the cleanout door in its base element gets the hatch clearance note even on a short straight flue', () => {
@@ -1100,4 +1102,42 @@ test('facade with a top outlet: the elbows are shown apart, added to the horizon
   const back = get(e.recommend({ ...top, connection: 'back', run_mm: 1800 })).kit;
   assert.ok(back.ok);
   assert.ok(!back.lines.find((l) => l.horizontal).note.includes('elbows'));
+});
+
+test('slope: the run rises to the tee where the system has a rule, and the rise is part of the height', () => {
+  const e = engine();
+  const back = { ...base, connection: 'back' };
+  const of = (r, id) => r.compatible.find((c) => c.system.id === id).kit;
+  const column = (k) => k.layout.inline.filter((p) => !p.horizontal);
+  const top = (k) => column(k)[column(k).length - 1].to_mm;
+  // 1000 mm asked for is one pipe of 1200 mm, which cannot be cut
+  for (const [run, rise] of [[1000, 24], [2000, 40]]) {
+    const k = of(e.recommend({ ...back, run_mm: run }), 'twin-316');
+    const pieces = k.layout.inline.filter((p) => p.horizontal);
+    assert.equal(k.slope_mm, rise);
+    assert.equal(pieces[0].from_mm, 0, 'it leaves the appliance at the outlet');
+    assert.equal(pieces[pieces.length - 1].to_mm, rise, 'and meets the tee higher');
+    pieces.forEach((p, i) => {
+      assert.ok(Math.abs((p.to_mm - p.from_mm) - (p.to_x_mm - p.from_x_mm) * 0.02) <= 1, 'one slope all along');
+      if (i) assert.equal(p.from_mm, pieces[i - 1].to_mm, 'no step at a joint');
+    });
+    assert.equal(column(k)[0].inlet_mm, rise, 'the tee axis is where the pipe ends');
+    // the appliance outlet stays the zero: the reach still covers the height asked for and the plan ends at it
+    assert.ok(k.achieved_mm >= back.height_mm);
+    assert.equal(top(k), k.achieved_mm);
+  }
+  // no straight pipe, no rise
+  assert.equal(of(e.recommend({ ...back, run_mm: 0 }), 'twin-316').slope_mm, 0);
+  // facade, top outlet: the elbows stay as they are and only the straight pipe after them rises
+  const f = of(e.recommend({ ...base, location: 'outside', run_mm: 500 }), 'twin-316');
+  const elbows = f.layout.inline.filter((p) => p.part_type === 'ELBOW45');
+  assert.equal(elbows[1].to_mm, 300);
+  assert.equal(f.rise_mm, 300);
+  assert.equal(f.slope_mm, 13);
+  assert.equal(column(f).find((p) => p.part_type === 'TEE').inlet_mm, 313);
+  // a system the manuals say nothing about is drawn level and says so
+  const pp = of(e.recommend({ appliance: 'gas_condensing', task: 'new_build', location: 'inside', connection: 'back', outlet_mm: 80, height_mm: 6000, offset_pairs: 0, priority: 'budget', run_mm: 1000 }), 'pp-condens');
+  assert.equal(pp.slope_mm, 0);
+  assert.ok(pp.layout.inline.filter((p) => p.horizontal).every((p) => p.from_mm === 0 && p.to_mm === 0));
+  assert.match(pp.lines.find((l) => l.horizontal).note, /appliance's instructions/);
 });

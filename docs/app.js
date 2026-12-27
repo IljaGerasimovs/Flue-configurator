@@ -469,7 +469,8 @@
     var appW = Math.max(92, Math.max.apply(null, appLabel.split(' ').map(function (w) { return w.length; })) * 6.5 + 8);   // wide enough for the longest word
     var tyArm = zeroY;                                      // height of the tee arm, used when the appliance stands beside the flue
     // the appliance: under the flue when the outlet is on top, beside it (with the pipe between) when the outlet is at the back or side
-    var aTop = bent ? tyArm + clamp(rise * scale, 16, 46) : side ? tyArm - 8 : y0 + 10, ax1, ax2, runDraw = 0;
+    var outY = side && kit.slope_mm ? yAt(rise) : tyArm;    // the run rises to the tee, so the appliance outlet stands that much lower
+    var aTop = bent ? outY + clamp(rise * scale, 16, 46) : side ? outY - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
     else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
       runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
@@ -759,34 +760,44 @@
         };
         runSegs.forEach(function (p) {
           var u = xAt(p.from_x_mm), v = xAt(p.to_x_mm);
-          svg.appendChild(s('rect', { x: Math.min(u, v), y: tyArm - 5, width: Math.abs(v - u), height: 10, style: 'fill:var(--steel-2);' + stroke, 'data-plan': mark(p) }));
+          var yu = yAt(p.from_mm), yv = yAt(p.to_mm);
+          svg.appendChild(s('path', { d: 'M' + u + ',' + (yu - 5) + ' L' + v + ',' + (yv - 5) + ' L' + v + ',' + (yv + 5) + ' L' + u + ',' + (yu + 5) + ' Z', style: 'fill:var(--steel-2);' + stroke, 'data-plan': mark(p) }));
         });
       }
+      // the length of the run and, when it slopes, under it how far it rises; the last line stands at y
+      var runText = [num(runShown) + ' ' + T('unit_mm')].concat(kit.slope_mm ? [T('svg_run_rise', { rise: num(kit.slope_mm) })] : []);
+      var runLabel = function (x, y, anchor) {
+        runText.forEach(function (t, i) { svg.appendChild(s('text', { x: x, y: y - 11 * (runText.length - 1 - i), 'text-anchor': anchor, class: 'svg-text', style: 'font-size:9.5px' }, t)); });
+      };
       if (runTo > runFrom) {
         if (!inCatalog && runMm > 0) {
           // a connecting pipe, which the catalog does not have: drawn dashed and not counted
           svg.appendChild(s('rect', { x: runFrom, y: tyArm - 5, width: runTo - runFrom, height: 10, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
         }
-        if (!bent && runMm > 0 && runTo - runFrom >= 26) svg.appendChild(s('text', { x: inside ? (runFrom + runTo) / 2 : (wallR + runTo) / 2, y: inside ? tyArm + 19 : tyArm - 18, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px' }, num(runShown) + ' ' + T('unit_mm')));
+        if (!bent && runMm > 0 && runTo - runFrom >= 26) {
+          if (!inside) runLabel((wallR + runTo) / 2, tyArm - 18, 'middle');
+          else if (kit.slope_mm) runLabel(runFrom + 6, tyArm - 14, 'start');   // above the run: under it the lines would cross the cleaning section
+          else runLabel((runFrom + runTo) / 2, tyArm + 19, 'middle');
+        }
       }
       if (bent && !inside) {
         // the two elbows of the kit turn the top outlet towards the wall
         // their axis as the plan has it: up from the appliance, a piece at 45°, then across. The height between the appliance and the tee is not to scale
-        var rise_ = function (mm) { return aTop + (tyArm - aTop) * mm / rise; };
+        var rise_ = function (mm) { return aTop + (outY - aTop) * mm / rise; };
         var elbowPath = function (p) { return 'M' + [[p.from_x_mm, p.from_mm], [p.corner_x_mm, p.corner_mm], [p.to_x_mm, p.to_mm]].map(function (q) { return xAt(q[0]) + ',' + rise_(q[1]); }).join(' L'); };
         [[11.6, 'var(--ink)', 0.5], [10, 'var(--steel-2)', 1]].forEach(function (layer, li) {
           bend.forEach(function (p) {
             svg.appendChild(s('path', { d: elbowPath(p), style: 'fill:none;stroke:' + layer[1] + ';stroke-opacity:' + layer[2] + ';stroke-width:' + layer[0] + ';stroke-linejoin:miter', 'data-plan': li ? mark(p) : null }));
           });
         });
-        svg.appendChild(textLabel((wallR + runTo) / 2, tyArm - 18, num(runShown) + ' ' + T('unit_mm'), 'middle'));
+        runLabel((wallR + runTo) / 2, tyArm - 18, 'middle');
         if (!offsetSegs.length) anchors.push({ type: 'ELBOW45', ax: riser, ay: tyArm + 6, side: 'l' });
       } else if (bent) {
         svg.appendChild(s('rect', { x: riser - 5, y: tyArm - 5, width: 10, height: aTop - tyArm + 5, style: 'fill:none;stroke:var(--ink);stroke-opacity:0.5;stroke-width:0.8;stroke-dasharray:3 2' }));
         svg.appendChild(s('text', { x: riser + 9, y: (tyArm + aTop) / 2 + 6, class: 'svg-text', style: 'font-size:9.5px' }, num(rise) + ' ' + T('unit_mm')));
       }
       // the outlet collar of the appliance
-      svg.appendChild(s('rect', bent ? { x: riser - 7, y: aTop - 4, width: 14, height: 4, style: 'fill:var(--ink);opacity:0.88' } : { x: dir > 0 ? ax1 - 4 : ax2, y: tyArm - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
+      svg.appendChild(s('rect', bent ? { x: riser - 7, y: aTop - 4, width: 14, height: 4, style: 'fill:var(--ink);opacity:0.88' } : { x: dir > 0 ? ax1 - 4 : ax2, y: outY - 7, width: 4, height: 14, style: 'fill:var(--ink);opacity:0.88' }));
       if (has('TEE')) anchors.push(free > 0 ? { type: 'TEE', ax: cx + tw, ay: tyArm - 4, side: 'r' } : { type: 'TEE', ax: cx - tw, ay: tyArm - 4, side: 'l' });
     }
     if (has('START')) anchors.push({ type: 'START', ax: free > 0 ? (style === 'liner' ? cx + 8 : right) : (style === 'liner' ? cx - 8 : fLeft), ay: sY + startPx * (drainPx ? 0.75 : 0.5), side: footSide });
@@ -906,7 +917,7 @@
     });
 
     // total reach
-    var footY = bent ? aTop : zeroY;   // where the height starts: the outlet of the appliance
+    var footY = bent ? aTop : outY;   // where the height starts: the outlet of the appliance
     var dx = 418;
     svg.appendChild(s('path', { d: 'M' + (dx - 5) + ',' + footY + ' H' + (dx + 5) + ' M' + dx + ',' + footY + ' V' + topY + ' M' + (dx - 5) + ',' + topY + ' H' + (dx + 5), style: 'stroke:var(--muted);stroke-width:1;fill:none' }));
     var midY = (footY + topY) / 2;

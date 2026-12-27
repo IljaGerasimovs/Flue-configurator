@@ -181,7 +181,11 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(kit.rise_mm, res.input.connection !== 'top' ? 0 : c.system.id === 'ceramic' ? res.input.rise_mm : facade ? 300 : 0, 'rise to a side inlet: ' + where);
       // on the facade the horizontal pipe reaches through the wall
       if (facade) assert.ok(res.input.run_mm >= 300 + res.input.gap_mm, 'run through the wall: ' + where);
-      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm, 'achieved height adds up from the parts: ' + where);
+      // where the system has a slope rule, the straight run rises to the tee: 20 mm per metre of the pipe laid
+      const laid = kit.lines.filter((l) => l.horizontal).reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      const slope = c.system.id === 'twin-316' || c.system.id === 'twin-black' ? Math.ceil(laid * 20 / 1000) : 0;
+      assert.equal(kit.slope_mm, slope, 'slope of the run: ' + where);
+      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm + slope, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
       const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : l.slanted ? '|slanted' : ''));
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);

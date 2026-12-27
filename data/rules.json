@@ -29,7 +29,6 @@
     "min_storey_mm": 2000,
     "max_free_above_roof_mm": 3000,
     "bracket_below_roof_mm": 100,
-    "min_run_slope_mm_per_m": 20,
     "min_shaft_mm": 80,
     "max_shaft_mm": 600
   },
@@ -400,7 +399,6 @@
     "max_rise_mm": "Design choice: a longer riser is outside what the form is meant for.",
     "branch_axis_from_top_share": "Assumption: the axis of a side branch is half way up the tee or the base element.",
     "max_run_mm": "Sourced: both manufacturer manuals set the longest horizontal section at 2000 mm. They do not say whether elbows count in it, so the reach of the two elbows on a facade is counted (a cautious reading).",
-    "min_run_slope_mm_per_m": "Sourced: both manufacturer manuals set the slope of a horizontal section at 20 mm per 1000 mm at least.",
     "min_shaft_mm": "Design choice: the sizes of the nominal liner range plus room to fit it.",
     "max_shaft_mm": "Design choice: a larger shaft is outside what the form is meant for."
   },
@@ -430,7 +428,6 @@
     "max_rise_mm": "design_choice",
     "branch_axis_from_top_share": "assumption",
     "max_run_mm": "sourced",
-    "min_run_slope_mm_per_m": "sourced",
     "min_shaft_mm": "design_choice",
     "max_shaft_mm": "design_choice"
   },
@@ -544,8 +541,10 @@
     "rise_limited": "A rise of {value} mm leaves no room for the chimney within the height asked, so {rise} mm was used.",
     "rise_invalid": "The rise to the side inlet must be a number of millimetres from {min} to {max}. {value} was ignored and {rise} mm was assumed.",
     "plug_base_note": "Unless a permanent drain is led from the base element, its drain stays closed tight with the plug supplied with it. It must not be left open while the appliance is working. Empty any water that has collected with the appliance off.",
-    "run_note": "Horizontal section from the appliance to the tee: {covered} mm of pipe (length taken for the calculation: {run} mm; pipes are not cut). The manufacturer allows at most {max} mm and a slope of at least {slope} mm per metre, so the tee connection must stand at least {rise} mm higher than the appliance outlet.",
-    "run_note_bend": "Horizontal section from the appliance to the tee: {total} mm in all. The two elbows take {bend} mm of it (assumed) and the straight pipe after them is {covered} mm (length taken for the calculation: {run} mm; pipes are not cut). The manufacturer allows at most {max} mm, and the elbows are counted in it. The straight pipe must rise at least {rise} mm towards the tee ({slope} mm per metre).",
+    "run_note": "Horizontal section from the appliance to the tee: {covered} mm of pipe (length taken for the calculation: {run} mm; pipes are not cut). The manufacturer allows at most {max} mm.",
+    "run_note_bend": "Horizontal section from the appliance to the tee: {total} mm in all. The two elbows take {bend} mm of it (assumed) and the straight pipe after them is {covered} mm (length taken for the calculation: {run} mm; pipes are not cut). The manufacturer allows at most {max} mm, and the elbows are counted in it.",
+    "run_slope_note": "The straight pipe rises towards the chimney by {rise} mm ({slope} mm per metre), so condensate runs back to the tee side and the tee stands that much higher. The rise is part of the flue height.",
+      "run_level_note": "The maker's manuals do not cover the slope for this system: take it and its direction from the appliance's instructions. The plan draws the pipe level.",
     "assumed_run": "The horizontal run to the tee was taken as {run} mm. Fill in the real length to change it.",
     "assumed_run_bend": "The straight pipe after the two elbows was taken as {run} mm. Fill in the real length to change it.",
     "run_invalid": "The horizontal run must be a number of millimetres from 0 to {max}. {value} was ignored and {run} mm was assumed.",

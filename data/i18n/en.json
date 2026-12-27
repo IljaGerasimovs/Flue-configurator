@@ -183,7 +183,7 @@
     "svg_outside": "Outside",
     "svg_inside": "Inside",
     "dim_reach": "{n} mm in total",
-    "dim_reach_axis": "{n} mm from the branch axis",
+    "dim_reach_axis": "{n} mm from the appliance outlet axis",
     "dim_reach_outlet": "{n} mm from the appliance outlet",
     "dim_spacing": "every {n} mm",
     "dim_free": "{n} mm free",
@@ -235,16 +235,17 @@
     "q_connection": "Where does the smoke leave the appliance?",
     "q_connection_hint": "Look at the appliance: a collar on top lets the flue go straight up. With a collar on the back or side, the flue joins through a tee at the bottom.",
     "run": "Horizontal pipe from the appliance to the tee",
-    "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope of at least 20 mm per metre. Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
+    "run_hint": "Leave empty to take 500 mm. The manufacturer allows at most 2000 mm, with a slope towards the flue of at least 20 mm per metre (for the polypropylene system, as the appliance says). Enter 0 if the appliance plugs straight into the tee. It does not apply to the ceramic chimney or to a liner: the catalog has no connecting pipe for them.",
     "rise": "Rise from the appliance outlet to the side inlet of the ceramic block",
     "rise_hint": "Only the ceramic chimney needs it, because it takes the connection from the side. Leave empty to take 500 mm. It is part of the height.",
     "horizontal_section": "horizontal section",
+    "svg_run_rise": "rises {rise} mm",
     "drawing_dashed": "A dashed opening or drain hose is site work and is not part of the kit.",
     "shaft_needed": "Enter the size of the existing channel, 80 to 600 mm.",
     "run_wall": "Horizontal pipe from the appliance through the wall to the tee",
-    "run_wall_hint": "The chimney stands outside, so this pipe goes through the wall. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm) plus the gap to the flue. At most 2000 mm, with a slope of at least 20 mm per metre.",
+    "run_wall_hint": "The chimney stands outside, so this pipe goes through the wall. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm) plus the gap to the flue. At most 2000 mm, with a slope towards the flue of at least 20 mm per metre (for the polypropylene system, as the appliance says).",
     "run_wall_top": "Straight pipe after the two elbows, through the wall to the tee",
-    "run_wall_top_hint": "The chimney stands outside. The two elbows above the appliance already take 300 mm towards the wall; enter the straight pipe after them. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm) plus the gap to the flue. At most 1700 mm, so that with the elbows it stays within 2000 mm; a slope of at least 20 mm per metre."
+    "run_wall_top_hint": "The chimney stands outside. The two elbows above the appliance already take 300 mm towards the wall; enter the straight pipe after them. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm) plus the gap to the flue. At most 1700 mm, so that with the elbows it stays within 2000 mm; a slope towards the flue of at least 20 mm per metre (for the polypropylene system, as the appliance says)."
   },
   "appliances": {
     "wood_stove": {

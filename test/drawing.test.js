@@ -138,6 +138,11 @@ test('drawing: the pipes and the roof stand at the heights of the plan', () => {
       assert.ok(Math.abs(Number(shape.attrs.y) - page.yAt(piece.to_mm)) < 0.01, where);
       assert.ok(Math.abs(Number(shape.attrs.y) + Number(shape.attrs.height) - page.yAt(piece.from_mm)) < 1.6, where);
     }
+    // the run is drawn between the heights the plan gives its two ends
+    for (const piece of kit.layout.inline.filter((p) => p.horizontal && p.sku)) {
+      const pts = shapes(box).find((n) => n.attrs['data-plan'] === key(piece)).attrs.d.slice(1, -2).split(' L').map((q) => q.split(',').map(Number));
+      assert.ok(Math.abs(pts[0][1] + 5 - page.yAt(piece.from_mm)) < 0.01 && Math.abs(pts[1][1] + 5 - page.yAt(piece.to_mm)) < 0.01, 'slope: ' + where);
+    }
     for (const part of kit.layout.fixed.filter((p) => p.part_type === 'CLEAN')) {
       const shape = shapes(box).find((n) => n.attrs['data-plan'] === key(part));
       assert.ok(Math.abs(Number(shape.attrs.y) - page.yAt(part.to_mm)) < 0.01, where);
