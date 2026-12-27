@@ -245,7 +245,11 @@
     "run_wall": "Horizontal pipe from the appliance through the wall to the tee",
     "run_wall_hint": "The chimney stands outside, so this pipe goes through the wall. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm), the gap to the flue and half its outer diameter together. At most 2000 mm, with a slope of at least 20 mm per metre; that the pipe rises towards the flue is this project's assumption. For the polypropylene system the slope is as the appliance says.",
     "run_wall_top": "Straight pipe after the two elbows, through the wall to the tee",
-    "run_wall_top_hint": "The chimney stands outside. The two elbows above the appliance already take 300 mm towards the wall; enter the straight pipe after them. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm), the gap to the flue and half its outer diameter together. At most 1700 mm, so that with the elbows it stays within 2000 mm. A slope of at least 20 mm per metre; that the pipe rises towards the flue is this project's assumption. For the polypropylene system the slope is as the appliance says."
+    "run_wall_top_hint": "The chimney stands outside. The two elbows above the appliance already take 300 mm towards the wall; enter the straight pipe after them. Leave empty to take 500 mm. It cannot be shorter than the wall (300 mm), the gap to the flue and half its outer diameter together. At most 1700 mm, so that with the elbows it stays within 2000 mm. A slope of at least 20 mm per metre; that the pipe rises towards the flue is this project's assumption. For the polypropylene system the slope is as the appliance says.",
+    "wall_material": "The wall behind the flue",
+    "wall_material_unknown": "I do not know",
+    "wall_material_combustible": "Combustible (timber)",
+    "wall_material_non_combustible": "Non-combustible (brick)"
   },
   "appliances": {
     "wood_stove": {

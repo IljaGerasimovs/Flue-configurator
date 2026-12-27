@@ -154,7 +154,7 @@
     /** Bill of materials for one system at one diameter and height. */
     function buildKit(sys, diameter, heightMm, opts) {
       var o = Object.assign({ location: 'inside', offset_pairs: 0, condensing: false, solid: false,
-        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true, rise_mm: params.default_rise_mm, rise_assumed: true, offset_mm: params.default_offset_mm }, opts);
+        pitch_deg: params.default_roof_pitch_deg, pitch_assumed: true, gap_mm: params.default_wall_gap_mm, gap_assumed: true, wall_material: 'unknown', roof_surface_mm: null, floors: params.default_floors, floors_assumed: true, connection: 'top', run_mm: params.default_run_mm, run_assumed: true, rise_mm: params.default_rise_mm, rise_assumed: true, offset_mm: params.default_offset_mm }, opts);
       var missing = [];
       var one = function (type) {
         var found = findParts(sys, type, diameter)[0];
@@ -394,6 +394,7 @@
         }
       }
       // where the flue crosses floors, the roof or a wall
+      var trimNote = null;
       if (passes) {
         var plate = one('PLATE');
         if (o.location === 'inside') {
@@ -402,6 +403,9 @@
           add(collar, 1, msg('collar_note'));
           if (floors > 0) add(plate, floors, msg('plate_note_inside', { n: floors }));
           add(joist, floors + 1, msg('joist_note', { n: floors + 1 }));
+          // at a floor the plate and the frame reach past the opening, which is itself the clearance wide: the wall can be in the way
+          var reach = (sys.clearance_mm || 0) + params.opening_rim_mm;
+          if (crossings.some(function (c) { return c.kind === 'floor' && o.gap_mm + offAt(c.at_mm) < reach; })) trimNote = msg('plate_trim_note', { gap: o.gap_mm, reach: reach });
           if (o.floors_assumed) assumedFloors = true;
         } else {
           if (!plate) return { ok: false, missing: missing };
@@ -437,6 +441,7 @@
       if (assumedFloors) notes.push(msg(floors ? 'assumed_floors' : 'assumed_no_floor', { n: floors }));
       if (runPick && o.run_assumed) notes.push(msg(runBend ? 'assumed_run_bend' : 'assumed_run', { run: o.run_mm }));
       if (braceNote) notes.push(braceNote);
+      if (trimNote) notes.push(trimNote);
       if (achieved > heightMm) {
         notes.push(msg('reach_note', { achieved: achieved, over: achieved - heightMm, height: heightMm }));
       }
@@ -793,6 +798,16 @@
       height_max: function (c) {
         return { ok: c.input.height_mm <= c.sys.max_height_mm, vars: { max_h: c.sys.max_height_mm, height: c.input.height_mm } };
       },
+      wall_clearance: function (c) {
+        var declared = c.sys.clearance_mm, gap = c.input.gap_mm;
+        if (c.input.task !== 'new_build' || declared === null || declared === undefined || c.sys.element === 'liner') return { na: true };
+        var material = c.input.wall_material;
+        return {
+          ok: gap >= declared,
+          variant: material === 'combustible' ? undefined : material === 'non_combustible' ? 'noncombustible' : 'unknown',
+          vars: { gap: gap, declared: declared }
+        };
+      },
       lv_clearance: function (c) {
         var ref = lv.clearance_reference_mm || {};
         if (c.input.task !== 'new_build' || c.sys.clearance_mm === null || c.sys.clearance_mm === undefined) return { na: true };
@@ -946,6 +961,8 @@
         if (isFinite(Number(flue)) && fn >= fr.lower && fn <= fr.max) inp.flue_mm = fn;
         else inp.variant_issues.push(msg('flue_invalid', { value: flue, outlet: inp.outlet_mm, lower: fr.lower, max: fr.max }));
       }
+      // what the wall behind the flue is made of: only the person knows, and 'unknown' is an answer
+      inp.wall_material = ['combustible', 'non_combustible'].indexOf(inp.wall_material) >= 0 ? inp.wall_material : 'unknown';
       inp.gap_assumed = !given(gap);
       inp.gap_mm = params.default_wall_gap_mm;
       if (given(gap)) {

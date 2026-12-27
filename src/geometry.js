@@ -34,9 +34,10 @@ function profileOf({ geometry, rules, system, item, gap }) {
     joint_overlap_mm: system.joint_overlap_mm,
     branch_axis_above_bottom_mm: item.length_mm * (1 - rules.params.branch_axis_from_top_share),
     diameter_mm: outer + (item.part_type === 'CAP' ? 100 : 80),
-    side_mm: outer + 2 * system.clearance_mm + 50,
+    side_mm: outer + 2 * system.clearance_mm + 2 * rules.params.opening_rim_mm,
+    bar_section_mm: rules.params.opening_rim_mm,
     inner_side_mm: outer + 2 * system.clearance_mm,
-    arm_length_mm: gap,
+    arm_length_mm: item.part_type === 'BASE' ? outer / 2 + gap - (base.params.plate_side_mm || {}).value / 2 : gap,
     gap_range_mm: [item.range_min, item.range_max],
     pitch_range_deg: [item.range_min, item.range_max]
   };
@@ -82,6 +83,13 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     return p.at_mm;
   };
 
+  const floorZ = -rules.params.min_outlet_axis_above_floor_mm;
+  const wallX = flueX + outer / 2 + gap;
+  // the wall stops under the roof, which falls towards it
+  const roofCross = kit.layout.crossings.find((c) => c.kind === 'roof');
+  const wallTop = roofCross.at_mm - (wallX - flueX) * roofSlope - slab / 2;
+  const atFloor = (z) => kit.layout.crossings.some((c) => c.kind === 'floor' && c.at_mm === z);
+
   const seen = {};
   const instances = plan.map((p) => {
     const line = kit.lines.findIndex((l) => l.sku === p.sku && !!l.horizontal === !!p.horizontal);
@@ -94,28 +102,49 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     if (p.at_mm !== undefined && p.to_mm === undefined) out.plan_z_mm = p.at_mm;
     if (p.part_type === 'TEE') out.branch = { at: [flueX, 0, p.inlet_mm], direction: [-1, 0, 0] };
     if (p.part_type === 'CLEAN') out.door_faces = environment.door_faces.value;
-    if (p.part_type === 'BRACKET' || p.part_type === 'BASE') out.towards_wall = [1, 0, 0];
+    if (p.part_type === 'BASE') out.towards_wall = [1, 0, 0];
+    if (p.part_type === 'BRACKET') {
+      // above the top of the wall there is only the roof to hold on to, and how is not modelled
+      const onWall = p.at_mm + profiles[out.geometry_profile].params.wall_plate_height_mm.value / 2 <= wallTop;
+      out.fixed_to = onWall ? 'wall' : 'roof structure';
+      if (onWall) out.towards_wall = [1, 0, 0];
+    }
+    if ((p.part_type === 'PLATE' || p.part_type === 'JOIST') && atFloor(p.at_mm)) {
+      const par = profiles[out.geometry_profile].params;
+      const half = p.part_type === 'PLATE' ? par.side_mm.value / 2 : par.inner_side_mm.value / 2 + par.bar_section_mm.value;
+      if (flueX + half > wallX) out.cut_at_x_mm = wallX;   // trimmed where the wall stands
+    }
+    if (p.part_type === 'JOIST' && !atFloor(p.at_mm)) out.tilt_deg = pitch;   // the frame lies in the slope of the roof
     if (p.part_type === 'FLASH') out.tilt_deg = pitch;
     return out;
   });
 
-  const floorZ = -rules.params.min_outlet_axis_above_floor_mm;
-  const wallX = flueX + outer / 2 + gap;
   const filled = { floor_below_outlet_mm: -floorZ, wall_gap_mm: gap, roof_pitch_deg: pitch, slab_thickness_mm: slab, roof_thickness_mm: slab };
   const parameters = {};
-  Object.keys(environment).filter((k) => k !== 'note').forEach((k) => {
+  Object.keys(environment).filter((k) => k !== 'note' && k !== 'display').forEach((k) => {
     parameters[k] = { ...environment[k] };
     if (parameters[k].value === undefined) parameters[k].value = filled[k];
   });
   const room = {
     floor_z_mm: floorZ,
     flue_axis_x_mm: flueX,
-    wall: { face_x_mm: wallX, thickness_mm: environment.wall_thickness_mm.value },
-    slabs: kit.layout.crossings.filter((c) => c.kind === 'floor').map((c) => ({ mid_z_mm: c.at_mm, thickness_mm: slab, opening_side_mm: opening })),
+    wall: { face_x_mm: wallX, thickness_mm: environment.wall_thickness_mm.value, top_at_face_z_mm: wallTop, material: input.wall_material },
+    slabs: kit.layout.crossings.filter((c) => c.kind === 'floor').map((c) => ({ mid_z_mm: c.at_mm, thickness_mm: slab, opening_side_mm: opening, opening_x_mm: [flueX - opening / 2, Math.min(flueX + opening / 2, wallX)] })),
     // the roof falls towards the wall: its middle drops by dz_per_dx for each mm towards +x
     roof: kit.layout.crossings.filter((c) => c.kind === 'roof').map((c) => ({ mid_z_at_axis_mm: c.at_mm, pitch_deg: pitch, dz_per_dx: -roofSlope, vertical_thickness_mm: slab, opening_side_mm: opening }))[0],
-    appliance: { x_mm: [-environment.appliance_depth_mm.value, 0], y_mm: [-environment.appliance_width_mm.value / 2, environment.appliance_width_mm.value / 2], z_mm: [floorZ, environment.appliance_top_above_outlet_mm.value], outlet: [0, 0, 0] },
+    appliance: { x_mm: [-environment.appliance_depth_mm.value, 0], y_mm: [-environment.appliance_width_mm.value / 2, environment.appliance_width_mm.value / 2], z_mm: [floorZ, environment.appliance_top_above_outlet_mm.value], outlet: { at: [0, 0, 0], direction: [1, 0, 0], diameter_mm: input.outlet_mm } },
     parameters
+  };
+  // where a view cuts the building off; nothing else reads these
+  const d = environment.display.value;
+  const left = -environment.appliance_depth_mm.value - d.behind_appliance_mm, right = wallX + environment.wall_thickness_mm.value;
+  const side = [-d.each_side_mm, d.each_side_mm];
+  room.display = {
+    status: environment.display.status,
+    wall: { y_mm: side, z_bottom_mm: floorZ },
+    floor: { x_mm: [left, right], y_mm: side, thickness_mm: d.floor_thickness_mm },
+    slab: { x_mm: [left, wallX], y_mm: side },
+    roof: { x_mm: [left, right + d.roof_past_wall_mm], y_mm: side }
   };
   const clean = instances.find((i) => i.part_type === 'CLEAN');
   const half = environment.service_zone_width_mm.value / 2;

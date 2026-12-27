@@ -6,7 +6,7 @@
   var LANGS = ['en', 'ru'];
   var DEFAULT_INPUT = { appliance: 'wood_stove', task: 'new_build', location: 'inside', outlet_mm: 150, height_mm: 6000, shaft_mm: 200, shaft_depth_mm: 200, shaft_shape: 'rect', flue_mm: null, offset_pairs: 0, offset_mm: 300, priority: 'budget', connection: 'top' };
   var EMPTY_ROOF = { kind: '', pitch: '', distance: '', ridge: '', surface: '' };   // what the person typed, in metres
-  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', floors: '', run: '', rise: '', wallOpen: false };
+  var state = { lang: 'en', catalog: 'clean', tab: 'config', selected: null, input: Object.assign({}, DEFAULT_INPUT), roof: Object.assign({}, EMPTY_ROOF), roofOpen: false, wall: '', wallMaterial: 'unknown', floors: '', run: '', rise: '', wallOpen: false };
   var LZ = null;          // localized data for the current language
   var engine = null;
   var last = null;
@@ -258,10 +258,13 @@
           h('div', { class: 'unit-wrap' }, h('input', { id: 'f-wall', name: 'wall_gap', type: 'number', min: 50, max: 800, step: 10, value: state.wall, inputmode: 'numeric' }), h('span', null, T('unit_mm'))),
           h('p', { class: 'hint' }, T('wall_gap_hint'))),
         h('div', { class: 'field' },
+          h('label', { class: 'lbl', for: 'f-wall-material' }, h('span', null, T('wall_material'))),
+          h('select', { id: 'f-wall-material', name: 'wall_material' }, ['unknown', 'combustible', 'non_combustible'].map(function (m) { return h('option', { value: m, selected: m === state.wallMaterial }, T('wall_material_' + m)); }))),
+        h('div', { class: 'field' },
           h('label', { class: 'lbl', for: 'f-floors' }, h('span', null, T('floors'))),
           h('div', { class: 'unit-wrap' }, h('input', { id: 'f-floors', name: 'floors', type: 'number', min: 0, max: 6, step: 1, value: state.floors, inputmode: 'numeric' }), h('span', null, T('unit_floors'))),
           h('p', { class: 'hint' }, T('floors_hint')))]));
-    if (state.wallOpen || state.wall !== '' || state.floors !== '') det.open = true;
+    if (state.wallOpen || state.wall !== '' || state.floors !== '' || state.wallMaterial !== 'unknown') det.open = true;
     det.addEventListener('toggle', function () { state.wallOpen = det.open; });
     return det;
   }
@@ -273,6 +276,7 @@
     state.input.roof_pitch_deg = r.kind === 'flat' ? 0 : (r.kind === 'pitched' && r.pitch !== '' ? Number(r.pitch) : null);
     state.input.wall_gap_mm = state.wall === '' ? null : Number(state.wall);
     state.input.floors = state.floors === '' ? null : Number(state.floors);
+    state.input.wall_material = state.wallMaterial;
     state.input.run_mm = state.run === '' ? null : Number(state.run);
     state.input.rise_mm = state.rise === '' ? null : Number(state.rise);
   }
@@ -294,6 +298,7 @@
     if (t.name === 'run_mm') { state.run = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'rise_mm') { state.rise = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name === 'floors') { state.floors = t.value; syncOptional(); update(); return; }
+    if (t.name === 'wall_material') { state.wallMaterial = t.value; syncOptional(); update(); return; }
     if (t.name === 'wall_gap') { state.wall = t.value; syncOptional(); state.selected = null; update(); return; }
     if (t.name.indexOf('roof_') === 0) {
       var key = { roof_kind: 'kind', roof_pitch: 'pitch', roof_distance: 'distance', roof_ridge: 'ridge', roof_surface: 'surface' }[t.name];
@@ -1159,6 +1164,7 @@
     state.run = '';
     state.rise = '';
     state.wallOpen = false;
+    state.wallMaterial = 'unknown';
     state.catalog = 'clean';
     state.selected = null;
     rebuildEngine();

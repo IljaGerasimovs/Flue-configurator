@@ -10,7 +10,7 @@ const engine = createEngine({ systems, rules, catalog });
 const asked = { appliance: 'wood_stove', outlet_mm: 150, task: 'new_build', location: 'inside', connection: 'back', height_mm: 5000, offset_pairs: 0, priority: 'budget', run_mm: 500 };
 function cases() {
   const out = [];
-  for (const height_mm of [3500, 5000, 7000, 9000]) for (const run_mm of [0, 500, 2000]) for (const wall_gap_mm of [50, 100, 400]) {
+  for (const height_mm of [3500, 5000, 7000, 9000]) for (const run_mm of [0, 500, 2000]) for (const wall_gap_mm of [50, 75, 99, 100, 400]) {
     const r = engine.recommend({ ...asked, height_mm, run_mm, wall_gap_mm });
     const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
     if (candidate && candidate.kit.ok) out.push({ where: `${height_mm} ${run_mm} ${wall_gap_mm}`, candidate, model: build({ candidate, input: r.input, rules, catalog, geometry, environment }), input: r.input });
@@ -85,14 +85,62 @@ test('geometry: a part with a length takes that much of the flue, less the joint
   }
 });
 
-test('geometry: from a 100 mm gap up, the plate and the frames of the openings stay clear of the wall', () => {
-  for (const { where, model, input } of all.filter((c) => c.input.gap_mm >= 100)) {
+const reachOf = (model, i) => {
+  const p = model.profiles[i.geometry_profile].params;
+  return i.part_type === 'PLATE' ? p.side_mm.value / 2 : p.inner_side_mm.value / 2 + p.bar_section_mm.value;
+};
+
+test('geometry: no plate or frame goes into the wall, and one is trimmed only when the wall is in its way', () => {
+  for (const { where, model, input } of all) {
+    const { wall, roof } = model.room;
     model.instances.filter((i) => i.part_type === 'PLATE' || i.part_type === 'JOIST').forEach((i) => {
-      const p = model.profiles[i.geometry_profile].params;
-      const half = i.part_type === 'PLATE' ? p.side_mm.value / 2 : p.inner_side_mm.value / 2 + p.bar_section_mm.value;
-      assert.ok(i.from[0] + half <= model.room.wall.face_x_mm, i.instance_id + ' with a gap of ' + input.gap_mm + ': ' + where);
+      const reach = i.from[0] + reachOf(model, i);
+      if (i.tilt_deg !== undefined) {   // the frame in the roof lies above the top of the wall
+        const under = roof.mid_z_at_axis_mm + roof.dz_per_dx * (wall.face_x_mm - model.room.flue_axis_x_mm) - roof.vertical_thickness_mm / 2;
+        assert.ok(under <= wall.top_at_face_z_mm, where);
+        return;
+      }
+      assert.ok(Math.min(reach, i.cut_at_x_mm || Infinity) <= wall.face_x_mm, i.instance_id + ': ' + where);
+      assert.equal(i.cut_at_x_mm !== undefined, input.gap_mm < 100, i.instance_id + ': ' + where);
+    });
+    model.room.slabs.forEach((sl) => assert.ok(sl.opening_x_mm[1] <= wall.face_x_mm, where));
+    const trimmed = all.find((c) => c.where === where).candidate.kit.notes.some((t) => /has to be cut to fit/.test(t));
+    assert.equal(trimmed, model.instances.some((i) => i.cut_at_x_mm !== undefined), 'the kit says it: ' + where);
+  }
+});
+
+test('geometry: a bracket is fixed to the wall only where the wall reaches it', () => {
+  const steep = [];
+  for (const height_mm of [2000, 2250, 5000]) for (const wall_gap_mm of [100, 800]) for (const roof_pitch_deg of [30, 45, 60]) {
+    const r = engine.recommend({ ...asked, height_mm, wall_gap_mm, roof_pitch_deg });
+    const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
+    if (!candidate || !candidate.kit.ok) continue;
+    const model = build({ candidate, input: r.input, rules, catalog, geometry, environment });
+    model.instances.filter((i) => i.part_type === 'BRACKET').forEach((i) => {
+      steep.push(i.fixed_to);
+      if (i.fixed_to === 'wall') assert.ok(i.from[2] < model.room.wall.top_at_face_z_mm, i.instance_id);
+      else assert.equal(i.towards_wall, undefined);
     });
   }
+  assert.ok(steep.includes('wall') && steep.includes('roof structure'));
+});
+
+test('geometry: the material of each system names the insulation its layers leave', () => {
+  const walls = geometry.systems['twin-316'];
+  const found = systems.systems.filter((s) => /mm mineral wool/.test(s.material));
+  assert.equal(found.length, 2);
+  for (const s of found) {
+    assert.equal(Number(s.material.match(/(\d+) mm mineral wool/)[1]), s.outer_extra_mm / 2 - walls.inner_wall_mm.value - walls.casing_wall_mm.value, s.id);
+  }
+});
+
+test('geometry: the limits of what is displayed change no part and no check', () => {
+  const { candidate, input, model } = all[0];
+  const wider = JSON.parse(JSON.stringify(environment));
+  wider.display.value.each_side_mm *= 3;
+  const other = build({ candidate, input, rules, catalog, geometry, environment: wider });
+  assert.deepEqual(other.instances, model.instances);
+  assert.notDeepEqual(other.room.display, model.room.display);
 });
 
 test('geometry: the wall stands the asked gap from the casing and the door can be reached', () => {

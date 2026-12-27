@@ -18,7 +18,7 @@
       "family": "Insulated twin-wall stainless steel",
       "designation": "T600 N1 D V3 L50050 G75",
       "finish": "Brushed steel",
-      "material": "AISI 316L inner / AISI 304 outer, 25 mm mineral wool",
+      "material": "AISI 316L inner / AISI 304 outer, 24 mm mineral wool",
       "tasks": ["new_build"],
       "locations": ["inside", "outside"],
       "fuels": ["solid", "gas", "oil"],
@@ -46,7 +46,7 @@
       "pipe_label": "Insulated pipe",
       "assumptions": ["max_height_mm", "joint_overlap_mm", "outer_extra_mm"],
       "interpreted": ["clearance_mm", "bracket_spacing_mm"],
-      "cons": ["Dry-class system: not for condensing boilers", "Needs 25 mm of insulation space per side"]
+      "cons": ["Dry-class system: not for condensing boilers", "Needs 24 mm of insulation space per side"]
     },
     {
       "id": "twin-black",
@@ -59,7 +59,7 @@
       "family": "Insulated twin-wall, matte black finish",
       "designation": "T450 N1 D V3 L50050 O75",
       "finish": "Matte black powder coat",
-      "material": "AISI 316L inner / coated steel outer, 25 mm mineral wool",
+      "material": "AISI 316L inner / coated steel outer, 24 mm mineral wool",
       "tasks": ["new_build"],
       "locations": ["inside", "outside"],
       "fuels": ["solid", "gas"],

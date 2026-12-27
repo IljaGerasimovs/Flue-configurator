@@ -265,7 +265,8 @@ test('Latvian clearance reference depends on the element: chimney 100 mm, connec
   const pipe = asElement('connecting_pipe', 100);
   assert.deepEqual(pipe.warnings.map((w) => w.id), ['R13']);
   assert.match(pipe.warnings[0].text, /300 mm around a connecting flue pipe/);
-  assert.deepEqual(asElement('connecting_pipe', 300).warnings.map((w) => w.id), []);
+  // 300 mm declared satisfies the reference; the wall gap of 100 mm is then smaller than what is declared
+  assert.deepEqual(asElement('connecting_pipe', 300).warnings.map((w) => w.id), ['R19']);
   // a liner takes its distance from the host chimney, so the rule does not apply
   assert.deepEqual(asElement('liner', 0).warnings.map((w) => w.id), []);
 });
@@ -1144,4 +1145,19 @@ test('slope: the run rises to the tee where the system has a rule, and the rise 
   assert.equal(pp.slope_mm, 0);
   assert.ok(pp.layout.inline.filter((p) => p.horizontal).every((p) => p.from_mm === 0 && p.to_mm === 0));
   assert.match(pp.lines.find((l) => l.horizontal).note, /appliance's instructions/);
+});
+
+test('a small gap to the wall is warned about according to what the wall is, and changes no part', () => {
+  const e = engine();
+  const ask = (wall_gap_mm, wall_material) => e.recommend({ ...base, connection: 'back', height_mm: 5000, wall_gap_mm, wall_material }).compatible.find((c) => c.system.id === 'twin-316');
+  const gapWarning = (c) => c.warnings.find((w) => w.id === 'R19');
+  assert.match(gapWarning(ask(50, 'combustible')).text, /wall is combustible/);
+  assert.match(gapWarning(ask(74)).text, /depends on what the wall is made of/);
+  assert.match(gapWarning(ask(50, 'brickish')).text, /depends on what the wall is made of/);
+  assert.match(gapWarning(ask(50, 'non_combustible')).text, /does not show that the arrangement is safe/);
+  assert.equal(gapWarning(ask(75, 'combustible')), undefined);
+  assert.equal(gapWarning(ask(100)), undefined);
+  assert.deepEqual(ask(50, 'combustible').kit.lines, ask(50, 'non_combustible').kit.lines);
+  const trimmed = (c) => c.kit.notes.some((n) => /has to be cut to fit/.test(n));
+  assert.deepEqual([50, 75, 99, 100].map((gap) => trimmed(ask(gap))), [true, true, true, false]);
 });

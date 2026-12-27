@@ -20,7 +20,7 @@
       },
       "insulation_mm": {
         "status": "derived",
-        "note": "Half of the outer extra of the system less both walls. The system is described as 25 mm mineral wool: the difference of 1 mm keeps the outer diameter the engine already uses."
+        "note": "Half of the outer extra of the system less both walls: 24 mm, as the material of the system says. A figure of this demo model, not of a product."
       },
       "outer_diameter_mm": {
         "status": "derived",
@@ -61,7 +61,7 @@
         "branch_reach_mm": {
           "value": null,
           "status": "unknown",
-          "note": "How far the branch stands out from the axis. The plan lays the run up to the flue axis, so a 3D view would draw the last pipe entering the body."
+          "note": "How far the branch stands out from the axis is not known. A 3D view may join the run and the body as one shape; that joint is conditional and is not a measured reach."
         }
       }
     },
@@ -91,7 +91,8 @@
         },
         "drain_length_mm": {
           "value": 60,
-          "status": "assumed"
+          "status": "assumed",
+          "note": "Where the liquid goes past the spout is not modelled: no vessel or hose is drawn, and whether one fits above the floor is not checked."
         }
       }
     },
@@ -110,6 +111,14 @@
           "value": 40,
           "status": "assumed",
           "note": "the drain of the cleaning section passes down through the plate"
+        },
+        "arm_section_mm": {
+          "value": 30,
+          "status": "assumed"
+        },
+        "arm_length_mm": {
+          "status": "derived",
+          "note": "from the edge of the plate to the wall"
         }
       }
     },
@@ -131,6 +140,22 @@
         "gap_range_mm": {
           "status": "assumed",
           "from": "catalog"
+        },
+        "band_thickness_mm": {
+          "value": 3,
+          "status": "assumed"
+        },
+        "wall_plate_width_mm": {
+          "value": 60,
+          "status": "assumed"
+        },
+        "wall_plate_height_mm": {
+          "value": 120,
+          "status": "assumed"
+        },
+        "wall_plate_thickness_mm": {
+          "value": 5,
+          "status": "assumed"
         }
       }
     },
@@ -182,7 +207,7 @@
       "params": {
         "side_mm": {
           "status": "derived",
-          "note": "the opening in the slab plus 50 mm (the 50 mm is assumed)"
+          "note": "the opening in the slab plus the rim of the rules on each side"
         },
         "thickness_mm": {
           "value": 1,
@@ -198,8 +223,8 @@
           "note": "outer diameter plus twice the clearance of the system"
         },
         "bar_section_mm": {
-          "value": 25,
-          "status": "assumed"
+          "status": "derived",
+          "note": "the rim of the rules: the frame reaches as far past the opening as the plate does"
         }
       }
     },

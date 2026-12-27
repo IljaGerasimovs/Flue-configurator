@@ -80,7 +80,7 @@ test('every English text has a Russian counterpart, and Russian invents no place
   // rules.json texts
   base.rules.appliances.forEach((a) => ['label', 'short', 'fuel_label'].forEach((k) => need('appliances.' + a.id + '.' + k, a[k], overlays.ru.appliances[a.id][k])));
   [['tasks'], ['locations'], ['connections'], ['priorities']].forEach(([k]) => base.rules[k].forEach((x) => ['label', 'short'].forEach((f) => { if (x[f] !== undefined) need(k + '.' + x.id + '.' + f, x[f], overlays.ru[k][x.id][f]); })));
-  base.rules.rules.forEach((x) => ['label', 'pass', 'fail', 'pass_chosen', 'fail_chosen'].filter((f) => x[f] !== undefined).forEach((f) => need('rules.' + x.id + '.' + f, x[f], overlays.ru.rules[x.id][f])));
+  base.rules.rules.forEach((x) => ['label', 'pass', 'fail', 'pass_chosen', 'fail_chosen', 'fail_unknown', 'fail_noncombustible'].filter((f) => x[f] !== undefined).forEach((f) => need('rules.' + x.id + '.' + f, x[f], overlays.ru.rules[x.id][f])));
   base.rules.notices.forEach((x) => ['label', 'text'].forEach((f) => need('notices.' + x.id + '.' + f, x[f], overlays.ru.notices[x.id][f])));
   Object.keys(base.rules.messages).forEach((k) => need('messages.' + k, base.rules.messages[k], overlays.ru.messages[k]));
   Object.keys(base.rules.fuel_labels).forEach((k) => need('fuel_labels.' + k, base.rules.fuel_labels[k], overlays.ru.fuel_labels[k]));

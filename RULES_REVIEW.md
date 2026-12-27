@@ -55,7 +55,7 @@ Status is shown twice: for the class and diameter values, and for the minimum he
 
 - [ ] **Fluewise Twin 316L** (durability 4/5, looks 3/5)
   - Dry-class system: not for condensing boilers
-  - Needs 25 mm of insulation space per side
+  - Needs 24 mm of insulation space per side
 - [ ] **Fluewise Twin Black** (durability 3/5, looks 5/5)
   - Not soot-fire resistant, so no wood stoves or open fires
   - Lower temperature class
@@ -95,6 +95,7 @@ The wording the user sees. Placeholders in braces are filled in by the engine.
 | [ ] | R11 | Maximum height | rejects | assumption | Maximum heights are estimates, except for the liner (manual: 20 m) | (not shown) | Maximum height is {max_h} mm. You asked for {height} mm. |
 | [ ] | R17 | Floors and height | rejects | design_choice | A modelling limit, not a standard | (not shown) | {floors} floor(s) between the appliance and the roof need at least {need} mm of height; there is {avail} mm. Check the number of floors, the height and the roof. |
 | [ ] | R12 | Catalog coverage | rejects | design_choice | Catalog completeness check | (not shown) | Catalog gap for Ø{diameter} mm. Missing: {missing}. Run the catalog check. |
+| [ ] | R19 | Gap to the wall | warning only | interpreted | The clearance of the system in systems.json. It belongs to the system and is not a general norm. | (not shown) | The gap to the wall is {gap} mm and the wall is combustible. The distance to combustible material taken for this system is {declared} mm. Increase the gap, or protect the wall in a way the maker allows. |
 | [ ] | R13 | Clearance to combustibles (Latvia) | warning only | interpreted | LBN 231-15 point 54 (kW limit and distances). Whether a manufacturer's declaration replaces these distances is not stated in point 54; the exception in point 48 covers a different table. | (not shown) | Declared clearance is {declared} mm. For appliances up to {kw} kW, Latvian rule LBN 231-15 point 54 asks for {reference} mm around {element} ({chimney} mm from a chimney, {pipe} mm from a flue pipe). Ask the manufacturer or the fire service (VUGD) whether the declared clearance applies to this element. |
 | [ ] | R14 | Minimum flue size for solid fuel (Latvia) | warning only | interpreted | LBN 231-15 point 40 | (not shown) | Latvian rule LBN 231-15 point 40 asks for at least Ø{lv_min} mm and 175 cm2 for solid-fuel flues, and has no exception for pellet stoves. This flue is Ø{diameter} mm. Check the stove maker's instructions and ask the fire service (VUGD). |
 | [ ] | R15 | Maximum height (parts) | rejects | assumption | Same estimate as R11, checked on the finished kit | (not shown) | The parts needed reach {achieved} mm, above the maximum of {max_h} mm. Your {height} mm is within the limit, but pipes cannot be cut. |

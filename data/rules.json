@@ -19,6 +19,7 @@
     "max_rise_mm": 2000,
     "max_run_mm": 2000,
     "joint_clear_mm": 100,
+    "opening_rim_mm": 25,
     "facade_wall_mm": 300,
     "elbow45_along_mm": 212,
     "elbow45_across_mm": 88,
@@ -323,6 +324,18 @@
       "source": "Catalog completeness check"
     },
     {
+      "id": "R19",
+      "kind": "wall_clearance",
+      "level": "warn",
+      "label": "Gap to the wall",
+      "pass": "",
+      "fail": "The gap to the wall is {gap} mm and the wall is combustible. The distance to combustible material taken for this system is {declared} mm. Increase the gap, or protect the wall in a way the maker allows.",
+      "fail_unknown": "The gap to the wall is {gap} mm, less than the {declared} mm to combustible material taken for this system. Whether that applies depends on what the wall is made of and how it is built: choose the wall material in the form, or check on site.",
+      "fail_noncombustible": "The gap to the wall is {gap} mm and the wall is given as non-combustible, so the {declared} mm to combustible material was not applied. This does not show that the arrangement is safe: check how the wall is built and whether anything combustible is in it or behind it.",
+      "status": "interpreted",
+      "source": "The clearance of the system in systems.json. It belongs to the system and is not a general norm."
+    },
+    {
       "id": "R13",
       "kind": "lv_clearance",
       "level": "warn",
@@ -375,6 +388,7 @@
   ],
   "params_basis": {
     "joint_clear_mm": "Assumption: no pipe joint within 100 mm of the middle of a floor or roof passage.",
+    "opening_rim_mm": "Assumption: a cover plate and the frame of an opening reach 25 mm past the opening on each side.",
     "bracket_below_roof_mm": "Design choice: the highest wall bracket stays at least 100 mm under the roof covering.",
     "max_free_above_roof_mm": "Design choice: the model accepts up to 3 m of flue above the roof covering, or more where the Latvian ridge rule needs it.",
     "min_storey_mm": "Design choice: each floor between the appliance and the roof takes at least 2 m of height.",
@@ -404,6 +418,7 @@
   },
   "params_status": {
     "joint_clear_mm": "assumption",
+    "opening_rim_mm": "assumption",
     "bracket_below_roof_mm": "design_choice",
     "max_free_above_roof_mm": "design_choice",
     "min_storey_mm": "design_choice",
@@ -474,6 +489,7 @@
     "bracket_roof_note": "At most {spacing} mm between supports, the highest one under the roof: nothing above it can take a bracket",
     "wall_bend_rise_note": "The turn above the appliance is counted as {rise} mm of the height and {bend} mm of the horizontal section (assumption).",
     "wall_bend_note": "Two of the elbows make the bend from the top outlet towards the wall",
+    "plate_trim_note": "At a floor the cover plate and the frame of the opening reach {reach} mm from the casing and the wall is {gap} mm away: their side at the wall has to be cut to fit on site. The catalog has no separate part for this.",
     "through_wall_note": "The horizontal pipe goes through the wall, so it is counted as at least the wall ({wall} mm, assumed), the gap to the casing of the flue ({gap} mm) and half its outer diameter. The fire-safe wall sleeve and its sealing are not in the catalog.",
     "clean_space_note_outside": "Check on site before ordering: the cleaning section and its drain hang below the tee outside, so there has to be room under the pipe that comes through the wall and free space in front of the door. The height of the outlet above the ground is not asked here.",
     "clean_note_outside": "Goes under the tee. Its door is the cleaning access, and the outlet at its bottom, supplied with a plug, lets out condensate and rainwater. Turn the door away from the wall, where it can be reached. Water left in it can freeze. It is below the connection, so it does not count in the flue height.",
