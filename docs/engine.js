@@ -75,6 +75,10 @@
     return byRidge >= cover ? { need: byRidge, rule: rule } : { need: cover, rule: 'roof_rule_cover' };
   }
 
+  function casingRadius(sys, diameter) {
+    return Math.ceil((diameter + (sys.outer_extra_mm || 0)) / 2);
+  }
+
   function createEngine(data) {
     var systems = data.systems.systems;
     var rules = data.rules;
@@ -444,7 +448,7 @@
       // the installation plan: where every part of the list stands
       var layout = planFlue({
         sys: sys, start: start, footAbove: footAbove, belowAxis: belowAxis, fromSide: fromSide, sideTee: sideTee, wallBend: wallBend, inletRise: inletRise, tilt: tilt,
-        runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, facade: o.location === 'outside', elbow: elbow, clean: clean, cap: cap,
+        runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, radius: casingRadius(sys, diameter), facade: o.location === 'outside', elbow: elbow, clean: clean, cap: cap,
         pipes: pipeItems, column: column, offAt: pairs ? offAt : null, crossings: crossings, passes: passes, lines: lines, brackets: bracketAt, roofZ: roofZ, achieved: achieved
       });
       // a joint that no order of these pipes keeps out of the roof or the wall is for the installer to know about
@@ -629,7 +633,7 @@
       } else if (axis > 0) add(null, 0, axis, 0, 0);
       if (p.fromSide) {
         var total = x + (p.runPick ? p.runPick.covered : Math.max(0, p.runMm || 0));
-        if (p.facade) wall = { from_x_mm: total - p.gap - params.facade_wall_mm, to_x_mm: total - p.gap };
+        if (p.facade) wall = { from_x_mm: total - p.radius - p.gap - params.facade_wall_mm, to_x_mm: total - p.radius - p.gap };
         if (p.runPick) {
           var inWall = function (at) { return !!wall && at > wall.from_x_mm && at < wall.to_x_mm; };
           var run = stockOf(p.pipes, p.runPick.counts, p.sys.joint_overlap_mm), start = x;
@@ -951,7 +955,11 @@
       }
       // on the facade the horizontal pipe goes through the wall, so it cannot be shorter than the wall and the gap behind it
       if (inp.location === 'outside') {
-        var through = params.facade_wall_mm + inp.gap_mm;
+        // the gap is measured to the casing of the flue, so its axis stands half the outer diameter further out
+        var through = params.facade_wall_mm + inp.gap_mm + Math.max.apply(null, systems.filter(function (s) { return s.locations.indexOf('outside') >= 0; }).map(function (s) {
+          var fits = s.diameters_mm.filter(function (d) { return d >= (inp.flue_mm || inp.outlet_mm); });
+          return fits.length ? casingRadius(s, Math.min.apply(null, fits)) : 0;
+        }));
         if (inp.run_mm < through) {
           if (!inp.run_assumed) inp.variant_issues.push(msg('run_raised', { value: inp.run_mm, run: through }));
           inp.run_mm = through;

@@ -1045,7 +1045,7 @@ test('facade: the appliance is indoors, so every kit goes through the wall into 
   assert.ok(top.lines.some((l) => l.horizontal), 'a pipe goes through the wall');
   assert.equal(top.rise_mm, 300);
   const back = e.recommend({ ...base, location: 'outside', connection: 'back', run_mm: 0, wall_gap_mm: 800 });
-  assert.equal(back.input.run_mm, 1100, 'the wall and the gap');
+  assert.equal(back.input.run_mm, 1200, 'the wall, the gap and half of the 200 mm casing');
   assert.ok(back.input_issues.some((i) => /cannot reach through the wall/.test(i.message)));
   assert.ok(back.compatible[0].kit.lines.some((l) => l.horizontal));
 });

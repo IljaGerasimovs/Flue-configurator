@@ -99,6 +99,10 @@ test('plan: on the facade the pipe reaches through the wall and its joints stay 
     const w = kit.layout.wall;
     assert.ok(w.from_x_mm >= 0 && w.to_x_mm - w.from_x_mm === data.rules.params.facade_wall_mm, where);
     const run = kit.layout.inline.filter((p) => p.horizontal);
+    const tee = kit.layout.inline.find((p) => p.part_type === 'TEE');
+    const system = data.systems.systems.find((s) => s.id === data.catalog.items.find((i) => i.sku === tee.sku).system_id);
+    const casing = data.catalog.items.find((i) => i.sku === tee.sku).diameter_mm + system.outer_extra_mm;
+    assert.equal(tee.from_x_mm - casing / 2 - w.to_x_mm, res.input.gap_mm, 'the gap is from the wall to the casing: ' + where);
     assert.ok(run.length && run[run.length - 1].to_x_mm >= w.to_x_mm, 'short of the outside face: ' + where);
     const inWall = run.slice(0, -1).filter((p) => p.to_x_mm > w.from_x_mm && p.to_x_mm < w.to_x_mm);
     assert.equal(inWall.length, kit.layout.joints_in_wall.length, where);
