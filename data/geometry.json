@@ -1,0 +1,235 @@
+{
+  "note": "Geometry of the fictional catalog for a future 3D view. No figure here is a manufacturer's dimension. status: assumed (a choice of this project), derived (worked out from other figures), reference (taken from another system's documentation), unknown (not known, value is null).",
+  "statuses": [
+    "assumed",
+    "derived",
+    "reference",
+    "unknown"
+  ],
+  "systems": {
+    "twin-316": {
+      "inner_wall_mm": {
+        "value": 0.5,
+        "status": "assumed",
+        "note": "A usual order of thickness for a thin stainless liner; not checked against any product."
+      },
+      "casing_wall_mm": {
+        "value": 0.5,
+        "status": "assumed",
+        "note": "As the inner wall."
+      },
+      "insulation_mm": {
+        "status": "derived",
+        "note": "Half of the outer extra of the system less both walls. The system is described as 25 mm mineral wool: the difference of 1 mm keeps the outer diameter the engine already uses."
+      },
+      "outer_diameter_mm": {
+        "status": "derived",
+        "note": "inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption. The engine uses the same figure."
+      }
+    }
+  },
+  "profiles": {
+    "PIPE": {
+      "shape": "double wall tube",
+      "params": {
+        "length_mm": {
+          "status": "assumed",
+          "from": "catalog"
+        },
+        "socket_shape": {
+          "value": null,
+          "status": "unknown",
+          "note": "The flare of the socket is not described anywhere; the tube is drawn plain."
+        },
+        "joint_overlap_mm": {
+          "status": "derived",
+          "note": "joint overlap of the system, itself an assumption"
+        }
+      }
+    },
+    "TEE": {
+      "shape": "double wall tee, 90 degrees",
+      "params": {
+        "length_mm": {
+          "status": "assumed",
+          "from": "catalog"
+        },
+        "branch_axis_above_bottom_mm": {
+          "status": "derived",
+          "note": "length times one minus branch_axis_from_top_share"
+        },
+        "branch_reach_mm": {
+          "value": null,
+          "status": "unknown",
+          "note": "How far the branch stands out from the axis. The plan lays the run up to the flue axis, so a 3D view would draw the last pipe entering the body."
+        }
+      }
+    },
+    "CLEAN": {
+      "shape": "double wall tube with a door and a drain",
+      "params": {
+        "length_mm": {
+          "status": "assumed",
+          "from": "catalog"
+        },
+        "door_width_mm": {
+          "value": 130,
+          "status": "assumed"
+        },
+        "door_height_mm": {
+          "value": 160,
+          "status": "assumed"
+        },
+        "door_opening": {
+          "value": null,
+          "status": "unknown",
+          "note": "Hinged or lifted off: not known, so no hinge is modelled."
+        },
+        "drain_diameter_mm": {
+          "value": 25,
+          "status": "assumed"
+        },
+        "drain_length_mm": {
+          "value": 60,
+          "status": "assumed"
+        }
+      }
+    },
+    "BASE": {
+      "shape": "wall console with a plate under the flue",
+      "params": {
+        "plate_side_mm": {
+          "value": 240,
+          "status": "assumed"
+        },
+        "plate_thickness_mm": {
+          "value": 5,
+          "status": "assumed"
+        },
+        "drain_hole_diameter_mm": {
+          "value": 40,
+          "status": "assumed",
+          "note": "the drain of the cleaning section passes down through the plate"
+        }
+      }
+    },
+    "BRACKET": {
+      "shape": "clamp band with an arm to the wall",
+      "params": {
+        "band_height_mm": {
+          "value": 40,
+          "status": "assumed"
+        },
+        "arm_section_mm": {
+          "value": 30,
+          "status": "assumed"
+        },
+        "arm_length_mm": {
+          "status": "derived",
+          "note": "the gap from the casing to the wall"
+        },
+        "gap_range_mm": {
+          "status": "assumed",
+          "from": "catalog"
+        }
+      }
+    },
+    "CAP": {
+      "shape": "rain cap",
+      "params": {
+        "height_mm": {
+          "status": "assumed",
+          "from": "catalog"
+        },
+        "diameter_mm": {
+          "status": "derived",
+          "note": "outer diameter plus 100 mm (the 100 mm is assumed)"
+        }
+      }
+    },
+    "COLLAR": {
+      "shape": "conical rain collar",
+      "params": {
+        "height_mm": {
+          "value": 60,
+          "status": "assumed"
+        },
+        "diameter_mm": {
+          "status": "derived",
+          "note": "outer diameter plus 80 mm (the 80 mm is assumed)"
+        }
+      }
+    },
+    "FLASH": {
+      "shape": "roof flashing: square sheet in the roof plane with a cone",
+      "params": {
+        "sheet_side_mm": {
+          "value": 600,
+          "status": "assumed"
+        },
+        "cone_height_mm": {
+          "value": 150,
+          "status": "assumed"
+        },
+        "pitch_range_deg": {
+          "status": "assumed",
+          "from": "catalog"
+        }
+      }
+    },
+    "PLATE": {
+      "shape": "square cover plate with a round hole",
+      "params": {
+        "side_mm": {
+          "status": "derived",
+          "note": "the opening in the slab plus 50 mm (the 50 mm is assumed)"
+        },
+        "thickness_mm": {
+          "value": 1,
+          "status": "assumed"
+        }
+      }
+    },
+    "JOIST": {
+      "shape": "square frame round the opening",
+      "params": {
+        "inner_side_mm": {
+          "status": "derived",
+          "note": "outer diameter plus twice the clearance of the system"
+        },
+        "bar_section_mm": {
+          "value": 25,
+          "status": "assumed"
+        }
+      }
+    },
+    "START": {
+      "shape": "adapter from the appliance outlet",
+      "params": {}
+    },
+    "ELBOW45": {
+      "shape": "45 degree elbow",
+      "params": {}
+    },
+    "INSPECT": {
+      "shape": "inspection section with a door",
+      "params": {}
+    },
+    "DRAIN": {
+      "shape": "condensate drain",
+      "params": {}
+    },
+    "BRACE": {
+      "shape": "roof brace with struts",
+      "params": {}
+    },
+    "SUPPORT": {
+      "shape": "liner support at the foot",
+      "params": {}
+    },
+    "CLAMP": {
+      "shape": "liner clamp at the top",
+      "params": {}
+    }
+  }
+}
