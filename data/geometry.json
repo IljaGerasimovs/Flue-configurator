@@ -199,6 +199,14 @@
         "pitch_range_deg": {
           "status": "assumed",
           "from": "catalog"
+        },
+        "cone_bottom_diameter_mm": {
+          "status": "derived",
+          "note": "outer diameter plus 120 mm (the 120 mm is assumed)"
+        },
+        "cone_top_diameter_mm": {
+          "status": "derived",
+          "note": "outer diameter plus 16 mm (the 16 mm is assumed)"
         }
       }
     },

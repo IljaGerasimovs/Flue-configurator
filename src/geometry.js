@@ -1,7 +1,13 @@
-'use strict';
 // Turns a kit of the engine into the objects a 3D view would draw: one instance for each part, its profile and the room around it.
 // It works out nothing about the flue: levels and lengths come from kit.layout, and only what hangs on the thickness of a slab or
 // roof (where a plate or a collar sits) is placed here. Only the first case is covered (see environment.json).
+
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.FlueGeometry = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
 
 /** Figures of the tube itself, shared by the parts that the flue gas passes through. */
 function tubeOf(geometry, system, diameter) {
@@ -34,6 +40,8 @@ function profileOf({ geometry, rules, system, item, gap }) {
     joint_overlap_mm: system.joint_overlap_mm,
     branch_axis_above_bottom_mm: item.length_mm * (1 - rules.params.branch_axis_from_top_share),
     diameter_mm: outer + (item.part_type === 'CAP' ? 100 : 80),
+    cone_bottom_diameter_mm: outer + 120,
+    cone_top_diameter_mm: outer + 16,
     side_mm: outer + 2 * system.clearance_mm + 2 * rules.params.opening_rim_mm,
     bar_section_mm: rules.params.opening_rim_mm,
     inner_side_mm: outer + 2 * system.clearance_mm,
@@ -152,4 +160,5 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room };
 }
 
-module.exports = { build };
+return { build };
+});

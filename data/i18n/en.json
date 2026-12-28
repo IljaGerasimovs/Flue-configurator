@@ -249,7 +249,21 @@
     "wall_material": "The wall behind the flue",
     "wall_material_unknown": "I do not know",
     "wall_material_combustible": "Combustible (timber)",
-    "wall_material_non_combustible": "Non-combustible (brick)"
+    "wall_material_non_combustible": "Non-combustible (brick)",
+    "view3d_title": "3D view",
+    "view3d_open": "Show the 3D view",
+    "view3d_close": "Hide the 3D view",
+    "view3d_only": "The 3D view covers one case so far: a straight 150 mm Twin 316 chimney inside a house, connected at the back of the appliance, without offsets.",
+    "view3d_view_all": "Whole chimney",
+    "view3d_view_foot": "The foot",
+    "view3d_view_above": "From above",
+    "view3d_section": "Cut in half",
+    "view3d_building": "Building",
+    "view3d_zone": "Space for cleaning",
+    "view3d_pick": "Click a part to see what it is. Drag to turn, scroll or pinch to zoom, Shift and drag to move.",
+    "view3d_picked": "{part}: line {n} of the parts list, {sku}",
+    "view3d_note": "A schematic: every size is an assumption of this demo, not a manufacturer's. The joint of the tee branch is drawn conditionally, how the door opens is not shown, and nothing is modelled past the drain spout.",
+    "view3d_failed": "The 3D view could not be started in this browser. The drawing above shows the same parts."
   },
   "appliances": {
     "wood_stove": {

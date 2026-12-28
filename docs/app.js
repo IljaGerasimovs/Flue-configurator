@@ -949,6 +949,61 @@
     box.appendChild(h('div', { class: 'drawing-body' }, h('div', null, svg, h('figcaption', null, T(inside ? 'drawing_caption_inside' : 'drawing_caption_outside') + (siteWork ? ' ' + T('drawing_dashed') : ''))), legend));
   }
 
+  // --- 3D view -------------------------------------------------------------
+  // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
+  var view3d = { open: false, viewer: null, stage: null, shown: {}, on: { building: true, zone: true, section: false } };
+  function covers3d(rec, sel) {
+    return !!sel && sel.system.id === 'twin-316' && sel.diameter === 150 && sel.kit.ok && !sel.kit.offset && rec.input.location === 'inside' && rec.input.connection === 'back';
+  }
+  function loadThree(done, failed) {
+    if (window.THREE) { done(); return; }
+    var s = h('script', { src: 'vendor/three.min.js' });
+    s.addEventListener('load', done);
+    s.addEventListener('error', function () { s.remove(); failed(); });
+    document.head.appendChild(s);
+  }
+  function renderView3d(rec, sel) {
+    var box = $('#view3d');
+    box.hidden = !sel;
+    box.textContent = '';
+    if (!sel) return;
+    box.appendChild(h('h2', { class: 'drawing-title' }, T('view3d_title')));
+    if (!covers3d(rec, sel)) { box.appendChild(h('p', { class: 'hint' }, T('view3d_only'))); return; }
+    var toggle = h('button', { type: 'button', class: 'btn', 'aria-expanded': view3d.open ? 'true' : 'false' }, T(view3d.open ? 'view3d_close' : 'view3d_open'));
+    toggle.addEventListener('click', function () { view3d.open = !view3d.open; renderView3d(rec, sel); });
+    box.appendChild(toggle);
+    if (!view3d.open) return;
+
+    var status = h('p', { class: 'view3d-picked', 'aria-live': 'polite' }, T('view3d_pick'));
+    var button = function (label, act) { var b = h('button', { type: 'button', class: 'btn' }, label); b.addEventListener('click', act); return b; };
+    var check = function (name) {
+      var input = h('input', { type: 'checkbox', checked: view3d.on[name] });
+      input.addEventListener('change', function () { view3d.on[name] = input.checked; if (view3d.viewer) view3d.viewer.set(name, input.checked); });
+      return h('label', null, input, ' ', T('view3d_' + name));
+    };
+    var bar = h('div', { class: 'view3d-bar' }, ['all', 'foot', 'above'].map(function (n) { return button(T('view3d_view_' + n), function () { if (view3d.viewer) view3d.viewer.view(n); }); }),
+      check('section'), check('building'), check('zone'));
+    if (!view3d.stage) view3d.stage = h('div', { class: 'view3d-stage' });
+    box.appendChild(bar);
+    box.appendChild(view3d.stage);
+    box.appendChild(status);
+    box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
+
+    var fail = function () { status.textContent = T('view3d_failed'); };
+    view3d.pickText = function (part) {
+      status.textContent = part ? T('view3d_picked', { part: partTitle(part.part_type, sel.system), n: part.bom_line, sku: part.sku }) : T('view3d_pick');
+    };
+    loadThree(function () {
+      try {
+        var model = window.FlueGeometry.build({ candidate: sel, input: rec.input, rules: D.rules, catalog: state.catalog === 'dirty' ? D.catalogDirty : D.catalog, geometry: D.geometry, environment: D.environment });
+        if (!view3d.viewer) view3d.viewer = window.FlueView3D.mount(window.THREE, view3d.stage, function (part) { view3d.pickText(part); });
+        view3d.viewer.show(model, !!view3d.shown.once);
+        view3d.shown.once = true;
+        Object.keys(view3d.on).forEach(function (n) { view3d.viewer.set(n, view3d.on[n]); });
+      } catch (e) { fail(); if (window.console) window.console.error(e); }
+    }, fail);
+  }
+
   // --- results --------------------------------------------------------------
   function csvCell(v) { var t = String(v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
   function download(name, text, type) {
@@ -1136,6 +1191,7 @@
     var sel = rec.compatible.filter(function (c) { return c.system.id === state.selected; })[0] || null;
     renderResults(rec);
     renderDrawing(rec, sel);
+    renderView3d(rec, sel);
   }
 
   function renderAll() {
