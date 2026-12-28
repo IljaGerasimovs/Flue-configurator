@@ -9,6 +9,7 @@
   "systems": [
     {
       "id": "twin-316",
+      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection; applying that direction to the insulated system is this project's assumption." },
       "standard": "EN 1856-1",
       "element": "chimney",
       "draw": "double_wall",
@@ -17,7 +18,7 @@
       "family": "Insulated twin-wall stainless steel",
       "designation": "T600 N1 D V3 L50050 G75",
       "finish": "Brushed steel",
-      "material": "AISI 316L inner / AISI 304 outer, 25 mm mineral wool",
+      "material": "AISI 316L inner / AISI 304 outer, 24 mm mineral wool",
       "tasks": ["new_build"],
       "locations": ["inside", "outside"],
       "fuels": ["solid", "gas", "oil"],
@@ -45,10 +46,11 @@
       "pipe_label": "Insulated pipe",
       "assumptions": ["max_height_mm", "joint_overlap_mm", "outer_extra_mm"],
       "interpreted": ["clearance_mm", "bracket_spacing_mm"],
-      "cons": ["Dry-class system: not for condensing boilers", "Needs 25 mm of insulation space per side"]
+      "cons": ["Dry-class system: not for condensing boilers", "Needs 24 mm of insulation space per side"]
     },
     {
       "id": "twin-black",
+      "run_slope": { "mm_per_m": 20, "rises_towards": "flue", "figure": "sourced", "direction": "assumption", "basis": "The maker's manual for insulated chimneys sets 20 mm per 1000 mm at least and does not say which end is higher. Its manual for single-wall chimneys says the tee connection must not be lower than the appliance connection; applying that direction to the insulated system is this project's assumption." },
       "standard": "EN 1856-1",
       "element": "chimney",
       "draw": "double_wall",
@@ -57,7 +59,7 @@
       "family": "Insulated twin-wall, matte black finish",
       "designation": "T450 N1 D V3 L50050 O75",
       "finish": "Matte black powder coat",
-      "material": "AISI 316L inner / coated steel outer, 25 mm mineral wool",
+      "material": "AISI 316L inner / coated steel outer, 24 mm mineral wool",
       "tasks": ["new_build"],
       "locations": ["inside", "outside"],
       "fuels": ["solid", "gas"],
@@ -228,7 +230,7 @@
       "diameters_mm": [160, 180, 200],
       "outer_extra_mm": 100,
       "max_height_mm": 12000,
-      "max_offset_pairs": 2,
+      "max_offset_pairs": 0,
       "pipe_lengths_mm": [500, 250],
       "joint_overlap_mm": 0,
       "bracket_spacing_mm": null,

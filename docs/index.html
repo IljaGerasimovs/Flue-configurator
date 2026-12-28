@@ -38,7 +38,10 @@
       <div class="view-config">
         <form id="form" class="panel form" autocomplete="off"></form>
         <div class="results" id="results" aria-live="polite"></div>
-        <figure class="panel drawing" id="drawing"></figure>
+        <div class="side">
+          <section class="panel view3d" id="view3d" hidden></section>
+          <figure class="panel drawing" id="drawing"></figure>
+        </div>
       </div>
       <details class="panel glossary" id="glossary"></details>
     </section>
@@ -52,6 +55,8 @@
   <script src="localize.js"></script>
   <script src="engine.js"></script>
   <script src="validate.js"></script>
+  <script src="geometry.js"></script>
+  <script src="view3d.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

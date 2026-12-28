@@ -1,0 +1,72 @@
+{
+  "note": "The room around the first 3D case: a straight insulated chimney inside a house, back outlet. Axes, in mm: x from the appliance outlet towards the flue, z up from the appliance outlet axis, y level and across, right-handed (y is z times x), positive towards the side the chimney is serviced from.",
+  "floor_below_outlet_mm": {
+    "status": "assumed",
+    "note": "min_outlet_axis_above_floor_mm of the rules"
+  },
+  "wall_gap_mm": {
+    "status": "assumed",
+    "note": "from the casing to the wall, as the form defines it; the person can give it"
+  },
+  "wall_thickness_mm": {
+    "value": 300,
+    "status": "assumed"
+  },
+  "slab_thickness_mm": {
+    "status": "derived",
+    "note": "twice joint_clear_mm of the rules: the engine keeps joints that far from the middle of a passage"
+  },
+  "roof_thickness_mm": {
+    "status": "derived",
+    "note": "as the slab, measured vertically"
+  },
+  "roof_pitch_deg": {
+    "status": "assumed",
+    "note": "the default of the rules unless given"
+  },
+  "roof_falls_towards": {
+    "value": "wall",
+    "status": "assumed",
+    "note": "as the 2D drawing shows it"
+  },
+  "appliance_depth_mm": {
+    "value": 450,
+    "status": "assumed"
+  },
+  "appliance_width_mm": {
+    "value": 500,
+    "status": "assumed"
+  },
+  "appliance_top_above_outlet_mm": {
+    "value": 150,
+    "status": "assumed"
+  },
+  "door_faces": {
+    "value": [
+      0,
+      1,
+      0
+    ],
+    "status": "assumed",
+    "note": "towards the room: the wall is behind the flue and the appliance beside it"
+  },
+  "service_zone_depth_mm": {
+    "value": 500,
+    "status": "assumed",
+    "note": "free space in front of the door; not a norm"
+  },
+  "service_zone_width_mm": {
+    "value": 400,
+    "status": "assumed"
+  },
+  "display": {
+    "status": "assumed",
+    "note": "Display only: where a 3D view cuts off the wall, floor, slab and roof. No check or part list uses these.",
+    "value": {
+      "behind_appliance_mm": 500,
+      "each_side_mm": 1200,
+      "roof_past_wall_mm": 300,
+      "floor_thickness_mm": 100
+    }
+  }
+}

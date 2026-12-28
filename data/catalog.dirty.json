@@ -6129,21 +6129,8 @@
    "range_max": 50
   },
   {
-   "sku": "CR-ELBOW45-160",
-   "ean": "2000000004532",
-   "system_id": "ceramic",
-   "part_type": "ELBOW45",
-   "name": "45° elbow Ø160",
-   "diameter_mm": 160,
-   "length_mm": null,
-   "material": "Ceramic inner liner",
-   "max_temp_c": 600,
-   "weight_kg": 7.84,
-   "price_eur": 129.9
-  },
-  {
    "sku": "CR-INSPECT-160",
-   "ean": "2000000004549",
+   "ean": "2000000004532",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø160",
@@ -6156,7 +6143,7 @@
   },
   {
    "sku": "CR-START-180",
-   "ean": "2000000004556",
+   "ean": "2000000004549",
    "system_id": "ceramic",
    "part_type": "START",
    "name": "Base element with cleanout door, drain and plug Ø180",
@@ -6169,7 +6156,7 @@
   },
   {
    "sku": "CR-PIPE-180-500",
-   "ean": "2000000004563",
+   "ean": "2000000004556",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø180 × 500 mm",
@@ -6182,7 +6169,7 @@
   },
   {
    "sku": "CR-PIPE-180-250",
-   "ean": "2000000004570",
+   "ean": "2000000004563",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø180 × 250 mm",
@@ -6195,7 +6182,7 @@
   },
   {
    "sku": "CR-BASE-180",
-   "ean": "2000000004587",
+   "ean": "2000000004570",
    "system_id": "ceramic",
    "part_type": "BASE",
    "name": "Foundation plate Ø180",
@@ -6208,7 +6195,7 @@
   },
   {
    "sku": "CR-CAP-180",
-   "ean": "2000000004594",
+   "ean": "2000000004587",
    "system_id": "ceramic",
    "part_type": "CAP",
    "name": "Rain cap Ø180",
@@ -6221,7 +6208,7 @@
   },
   {
    "sku": "CR-FLASH-180-P0",
-   "ean": "2000000004600",
+   "ean": "2000000004594",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 0–5°",
@@ -6236,7 +6223,7 @@
   },
   {
    "sku": "CR-FLASH-180-P5",
-   "ean": "2000000004617",
+   "ean": "2000000004600",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 5–20°",
@@ -6251,7 +6238,7 @@
   },
   {
    "sku": "CR-FLASH-180-P20",
-   "ean": "2000000004624",
+   "ean": "2000000004617",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 20–35°",
@@ -6266,7 +6253,7 @@
   },
   {
    "sku": "CR-FLASH-180-P35",
-   "ean": "2000000004631",
+   "ean": "2000000004624",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø180, roof 35–50°",
@@ -6280,21 +6267,8 @@
    "range_max": 50
   },
   {
-   "sku": "CR-ELBOW45-180",
-   "ean": "2000000004648",
-   "system_id": "ceramic",
-   "part_type": "ELBOW45",
-   "name": "45° elbow Ø180",
-   "diameter_mm": 180,
-   "length_mm": null,
-   "material": "Ceramic inner liner",
-   "max_temp_c": 600,
-   "weight_kg": 8.82,
-   "price_eur": 150.5
-  },
-  {
    "sku": "CR-INSPECT-180",
-   "ean": "2000000004655",
+   "ean": "2000000004631",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø180",
@@ -6307,7 +6281,7 @@
   },
   {
    "sku": "CR-START-200",
-   "ean": "2000000004662",
+   "ean": "2000000004648",
    "system_id": "ceramic",
    "part_type": "START",
    "name": "Base element with cleanout door, drain and plug Ø200",
@@ -6320,7 +6294,7 @@
   },
   {
    "sku": "CR-PIPE-200-500",
-   "ean": "2000000004679",
+   "ean": "2000000004655",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø200 × 500 mm",
@@ -6333,7 +6307,7 @@
   },
   {
    "sku": "CR-PIPE-200-250",
-   "ean": "2000000004686",
+   "ean": "2000000004662",
    "system_id": "ceramic",
    "part_type": "PIPE",
    "name": "Ceramic element Ø200 × 250 mm",
@@ -6346,7 +6320,7 @@
   },
   {
    "sku": "CR-BASE-200",
-   "ean": "2000000004693",
+   "ean": "2000000004679",
    "system_id": "ceramic",
    "part_type": "BASE",
    "name": "Foundation plate Ø200",
@@ -6359,7 +6333,7 @@
   },
   {
    "sku": "CR-CAP-200",
-   "ean": "2000000004709",
+   "ean": "2000000004686",
    "system_id": "ceramic",
    "part_type": "CAP",
    "name": "Rain cap Ø200",
@@ -6372,7 +6346,7 @@
   },
   {
    "sku": "CR-FLASH-200-P0",
-   "ean": "2000000004716",
+   "ean": "2000000004693",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 0–5°",
@@ -6387,7 +6361,7 @@
   },
   {
    "sku": "CR-FLASH-200-P5",
-   "ean": "2000000004723",
+   "ean": "2000000004709",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 5–20°",
@@ -6402,7 +6376,7 @@
   },
   {
    "sku": "CR-FLASH-200-P20",
-   "ean": "2000000004730",
+   "ean": "2000000004716",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 20–35°",
@@ -6417,7 +6391,7 @@
   },
   {
    "sku": "CR-FLASH-200-P35",
-   "ean": "2000000004747",
+   "ean": "2000000004723",
    "system_id": "ceramic",
    "part_type": "FLASH",
    "name": "Roof flashing Ø200, roof 35–50°",
@@ -6431,21 +6405,8 @@
    "range_max": 50
   },
   {
-   "sku": "CR-ELBOW45-200",
-   "ean": "2000000004754",
-   "system_id": "ceramic",
-   "part_type": "ELBOW45",
-   "name": "45° elbow Ø200",
-   "diameter_mm": 200,
-   "length_mm": null,
-   "material": "Ceramic inner liner",
-   "max_temp_c": 600,
-   "weight_kg": 9.8,
-   "price_eur": 171.7
-  },
-  {
    "sku": "CR-INSPECT-200",
-   "ean": "2000000004761",
+   "ean": "2000000004730",
    "system_id": "ceramic",
    "part_type": "INSPECT",
    "name": "Inspection tee with cap Ø200",

@@ -1,0 +1,149 @@
+'use strict';
+// The scene itself is measured: where each part really ends up once three.js has placed it. No browser is needed for that.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const THREE = require('../docs/vendor/three.min.js');
+const { buildScene } = require('../docs/view3d.js');
+const { createEngine } = require('../src/engine.js');
+const { build, covers } = require('../src/geometry.js');
+const data = (f) => require('../data/' + f);
+const [systems, rules, catalog, geometry, environment] = ['systems.json', 'rules.json', 'catalog.json', 'geometry.json', 'environment.json'].map(data);
+
+const engine = createEngine({ systems, rules, catalog });
+const asked = { appliance: 'wood_stove', outlet_mm: 150, task: 'new_build', location: 'inside', connection: 'back', height_mm: 5000, offset_pairs: 0, priority: 'budget', run_mm: 500 };
+function scene(patch) {
+  const r = engine.recommend({ ...asked, ...patch });
+  const model = build({ candidate: r.compatible.find((c) => c.system.id === 'twin-316'), input: r.input, rules, catalog, geometry, environment });
+  const built = buildScene(THREE, model);
+  built.root.updateMatrixWorld(true);
+  const boxes = built.parts.children.map((g) => ({ ...g.userData, box: new THREE.Box3().setFromObject(g, true) }));
+  return { model, built, boxes };
+}
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`);
+const cases = [{}, { wall_gap_mm: 50 }, { wall_gap_mm: 400, height_mm: 7000, run_mm: 2000 }, { wall_gap_mm: 800, height_mm: 2000, roof_pitch_deg: 60 }];
+
+test('3D: one drawn object for each part of the list, under its own instance_id', () => {
+  for (const patch of cases) {
+    const { model, boxes } = scene(patch);
+    assert.deepEqual(boxes.map((b) => b.instance_id), model.instances.map((i) => i.instance_id));
+    boxes.forEach((b) => assert.ok(!b.not_drawn && !b.box.isEmpty(), b.instance_id));
+  }
+});
+
+test('3D: pipes, tee and cleaning section stand where the plan puts them, 200 mm across', () => {
+  for (const patch of cases) {
+    const { model, boxes } = scene(patch);
+    model.instances.forEach((i, n) => {
+      if (!['PIPE', 'TEE'].includes(i.part_type)) return;
+      const b = boxes[n].box, level = i.from[0] === i.to[0];
+      if (level) {
+        near(b.min.z, i.from[2], 1, i.instance_id + ' bottom');
+        near(b.max.z, i.to[2], 1, i.instance_id + ' top');
+        near(b.max.x - b.min.x, 203, 2, i.instance_id + ' width');
+      } else {
+        near(b.min.x, i.from[0], 4, i.instance_id + ' start');
+        near(b.max.x, i.to[0], 4, i.instance_id + ' end');
+      }
+    });
+  }
+});
+
+test('3D: the door and the free space are on the room side, the drain hangs below', () => {
+  const { model, built, boxes } = scene({});
+  const clean = boxes.find((b) => b.part_type === 'CLEAN'), i = model.instances.find((x) => x.part_type === 'CLEAN');
+  near(clean.box.max.y, 103, 1, 'the door stands proud of the casing towards the room');
+  near(clean.box.min.y, -101.5, 1, 'and nothing sticks out at the back');
+  near(clean.box.min.z, i.from[2] - 60, 1, 'drain');
+  assert.ok(new THREE.Box3().setFromObject(built.zone).min.y >= 99);
+});
+
+test('3D: nothing fixed to the building goes into the wall, and the bracket arms reach it', () => {
+  for (const patch of cases) {
+    const { model, boxes } = scene(patch);
+    const face = model.room.wall.face_x_mm;
+    model.instances.forEach((i, n) => {
+      const b = boxes[n].box;
+      if (['PLATE', 'JOIST'].includes(i.part_type) && i.tilt_deg === undefined) assert.ok(b.max.x <= face + 0.5, i.instance_id);
+      if (i.part_type === 'BASE' || (i.part_type === 'BRACKET' && i.fixed_to === 'wall')) near(b.max.x, face, 0.5, i.instance_id);
+      if (i.part_type === 'BRACKET' && i.fixed_to !== 'wall') assert.ok(b.max.x < face, i.instance_id);
+    });
+  }
+});
+
+test('3D: the whole group is turned so that height is up and the room is in front', () => {
+  const { built } = scene({});
+  built.root.rotation.x = -Math.PI / 2;
+  built.root.scale.setScalar(0.001);
+  built.root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(built.parts, true);
+  assert.ok(b.max.y > 4.9 && b.max.y < 6, 'the cap is about 5 m up');
+  const door = new THREE.Box3().setFromObject(built.zone);
+  assert.ok(door.max.z < 0, 'the room side is towards -z');
+});
+
+test('3D: the branch and the body of the tee open into each other', () => {
+  const { model, built } = scene({});
+  const F = model.room.flue_axis_x_mm, tee = model.instances.findIndex((i) => i.part_type === 'TEE');
+  const run = model.instances.findIndex((i) => i.part_type === 'PIPE' && i.from[0] !== i.to[0] && i.to[0] === F);
+  const middles = (mesh) => {
+    mesh.updateMatrix();
+    const at = mesh.geometry.getAttribute('position'), index = mesh.geometry.getIndex().array, out = [];
+    for (let n = 0; n < index.length; n += 3) {
+      const m = new THREE.Vector3();
+      for (let k = 0; k < 3; k++) m.add(new THREE.Vector3().fromBufferAttribute(at, index[n + k]));
+      out.push(m.divideScalar(3).applyMatrix4(mesh.matrix));
+    }
+    return out;
+  };
+  const channel = 2;   // casing, insulation, channel
+  assert.ok(middles(built.parts.children[run].children[channel]).every((q) => Math.hypot(q.x - F, q.y) >= 74), 'the run does not reach into the channel');
+  const body = middles(built.parts.children[tee].children[channel]);
+  assert.ok(body.every((q) => !(q.x < F && Math.hypot(q.y, q.z - model.instances[tee].branch.at[2]) < 74)), 'there is an opening');
+  assert.ok(body.length > 1000, 'and the rest of the body is there');
+});
+
+// Every part type has to be drawn in every request the view is offered for, not only in the few picked above
+test('3D: over heights, roofs, floors and gaps every line of the list is drawn, and a roof brace stands on the roof', () => {
+  const roofs = [null, { kind: 'flat', surface_height_mm: 2500 }, { kind: 'pitched', surface_height_mm: 3500, ridge_height_mm: 5000, ridge_distance_mm: 2000 }];
+  const seen = new Set();
+  for (const appliance of ['wood_stove', 'gas_boiler', 'oil_boiler']) for (const height_mm of [2000, 5000, 9000]) for (const roof of roofs)
+    for (const roof_pitch_deg of [0, 25, 60]) for (const floors of [0, 3]) for (const wall_gap_mm of [50, 800]) {
+      const r = engine.recommend({ ...asked, appliance, height_mm, roof, roof_pitch_deg, floors, wall_gap_mm });
+      const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
+      if (!candidate || !covers(candidate, r.input)) continue;
+      const where = JSON.stringify({ appliance, height_mm, roof, roof_pitch_deg, floors, wall_gap_mm });
+      const model = build({ candidate, input: r.input, rules, catalog, geometry, environment });
+      const built = buildScene(THREE, model);
+      built.root.updateMatrixWorld(true);
+      candidate.kit.lines.forEach((l, n) => assert.equal(built.parts.children.filter((g) => g.userData.bom_line === n + 1).length, l.qty, `${l.sku}: ${where}`));
+      built.parts.children.forEach((g, n) => {
+        const i = model.instances[n];
+        seen.add(i.part_type);
+        assert.ok(!g.userData.not_drawn && g.children.length, `${i.instance_id} is not drawn: ${where}`);
+        const box = new THREE.Box3().setFromObject(g, true);
+        assert.ok(box.min.z >= model.room.floor_z_mm - 0.5, `${i.instance_id} below the floor: ${where}`);
+        if (i.part_type !== 'BRACE') return;
+        const roofTop = (x) => model.room.roof.mid_z_at_axis_mm + model.room.roof.dz_per_dx * (x - model.room.flue_axis_x_mm) + model.room.roof.vertical_thickness_mm / 2;
+        for (const [x, y, z] of i.feet) {
+          near(z, roofTop(x), 0.5, 'a foot of the brace on the roof: ' + where);
+          assert.ok(z < i.from[2], 'the strut goes down: ' + where);
+          assert.ok(Math.max(Math.abs(x - model.room.flue_axis_x_mm), Math.abs(y)) > model.room.roof.opening_side_mm / 2, 'and lands outside the opening: ' + where);
+        }
+      });
+    }
+  assert.ok(seen.has('BRACE') && seen.has('BRACKET') && seen.has('PLATE'), [...seen].join());
+});
+
+test('3D: offered only for a 150 mm outlet, and a narrower one is told about the transition that is not listed', () => {
+  for (const outlet_mm of [130, 150]) {
+    const r = engine.recommend({ ...asked, outlet_mm, flue_mm: 150 });
+    const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
+    assert.equal(candidate.diameter, 150);
+    assert.equal(covers(candidate, r.input), outlet_mm === 150);
+    assert.equal(candidate.kit.notes.some((n) => /transition from 130 to 150 mm/.test(n)), outlet_mm === 130);
+    if (outlet_mm === 130) assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /150 mm back outlet/);
+  }
+  // every system says it, not only the one with a 3D view
+  const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
+  for (const c of r.compatible) assert.equal(c.kit.notes.some((n) => /transition from 130/.test(n)), c.diameter > 130, c.system.id);
+});

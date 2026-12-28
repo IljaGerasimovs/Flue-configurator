@@ -29,6 +29,7 @@ function randomInput(r) {
     height_mm: between(r, 1000, 20000),
     shaft_mm: between(r, 100, 400),
     offset_pairs: between(r, 0, 3),
+    offset_mm: r() < 0.5 ? null : (r() < 0.9 ? between(r, 200, 600) : pick(r, [10, 5000, 'far'])),
     priority: pick(r, R.priorities).id,
     roof: randomRoof(r),
     roof_pitch_deg: r() < 0.5 ? null : (r() < 0.9 ? between(r, 0, 520) / 10 : pick(r, [-5, 95, 'steep'])),
@@ -117,7 +118,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
         const p = kit.support.positions_mm;
         assert.equal(p.length, brackets, 'one position per bracket: ' + where);
         for (let k = 1; k < p.length; k++) assert.ok(p[k] > p[k - 1] && p[k] - p[k - 1] <= kit.support.spacing_mm, 'bracket spacing: ' + where);
-        if (p.length) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
+        // below the roof: either the last bracket is close to the top, or it is the last place under the roof covering
+        if (p.length && !kit.support.under_roof) assert.ok(kit.achieved_mm - p[p.length - 1] <= kit.support.top_unsupported_mm, 'free height at the top: ' + where);
+        if (res.input.roof) p.forEach((q) => assert.ok(q <= res.input.roof.surface_height_mm - 100, 'no bracket above the roof: ' + where));
       } else {
         assert.equal(brackets, 0, 'no support plan, no brackets: ' + where);
       }
@@ -135,7 +138,9 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // a part with variants is the one whose range holds the roof pitch or the gap to the wall
       const inRange = (l, v) => l.variant.min <= v && (v < l.variant.max || v === l.variant.max);
       kit.lines.filter((l) => l.part_type === 'FLASH').forEach((l) => assert.ok(inRange(l, res.input.pitch_deg), `flashing ${JSON.stringify(l.variant)} holds the pitch ${res.input.pitch_deg}: ` + where));
-      kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(inRange(l, res.input.gap_mm), 'bracket holds the gap: ' + where));
+      // above an offset the flue stands further from the wall by the shift
+      const gaps = [res.input.gap_mm].concat(kit.offset ? [res.input.gap_mm + kit.offset.shift_mm] : []);
+      kit.lines.filter((l) => l.part_type === 'BRACKET').forEach((l) => assert.ok(gaps.some((g) => inRange(l, g)), 'bracket holds the gap: ' + where));
       kit.lines.filter((l) => l.part_type !== 'FLASH' && l.part_type !== 'BRACKET').forEach((l) => assert.equal(l.variant, undefined, 'only flashings and brackets have variants: ' + where));
 
       // a single-wall pipe in an existing masonry chimney is carried by the masonry: no brackets, plates, supports, collar, brace or flashing
@@ -148,7 +153,7 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       assert.equal(hasBrace, mustBrace, 'roof brace: ' + where);
 
       // an outlet at the back or side is joined by exactly one tee, and for solid fuel that tee is the cleaning access
-      const joined = res.input.connection === 'back' && sys.side_tee;
+      const joined = (res.input.connection === 'back' || res.input.location === 'outside') && sys.side_tee;
       const solidFuel = R.appliances.find((x) => x.id === res.input.appliance).fuel === 'solid';
       const nOf = (t) => kit.lines.filter((l) => l.part_type === t).reduce((n, l) => n + l.qty, 0);
       // the tee takes the place of the appliance adapter: one foot piece
@@ -160,17 +165,29 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       // a straight flue has a condensate collector and a door above it, unless the start piece has its own
       const inLine = !joined && !sys.start_has_hatch;
       assert.equal(nOf('DRAIN'), inLine ? 1 : 0, 'condensate collector: ' + where);
-      if (!joined) assert.equal(nOf('INSPECT'), inLine || res.input.offset_pairs > 0 ? 1 : 0, 'cleaning door: ' + where);
+      if (!joined) assert.equal(nOf('INSPECT'), (inLine ? 1 : 0) + (res.input.offset_pairs > 0 ? 1 : 0), 'cleaning door, and one more above an offset: ' + where);
       // the height reached counts every part with a height, the collector and the inspection tee too
-      const heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT', 'DRAIN'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
-        + kit.lines.filter((l) => !l.horizontal && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      let heightOf = kit.lines.filter((l) => !l.horizontal && ['START', 'TEE', 'CAP', 'INSPECT', 'DRAIN'].includes(l.part_type)).reduce((n, l) => n + l.qty * l.length_mm, 0)
+        + kit.lines.filter((l) => !l.horizontal && !l.slanted && l.part_type === 'PIPE').reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      // an offset rises by its two elbows and by its slanted pipes, which stand at 45°
+      if (res.input.offset_pairs) {
+        const slanted = kit.lines.filter((l) => l.slanted).reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0) / res.input.offset_pairs;
+        heightOf += res.input.offset_pairs * (2 * R.params.elbow45_along_mm + Math.round(slanted * Math.SQRT1_2));
+      }
       // from the back or side the height starts at the axis of the branch, half way up the foot piece
       const footLen = kit.lines.find((l) => l.part_type === 'START' || l.part_type === 'TEE').length_mm;
-      assert.equal(kit.below_axis_mm, res.input.connection === 'back' || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
-      assert.equal(kit.rise_mm, res.input.connection === 'top' && c.system.id === 'ceramic' ? res.input.rise_mm : 0, 'rise to a side inlet: ' + where);
-      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm, 'achieved height adds up from the parts: ' + where);
+      const facade = res.input.location === 'outside';
+      assert.equal(kit.below_axis_mm, res.input.connection === 'back' || facade || c.system.id === 'ceramic' ? footLen / 2 : 0, 'below the axis: ' + where);
+      assert.equal(kit.rise_mm, res.input.connection !== 'top' ? 0 : c.system.id === 'ceramic' ? res.input.rise_mm : facade ? 300 : 0, 'rise to a side inlet: ' + where);
+      // on the facade the horizontal pipe reaches through the wall
+      if (facade) assert.ok(res.input.run_mm >= 300 + res.input.gap_mm, 'run through the wall: ' + where);
+      // where the system has a slope rule, the straight run rises to the tee: 20 mm per metre of the pipe laid
+      const laid = kit.lines.filter((l) => l.horizontal).reduce((n, l) => n + l.qty * (l.length_mm - sys.joint_overlap_mm), 0);
+      const slope = c.system.id === 'twin-316' || c.system.id === 'twin-black' ? Math.ceil(laid * 20 / 1000) : 0;
+      assert.equal(kit.slope_mm, slope, 'slope of the run: ' + where);
+      assert.equal(kit.achieved_mm, heightOf - kit.below_axis_mm + kit.rise_mm + slope, 'achieved height adds up from the parts: ' + where);
       // a SKU appears once per section: the same pipe in the vertical and the horizontal part is told apart, never a silent duplicate
-      const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : ''));
+      const keys = kit.lines.map((l) => l.sku + (l.horizontal ? '|horizontal' : l.slanted ? '|slanted' : ''));
       assert.equal(new Set(keys).size, keys.length, 'one line per SKU and section: ' + where);
       // the horizontal pipe exists only with a joined back outlet, is at least the run, and is outside the height
       const horiz = kit.lines.filter((l) => l.horizontal);
@@ -187,7 +204,10 @@ test(`${N} generated requests: the invariants hold for every kit`, () => {
       if (inMasonry) {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [0, 0, 0], 'existing chimney, no crossings: ' + where);
       } else if (sys.crossings && res.input.location === 'inside') {
-        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [res.input.floors, res.input.floors + 1, 1], 'inside crossings: ' + where);
+        // a flue too short to reach a ceiling counts none, unless the person gave the number
+        const roofAt = res.input.roof ? res.input.roof.surface_height_mm : kit.achieved_mm - Math.min(1000, Math.round(0.32 * kit.achieved_mm));
+        const floors = res.input.floors_assumed && roofAt < 2000 ? 0 : res.input.floors;
+        assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [floors, floors + 1, 1], 'inside crossings: ' + where);
       } else if (sys.crossings) {
         assert.deepEqual([qty('PLATE'), qty('JOIST'), qty('COLLAR')], [1, 0, 0], 'outside crossings: ' + where);
       } else {
