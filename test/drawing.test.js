@@ -34,7 +34,7 @@ function loadPage() {
   const context = { document, navigator: { language: 'en' }, FLUE_TEST: hook, location: { search: '' }, innerWidth: 1200, scrollTo() {}, console };
   context.window = context;
   vm.createContext(context);
-  for (const file of ['data.js', 'localize.js', 'engine.js', 'validate.js', 'app.js']) {
+  for (const file of ['data.js', 'localize.js', 'engine.js', 'validate.js', 'geometry.js', 'app.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'docs', file), 'utf8'), context, { filename: file });
   }
   return { page: Object.assign(context.FLUE_TEST.page, { yAt: (mm) => hook.yAt(mm) }), box: get('#drawing') };

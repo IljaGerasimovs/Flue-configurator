@@ -123,6 +123,13 @@
           box(g, F + outer, wallX - tp, -a, a, z - a, z + a, material(COLOR.metal));
           box(g, wallX - tp, wallX, -w, w, z - ph, z + ph, material(COLOR.metal));
         }
+      } else if (i.part_type === 'BRACE') {
+        var band = v('band_height_mm'), r = OD / 2 + v('band_thickness_mm');
+        rod(g, [F, 0, z - band / 2], [F, 0, z + band / 2], r, r, material(COLOR.metal), true);
+        i.feet.forEach(function (foot) {
+          var far = Math.hypot(foot[0] - F, foot[1]);
+          rod(g, [F + (foot[0] - F) / far * r, foot[1] / far * r, z], foot, v('strut_diameter_mm') / 2, v('strut_diameter_mm') / 2, material(COLOR.metal));
+        });
       } else if (i.part_type === 'PLATE') {
         var half = v('side_mm') / 2;
         sheet(g, F - half, i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : F + half, half, F, OD / 2 + 0.5, OD / 2 + 0.5, z, v('thickness_mm'), material(COLOR.metal));

@@ -56,12 +56,17 @@ function profileOf({ geometry, rules, system, item, gap }) {
   return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, shape: base.shape, params };
 }
 
+/** The one case a 3D view is offered for. The page and build() both ask here. */
+function covers(candidate, input) {
+  const { kit, system, diameter } = candidate;
+  return system.id === 'twin-316' && diameter === 150 && input.outlet_mm === 150 && !!kit.ok && !kit.offset && !kit.layout.wall
+    && input.location === 'inside' && input.connection === 'back';
+}
+
 /** Instances, profiles and surroundings of one straight kit inside a house with a back outlet. */
 function build({ candidate, input, rules, catalog, geometry, environment }) {
   const { kit, system } = candidate;
-  if (!kit.ok || kit.offset || kit.layout.wall || input.location !== 'inside' || input.connection !== 'back') {
-    throw new Error('only a straight kit inside a house with a back outlet is covered yet');
-  }
+  if (!covers(candidate, input)) throw new Error('only a straight twin-316 kit of 150 mm inside a house, on a 150 mm back outlet, is covered yet');
   const bySku = new Map((catalog.items || catalog).map((i) => [i.sku, i]));
   const gap = input.gap_mm, pitch = input.pitch_deg;
   const profiles = {}, skuProfile = {};
@@ -124,6 +129,13 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     }
     if (p.part_type === 'JOIST' && !atFloor(p.at_mm)) out.tilt_deg = pitch;   // the frame lies in the slope of the roof
     if (p.part_type === 'FLASH') out.tilt_deg = pitch;
+    if (p.part_type === 'BRACE') {
+      // down from the band to the top of the roof: 45 degrees across the slope, and up the slope no further than the roof stays below the band
+      const top = roofCross.at_mm + slab / 2, height = from[2] - top;
+      const reach = profiles[out.geometry_profile].params.strut_reach_max_mm.value;
+      const up = Math.min(height / (1 + roofSlope), reach), across = Math.min(height, reach);
+      out.feet = [[flueX - up, 0, top + up * roofSlope], [flueX, across, top]];
+    }
     return out;
   });
 
@@ -160,5 +172,5 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room };
 }
 
-return { build };
+return { build, covers };
 });

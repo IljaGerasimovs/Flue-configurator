@@ -254,7 +254,12 @@
     },
     "BRACE": {
       "shape": "roof brace with struts",
-      "params": {}
+      "params": {
+        "band_height_mm": { "value": 40, "status": "assumed" },
+        "band_thickness_mm": { "value": 3, "status": "assumed" },
+        "strut_reach_max_mm": { "value": 1000, "status": "assumed", "note": "how far from the axis a foot stands at most" },
+        "strut_diameter_mm": { "value": 25, "status": "assumed", "note": "two struts at right angles in plan, one up the slope and one across it; where their feet stand is chosen for the drawing, and how they are fixed to the roof is not modelled" }
+      }
     },
     "SUPPORT": {
       "shape": "liner support at the foot",

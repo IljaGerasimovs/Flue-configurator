@@ -253,7 +253,7 @@
     "view3d_title": "3D view",
     "view3d_open": "Show the 3D view",
     "view3d_close": "Hide the 3D view",
-    "view3d_only": "The 3D view covers one case so far: a straight 150 mm Twin 316 chimney inside a house, connected at the back of the appliance, without offsets.",
+    "view3d_only": "The 3D view covers one case so far: a straight 150 mm Twin 316 chimney inside a house, connected at the back of an appliance with a 150 mm outlet, without offsets.",
     "view3d_view_all": "Whole chimney",
     "view3d_view_foot": "The foot",
     "view3d_view_above": "From above",

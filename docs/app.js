@@ -952,9 +952,6 @@
   // --- 3D view -------------------------------------------------------------
   // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
   var view3d = { open: false, viewer: null, stage: null, shown: {}, on: { building: true, zone: true, section: false } };
-  function covers3d(rec, sel) {
-    return !!sel && sel.system.id === 'twin-316' && sel.diameter === 150 && sel.kit.ok && !sel.kit.offset && rec.input.location === 'inside' && rec.input.connection === 'back';
-  }
   function loadThree(done, failed) {
     if (window.THREE) { done(); return; }
     var s = h('script', { src: 'vendor/three.min.js' });
@@ -968,7 +965,7 @@
     box.textContent = '';
     if (!sel) return;
     box.appendChild(h('h2', { class: 'drawing-title' }, T('view3d_title')));
-    if (!covers3d(rec, sel)) { box.appendChild(h('p', { class: 'hint' }, T('view3d_only'))); return; }
+    if (!FlueGeometry.covers(sel, rec.input)) { box.appendChild(h('p', { class: 'hint' }, T('view3d_only'))); return; }
     var toggle = h('button', { type: 'button', class: 'btn', 'aria-expanded': view3d.open ? 'true' : 'false' }, T(view3d.open ? 'view3d_close' : 'view3d_open'));
     toggle.addEventListener('click', function () { view3d.open = !view3d.open; renderView3d(rec, sel); });
     box.appendChild(toggle);

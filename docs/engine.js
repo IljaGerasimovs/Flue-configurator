@@ -418,6 +418,8 @@
 
       var notes = [];
       // what has to be done or looked at on site, because the catalog does not have it
+      // the adapter and the tee of the catalog are made for the flue diameter: a narrower outlet needs a part that is not listed
+      if (o.outlet_mm < diameter) notes.push(msg('transition_note', { outlet: o.outlet_mm, diameter: diameter }));
       if (clean) notes.push(msg(viaWall ? 'clean_space_note_outside' : 'clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
       if (viaWall) notes.push(msg('through_wall_note', { wall: params.facade_wall_mm, gap: o.gap_mm }));
       if (wallBend) notes.push(msg('wall_bend_rise_note', { rise: inletRise, bend: runBend }));
@@ -845,7 +847,7 @@
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
           floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed, rise_mm: c.input.rise_mm, rise_assumed: c.input.rise_assumed,
-          in_existing_chimney: c.input.task === 'retrofit_liner'
+          in_existing_chimney: c.input.task === 'retrofit_liner', outlet_mm: c.input.outlet_mm
         });
         var run = c.kit.missing && c.kit.missing.filter(function (m) { return m.run; })[0];
         var noPlace = c.kit.missing && c.kit.missing.some(function (m) { return m.offsets; });
