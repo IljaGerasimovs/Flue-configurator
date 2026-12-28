@@ -147,3 +147,40 @@ test('3D: offered only for a 150 mm outlet, and a narrower one is told about the
   const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
   for (const c of r.compatible) assert.equal(c.kit.notes.some((n) => /transition from 130/.test(n)), c.diameter > 130, c.system.id);
 });
+
+test('3D: the ready views look the way their names say', () => {
+  const { VIEWS, basis } = require('../docs/view3d.js');
+  const at = (name) => basis(...VIEWS[name]);
+  const same = (got, want, label) => want.forEach((v, i) => near(got[i], v, 0.05, label));
+  // the model's x (towards the wall) is three.js x, its y (into the room) is three.js -z, its z (up) is three.js y
+  same(at('front').forward, [0, 0, 1], 'from the room, looking against the model y');
+  same(at('front').right, [-1, 0, 0], 'the wall is on the left');
+  same(at('back').forward, [0, 0, -1], 'back');
+  same(at('left').forward, [-1, 0, 0], 'from the wall side');
+  same(at('right').forward, [1, 0, 0], 'from the appliance side');
+  same(at('top').forward, [0, -1, 0], 'down');
+  same(at('bottom').forward, [0, 1, 0], 'up');
+  for (const name of Object.keys(VIEWS)) {
+    const b = at(name), dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    near(dot(b.right, b.up), 0, 1e-9, name);
+    near(dot(b.right, b.forward), 0, 1e-9, name);
+    near(dot(b.up, b.up), 1, 1e-9, name);
+  }
+});
+
+test('3D: the fit keeps every point in the picture and leaves no more room than that needs', () => {
+  const { VIEWS, basis, fitDistance } = require('../docs/view3d.js');
+  const points = [], fov = 35, t = Math.tan(fov * Math.PI / 360);
+  for (const x of [-0.4, 1.1]) for (const y of [-0.5, 6]) for (const z of [-0.3, 0.3]) points.push([x, y, z]);
+  const center = [0.35, 2.75, 0];
+  for (const [name, [angle, lift]] of Object.entries(VIEWS)) for (const aspect of [0.6, 1, 2.2]) {
+    const b = basis(angle, lift), d = fitDistance(points, center, b, fov, aspect);
+    const share = points.map((p) => {
+      const q = p.map((v, i) => v - center[i]), dot = (a) => q[0] * a[0] + q[1] * a[1] + q[2] * a[2];
+      const depth = d + dot(b.forward);
+      assert.ok(depth > 0, name);
+      return Math.max(Math.abs(dot(b.up)) / (depth * t), Math.abs(dot(b.right)) / (depth * t * aspect));
+    });
+    near(Math.max(...share), 1, 1e-6, `${name} at ${aspect}`);
+  }
+});

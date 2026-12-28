@@ -951,7 +951,12 @@
 
   // --- 3D view -------------------------------------------------------------
   // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
-  var view3d = { open: false, viewer: null, stage: null, shown: {}, on: { building: true, zone: true, section: false } };
+  var view3d = { open: false, viewer: null, stage: null, shown: {}, on: { building: true, zone: true, section: false }, mode: 'turn', setFull: null };
+  function leaveFull() { if (view3d.setFull) view3d.setFull(false); }
+  if (document.addEventListener) {
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') leaveFull(); });
+    document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) leaveFull(); });
+  }
   function loadThree(done, failed) {
     if (window.THREE) { done(); return; }
     var s = h('script', { src: 'vendor/three.min.js' });
@@ -961,6 +966,8 @@
   }
   function renderView3d(rec, sel) {
     var box = $('#view3d');
+    leaveFull();
+    view3d.setFull = null;
     box.hidden = !sel;
     box.textContent = '';
     if (!sel) return;
@@ -978,12 +985,74 @@
       input.addEventListener('change', function () { view3d.on[name] = input.checked; if (view3d.viewer) view3d.viewer.set(name, input.checked); });
       return h('label', null, input, ' ', T('view3d_' + name));
     };
-    var bar = h('div', { class: 'view3d-bar' }, ['all', 'foot', 'above'].map(function (n) { return button(T('view3d_view_' + n), function () { if (view3d.viewer) view3d.viewer.view(n); }); }),
-      check('section'), check('building'), check('zone'));
+    var use = function (act) { return function () { if (view3d.viewer) act(view3d.viewer); }; };
+    var faceNames = {}, pickView = h('select', { 'aria-label': T('view3d_select') }, h('option', { value: '' }, T('view3d_select')));
+    ['iso', 'front', 'back', 'left', 'right', 'top', 'bottom'].forEach(function (n) {
+      faceNames[n] = T('view3d_' + n);
+      pickView.appendChild(h('option', { value: n }, faceNames[n]));
+    });
+    pickView.addEventListener('change', function () { var n = pickView.value; pickView.value = ''; if (n && view3d.viewer) view3d.viewer.view(n); });
+
+    var shell = h('div', { class: 'view3d-shell' });
+    var fullButton = button(T('view3d_full'), function () { view3d.setFull(!shell.classList.contains('is-full')); });
+    // the browser's own full screen where it has one; where it has none (a phone's Safari) the panel covers the page instead
+    view3d.setFull = function (on) {
+      if (on === shell.classList.contains('is-full')) return;
+      shell.classList.toggle('is-full', on);
+      document.body.classList.toggle('view3d-full', on);
+      fullButton.textContent = T(on ? 'view3d_full_exit' : 'view3d_full');
+      var refused = function () {};
+      if (on && shell.requestFullscreen) shell.requestFullscreen().catch(refused);
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(refused);
+    };
+
+    var bar = h('div', { class: 'view3d-bar' }, ['all', 'foot', 'above'].map(function (n) { return button(T('view3d_view_' + n), use(function (v) { v.view(n); })); }),
+      pickView, fullButton, check('section'), check('building'), check('zone'));
     if (!view3d.stage) view3d.stage = h('div', { class: 'view3d-stage' });
-    box.appendChild(bar);
-    box.appendChild(view3d.stage);
-    box.appendChild(status);
+
+    // dragging the bar under the picture makes it taller or lower
+    var grip = h('div', { class: 'view3d-grip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': T('view3d_resize'), title: T('view3d_resize') });
+    var resize = function (height) { view3d.stage.style.height = Math.min(1400, Math.max(240, height)) + 'px'; };
+    grip.addEventListener('pointerdown', function (ev) {
+      var from = ev.clientY, was = view3d.stage.clientHeight;
+      grip.setPointerCapture(ev.pointerId);
+      grip.onpointermove = function (e) { resize(was + e.clientY - from); };
+      grip.onpointerup = grip.onpointercancel = function () { grip.onpointermove = null; };
+    });
+    grip.addEventListener('keydown', function (ev) {
+      var by = { ArrowUp: -40, ArrowDown: 40 }[ev.key];
+      if (by) { ev.preventDefault(); resize(view3d.stage.clientHeight + by); }
+    });
+
+    var modes = ['turn', 'move'].map(function (n) {
+      var b = button(T('view3d_mode_' + n), function () {
+        view3d.mode = n;
+        modes.forEach(function (other, k) { other.setAttribute('aria-pressed', String(['turn', 'move'][k] === n)); });
+        if (view3d.viewer) view3d.viewer.mode(n);
+      });
+      b.setAttribute('aria-pressed', String(view3d.mode === n));
+      return b;
+    });
+    var key = function (sign, name, act) {
+      var b = button(sign, use(act));
+      b.setAttribute('aria-label', T(name));
+      b.title = T(name);
+      return b;
+    };
+    var group = function () { return h('span', { class: 'view3d-group' }, Array.prototype.slice.call(arguments)); };
+    var controls = h('div', { class: 'view3d-controls' },
+      group(modes),
+      group([['\u2190', 'left'], ['\u2191', 'up'], ['\u2193', 'down'], ['\u2192', 'right']].map(function (k) { return key(k[0], 'view3d_step_' + k[1], function (v) { v.step(k[1]); }); })),
+      group(key('+', 'view3d_zoom_in', function (v) { v.zoom(0.8); }), key('\u2212', 'view3d_zoom_out', function (v) { v.zoom(1.25); })),
+      group(button(T('view3d_fit'), use(function (v) { v.view('fit'); })), button(T('view3d_reset'), use(function (v) { v.view('all'); }))));
+    var axes = h('details', { class: 'view3d-axes-move' }, h('summary', null, T('view3d_axes')),
+      h('div', { class: 'view3d-controls' }, ['x', 'y', 'z'].map(function (a) {
+        return group([-1, 1].map(function (sign) { return button(a.toUpperCase() + (sign < 0 ? '\u2212' : '+'), use(function (v) { v.along(a, sign); })); }));
+      })),
+      h('p', { class: 'hint' }, T('view3d_axes_legend')));
+
+    append(shell, [bar, view3d.stage, grip, controls, axes, status, h('p', { class: 'hint view3d-help' }, T('view3d_help'))]);
+    box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
 
     var fail = function () { status.textContent = T('view3d_failed'); };
@@ -994,6 +1063,8 @@
       try {
         var model = window.FlueGeometry.build({ candidate: sel, input: rec.input, rules: D.rules, catalog: state.catalog === 'dirty' ? D.catalogDirty : D.catalog, geometry: D.geometry, environment: D.environment });
         if (!view3d.viewer) view3d.viewer = window.FlueView3D.mount(window.THREE, view3d.stage, function (part) { view3d.pickText(part); });
+        view3d.viewer.labels(faceNames);
+        view3d.viewer.mode(view3d.mode);
         view3d.viewer.show(model, !!view3d.shown.once);
         view3d.shown.once = true;
         Object.keys(view3d.on).forEach(function (n) { view3d.viewer.set(n, view3d.on[n]); });
