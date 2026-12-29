@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const THREE = require('../docs/vendor/three.min.js');
-const { buildScene } = require('../docs/view3d.js');
+const { buildScene, applyVisibility, applyHighlight, LAYERS } = require('../docs/view3d.js');
 const { createEngine } = require('../src/engine.js');
 const { build, covers } = require('../src/geometry.js');
 const data = (f) => require('../data/' + f);
@@ -183,4 +183,60 @@ test('3D: the fit keeps every point in the picture and leaves no more room than 
     });
     near(Math.max(...share), 1, 1e-6, `${name} at ${aspect}`);
   }
+});
+
+test('3D: every part type says which layer it belongs to, and the scene carries it to each part and each piece of the building', () => {
+  for (const [type, profile] of Object.entries(geometry.profiles)) assert.ok(['flue', 'fixings'].includes(profile.layer), type);
+  const { model, built } = scene({});
+  built.parts.children.forEach((g, n) => assert.equal(g.userData.layer, geometry.profiles[model.instances[n].part_type].layer, g.userData.instance_id));
+  assert.deepEqual([...new Set(built.building.children.map((g) => g.userData.layer))].sort(), ['appliance', 'floors', 'roof', 'wall']);
+  const meshes = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh) n++; }); return n; };
+  built.building.children.forEach((g) => assert.ok(meshes(g) > 0, g.userData.layer));
+});
+
+test('3D: a layer switched off hides its own things and no others', () => {
+  const { built } = scene({});
+  const all = [...built.parts.children, ...built.building.children];
+  for (const name of LAYERS) {
+    applyVisibility(built, { layers: { [name]: false } });
+    all.forEach((g) => assert.equal(g.visible, g.userData.layer !== name, `${name}: ${g.userData.instance_id || g.userData.layer}`));
+    assert.equal(built.zone.visible, name !== 'zone', name);
+  }
+  applyVisibility(built, {});
+  assert.ok(all.every((g) => g.visible) && built.zone.visible);
+});
+
+test('3D: a line of the list chooses all its pieces, a click in the picture one of them; alone leaves only the chosen', () => {
+  const { model, built } = scene({ height_mm: 7000 });
+  const pieces = built.parts.children;
+  const line = pieces.map((g) => g.userData.bom_line).find((n) => pieces.filter((g) => g.userData.bom_line === n).length > 1);
+  const same = pieces.filter((g) => g.userData.bom_line === line);
+  const colours = (g) => { const out = []; g.traverse((m) => { if (m.isMesh) out.push(m.material.color.getHex()); }); return out.join(); };
+  const own = pieces.map(colours);
+  assert.ok(same.length > 1 && model.instances.length > same.length);
+
+  applyHighlight(built, { line });
+  const bright = colours(same[0]);
+  pieces.forEach((g, n) => assert.equal(colours(g) !== own[n], g.userData.bom_line === line, g.userData.instance_id));
+
+  const one = { line, instance: same[1].userData.instance_id };
+  applyHighlight(built, one);
+  assert.equal(colours(same[1]), bright);
+  assert.ok(colours(same[0]) !== bright && colours(same[0]) !== own[pieces.indexOf(same[0])], 'the others of the line, more faintly');
+  // shown alone there is nothing to tell the part from: its own colours, to look at it
+  applyHighlight(built, one, true);
+  assert.deepEqual(pieces.map(colours), own);
+  applyHighlight(built, one);
+
+  applyVisibility(built, { selection: { line }, alone: true });
+  pieces.forEach((g) => assert.equal(g.visible, g.userData.bom_line === line, g.userData.instance_id));
+  assert.ok(built.building.children.every((g) => !g.visible) && !built.zone.visible);
+  applyVisibility(built, { selection: one, alone: true });
+  assert.deepEqual(pieces.filter((g) => g.visible), [same[1]]);
+  // with nothing chosen there is nothing to show alone
+  applyVisibility(built, { selection: null, alone: true });
+  assert.ok(pieces.every((g) => g.visible));
+
+  applyHighlight(built, null);
+  assert.deepEqual(pieces.map(colours), own);
 });

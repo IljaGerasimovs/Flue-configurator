@@ -15,6 +15,9 @@
   // where the camera looks from in the ready views: the angle round the flue (0 is from the room) and the lift above the horizon
   var VIEWS = { iso: [0.62, 0.5], front: [0, 0], back: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0], top: [0, 1.54], bottom: [0, -1.54] };
   var FACES = ['front', 'back', 'left', 'right', 'top', 'bottom'];
+  // what can be switched off; a part says which of the first two it is (data/geometry.json), the rest is the building around it
+  var LAYERS = ['flue', 'fixings', 'appliance', 'wall', 'floors', 'roof', 'zone'];
+  var TINT = 0xf0860f;
   // the axes of the model in the space of three.js
   var AXES = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
 
@@ -32,6 +35,34 @@
       var q = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
       return Math.max(d, Math.abs(dot(q, b.up)) / t - dot(q, b.forward), Math.abs(dot(q, b.right)) / (t * aspect) - dot(q, b.forward));
     }, 0);
+  }
+
+  // is a drawn part one of those selected: { line } takes every piece of a line of the parts list, { line, instance } one of them
+  function chosen(part, selection) {
+    return !!selection && part.bom_line === selection.line && (!selection.instance || part.instance_id === selection.instance);
+  }
+  // what is visible: state is { layers: { name: false to hide }, selection, alone: show nothing but the selection }
+  function applyVisibility(built, state) {
+    var off = state.layers || {}, alone = !!(state.alone && state.selection);
+    built.parts.children.forEach(function (g) { g.visible = off[g.userData.layer] !== false && (!alone || chosen(g.userData, state.selection)); });
+    built.building.children.forEach(function (g) { g.visible = !alone && off[g.userData.layer] !== false; });
+    built.zone.visible = !alone && off.zone !== false;
+  }
+  // tints the selected parts, so that their shape stays readable; with one piece picked, the others of its line are tinted less.
+  // Shown alone there is nothing to tell them from, and they keep their own colours.
+  function applyHighlight(built, selection, alone) {
+    built.parts.children.forEach(function (g) {
+      var share = !selection || alone ? 0 : chosen(g.userData, selection) ? 0.75 : g.userData.bom_line === selection.line ? 0.35 : 0;
+      g.traverse(function (m) {
+        if (!m.isMesh) return;
+        var color = m.material.color;
+        if (m.userData.own === undefined) m.userData.own = color.getHex();
+        color.setHex(m.userData.own);
+        var r = color.r, gr = color.g, b = color.b;
+        color.setHex(TINT);
+        color.setRGB(r + (color.r - r) * share, gr + (color.g - gr) * share, b + (color.b - b) * share);
+      });
+    });
   }
 
   function buildScene(THREE, model) {
@@ -101,7 +132,7 @@
       var p = model.profiles[i.geometry_profile].params;
       var v = function (k) { return p[k] ? p[k].value : undefined; };
       var g = new THREE.Group();
-      g.userData = { instance_id: i.instance_id, bom_line: i.bom_line, sku: i.sku, part_type: i.part_type };
+      g.userData = { instance_id: i.instance_id, bom_line: i.bom_line, sku: i.sku, part_type: i.part_type, layer: i.layer };
       parts.add(g);
       var z = i.from[2];
       var tube = function () {
@@ -181,25 +212,27 @@
 
     // the room and the building, cut off where environment.json says the view ends
     var shown = R.display, glass = function (color) { return material(color, { transparent: true, opacity: 0.32, depthWrite: false }); };
+    var layer = function (name) { var g = new THREE.Group(); g.userData.layer = name; building.add(g); return g; };
+    var walls = layer('wall'), floors = layer('floors'), roofs = layer('roof'), appliances = layer('appliance');
     var roof = R.roof, floorZ = R.floor_z_mm;
     var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - F) - roof.vertical_thickness_mm / 2; };
     var T = R.wall.thickness_mm, y0 = shown.wall.y_mm[0], y1 = shown.wall.y_mm[1];
     var profile = new THREE.Shape([new THREE.Vector2(wallX, floorZ), new THREE.Vector2(wallX + T, floorZ), new THREE.Vector2(wallX + T, underside(wallX + T)), new THREE.Vector2(wallX, underside(wallX))]);
-    var wall = add(building, new THREE.ExtrudeGeometry(profile, { depth: y1 - y0, bevelEnabled: false }), glass(COLOR.wall));
+    var wall = add(walls, new THREE.ExtrudeGeometry(profile, { depth: y1 - y0, bevelEnabled: false }), glass(COLOR.wall));
     wall.rotation.x = Math.PI / 2;
     wall.position.y = y1;
     wall.name = 'wall';
-    box(building, shown.floor.x_mm[0], shown.floor.x_mm[1], shown.floor.y_mm[0], shown.floor.y_mm[1], floorZ - shown.floor.thickness_mm, floorZ, material(COLOR.floor)).name = 'floor';
+    box(floors, shown.floor.x_mm[0], shown.floor.x_mm[1], shown.floor.y_mm[0], shown.floor.y_mm[1], floorZ - shown.floor.thickness_mm, floorZ, material(COLOR.floor)).name = 'floor';
     R.slabs.forEach(function (sl) {
       var h = sl.opening_side_mm / 2;
-      frame(building, [shown.slab.x_mm[0], shown.slab.x_mm[1], shown.slab.y_mm[0], shown.slab.y_mm[1]], [sl.opening_x_mm[0], sl.opening_x_mm[1], -h, h],
+      frame(floors, [shown.slab.x_mm[0], shown.slab.x_mm[1], shown.slab.y_mm[0], shown.slab.y_mm[1]], [sl.opening_x_mm[0], sl.opening_x_mm[1], -h, h],
         sl.mid_z_mm - sl.thickness_mm / 2, sl.mid_z_mm + sl.thickness_mm / 2, glass(COLOR.slab));
     });
     var cos = Math.cos(roof.pitch_deg * Math.PI / 180), o = roof.opening_side_mm / 2, rt = roof.vertical_thickness_mm * cos / 2;
-    frame(sloped(building, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
+    frame(sloped(roofs, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
       [-o / cos, o / cos, -o, o], -rt, rt, glass(COLOR.roof));
     var ap = R.appliance;
-    box(building, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove)).name = 'appliance';   // just off the floor, or the two faces flicker
+    box(appliances, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove)).name = 'appliance';   // just off the floor, or the two faces flicker
 
     // the free space in front of the cleaning door
     var sz = R.service_zone;
@@ -222,7 +255,8 @@
     var sun = new THREE.DirectionalLight(0xffffff, 0.55);
     sun.position.set(-3, 6, -5);
     scene.add(sun);
-    var parts = null, built = null, model = null, picked = null, mode = 'turn';
+    var parts = null, built = null, model = null, mode = 'turn', before = null;
+    var state = { layers: {}, selection: null, alone: false };
     var target = new THREE.Vector3(), angle = 0.5, lift = 0.25, distance = 8;
     var cut = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);   // keeps the half behind the flue axis
     var lid = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.6);   // keeps what is lower than 600 mm above the outlet
@@ -280,15 +314,52 @@
     }
     // stands the camera so that the whole chimney and the appliance are in the picture, looking the way it already looks
     function fit() {
+      var appliance = built.building.getObjectByName('appliance');
+      var objects = parts.children.filter(function (g) { return g.visible; });
+      if (appliance.parent.visible) objects.push(appliance);
+      frameObjects(objects.length ? objects : parts.children, 1.08, 0.6);
+    }
+    function frameObjects(objects, margin, closest) {
       built.root.updateMatrixWorld(true);
       var points = [], all = new THREE.Box3();
-      parts.children.concat([built.building.getObjectByName('appliance')]).forEach(function (o) {
+      objects.forEach(function (o) {
         var box = new THREE.Box3().setFromObject(o);
         all.union(box);
         [box.min.x, box.max.x].forEach(function (x) { [box.min.y, box.max.y].forEach(function (y) { [box.min.z, box.max.z].forEach(function (z) { points.push([x, y, z]); }); }); });
       });
       all.getCenter(target);
-      distance = fitDistance(points, target.toArray(), basis(angle, lift), camera.fov, (host.clientWidth || 1) / (host.clientHeight || 1)) * 1.08;
+      distance = Math.max(closest, fitDistance(points, target.toArray(), basis(angle, lift), camera.fov, (host.clientWidth || 1) / (host.clientHeight || 1)) * margin);
+    }
+    // comes close to the selected parts, looking the way it already looks
+    function focus() {
+      var objects = built ? parts.children.filter(function (g) { return chosen(g.userData, state.selection); }) : [];
+      if (!objects.length) return;
+      plan = false;
+      planes();
+      frameObjects(objects, state.alone ? 1.25 : 1.9, 0.9);
+      draw();
+    }
+    function refresh() {
+      if (!built) return;
+      applyVisibility(built, state);
+      applyHighlight(built, state.selection, state.alone);
+      draw();
+    }
+    function select(selection) {
+      state.selection = selection;
+      if (!selection && state.alone) isolate(false);
+      else if (state.alone) { refresh(); focus(); }
+      else refresh();
+    }
+    // nothing but the selected parts; the camera goes back where it was when the rest returns
+    function isolate(on) {
+      on = !!(on && state.selection);
+      if (on === state.alone) return;
+      state.alone = on;
+      if (on) before = { target: target.clone(), distance: distance };
+      refresh();
+      if (on) focus();
+      else if (before) { target.copy(before.target); distance = before.distance; before = null; draw(); }
     }
     function view(name) {
       var R = model.room, F = R.flue_axis_x_mm, top = 0, low = R.floor_z_mm;
@@ -315,24 +386,19 @@
       built.root.rotation.x = -Math.PI / 2;
       built.root.scale.setScalar(0.001);
       scene.add(built.root);
-      picked = null;
+      state.selection = null;
+      state.alone = false;
+      before = null;
+      applyVisibility(built, state);
       if (keepCamera) draw(); else view('all');
-    }
-    function highlight(group) {
-      [[picked, 0], [group, 0x7a5200]].forEach(function (pair) {
-        if (pair[0]) pair[0].traverse(function (m) { if (m.isMesh) m.material.emissive.setHex(pair[1]); });
-      });
-      picked = group;
     }
     function pick(ev) {
       var r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1), camera);
-      var hit = ray.intersectObject(parts, true).filter(function (h) { return renderer.clippingPlanes.every(function (c) { return c.distanceToPoint(h.point) >= 0; }); })[0];
-      var group = hit ? hit.object : null;
-      while (group && !group.userData.instance_id) group = group.parent;
-      highlight(group);
-      draw();
-      onPick(group ? group.userData : null);
+      var partOf = function (o) { while (o && !o.userData.instance_id) o = o.parent; return o; };
+      // the ray goes through hidden objects too, so those have to be passed over
+      var hit = ray.intersectObject(parts, true).filter(function (h) { return partOf(h.object).visible && renderer.clippingPlanes.every(function (c) { return c.distanceToPoint(h.point) >= 0; }); })[0];
+      onPick(hit ? partOf(hit.object).userData : null);
     }
 
     var pointers = {}, moved = 0;
@@ -373,7 +439,7 @@
       var k = { '+': 0.87, '=': 0.87, '-': 1.15 }[ev.key];
       if (way) step(way, ev.shiftKey ? other() : mode);
       else if (k) { zoom(k); draw(); }
-      else if (ev.key === '0') view('all');
+      else if (ev.key === '0') view(state.alone ? 'fit' : 'all');
       else return;
       ev.preventDefault();
     });
@@ -381,7 +447,7 @@
     if (window.ResizeObserver) new window.ResizeObserver(draw).observe(host);
 
     return {
-      show: show, view: view,
+      show: show, view: view, select: select, isolate: isolate, focus: focus,
       step: function (way) { step(way, mode); },
       zoom: function (k) { zoom(k); draw(); },
       // along one axis of the model, by a tenth of what is in the picture
@@ -391,14 +457,10 @@
       },
       mode: function (name) { mode = name; canvas.style.cursor = name === 'move' ? 'move' : ''; },
       labels: function (names) { FACES.forEach(function (n) { faces[n].textContent = names[n]; faces[n].title = names[n]; }); },
-      set: function (name, on) {
-        if (name === 'building') built.building.visible = on;
-        if (name === 'zone') built.zone.visible = on;
-        if (name === 'section') { halved = on; planes(); }
-        draw();
-      }
+      layer: function (name, on) { state.layers[name] = on; refresh(); },
+      section: function (on) { halved = on; planes(); draw(); }
     };
   }
 
-  return { buildScene: buildScene, mount: mount, VIEWS: VIEWS, basis: basis, fitDistance: fitDistance };
+  return { LAYERS: LAYERS, chosen: chosen, applyVisibility: applyVisibility, applyHighlight: applyHighlight, buildScene: buildScene, mount: mount, VIEWS: VIEWS, basis: basis, fitDistance: fitDistance };
 });
