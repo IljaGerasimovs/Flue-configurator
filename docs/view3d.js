@@ -12,6 +12,28 @@
 
   var COLOR = { casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
 
+  // where the camera looks from in the ready views: the angle round the flue (0 is from the room) and the lift above the horizon
+  var VIEWS = { iso: [0.62, 0.5], front: [0, 0], back: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0], top: [0, 1.54], bottom: [0, -1.54] };
+  var FACES = ['front', 'back', 'left', 'right', 'top', 'bottom'];
+  // the axes of the model in the space of three.js
+  var AXES = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
+
+  // the camera's own right, up and forward directions in the space of three.js
+  function basis(angle, lift) {
+    var f = [Math.sin(angle) * Math.cos(lift), -Math.sin(lift), Math.cos(angle) * Math.cos(lift)];
+    var r = [-Math.cos(angle), 0, Math.sin(angle)];
+    return { right: r, up: [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], forward: f };
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  // how far from `center` the camera has to stand so that every point is inside the picture
+  function fitDistance(points, center, b, fov, aspect) {
+    var t = Math.tan(fov * Math.PI / 360);
+    return points.reduce(function (d, p) {
+      var q = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
+      return Math.max(d, Math.abs(dot(q, b.up)) / t - dot(q, b.forward), Math.abs(dot(q, b.right)) / (t * aspect) - dot(q, b.forward));
+    }, 0);
+  }
+
   function buildScene(THREE, model) {
     var R = model.room, F = R.flue_axis_x_mm, OD = model.outer_diameter_mm, wallX = R.wall.face_x_mm;
     var root = new THREE.Group(), parts = new THREE.Group(), building = new THREE.Group(), zone = new THREE.Group();
@@ -167,7 +189,7 @@
     wall.rotation.x = Math.PI / 2;
     wall.position.y = y1;
     wall.name = 'wall';
-    box(building, shown.floor.x_mm[0], shown.floor.x_mm[1], shown.floor.y_mm[0], shown.floor.y_mm[1], floorZ - shown.floor.thickness_mm, floorZ, material(COLOR.floor));
+    box(building, shown.floor.x_mm[0], shown.floor.x_mm[1], shown.floor.y_mm[0], shown.floor.y_mm[1], floorZ - shown.floor.thickness_mm, floorZ, material(COLOR.floor)).name = 'floor';
     R.slabs.forEach(function (sl) {
       var h = sl.opening_side_mm / 2;
       frame(building, [shown.slab.x_mm[0], shown.slab.x_mm[1], shown.slab.y_mm[0], shown.slab.y_mm[1]], [sl.opening_x_mm[0], sl.opening_x_mm[1], -h, h],
@@ -177,7 +199,7 @@
     frame(sloped(building, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
       [-o / cos, o / cos, -o, o], -rt, rt, glass(COLOR.roof));
     var ap = R.appliance;
-    box(building, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove));   // just off the floor, or the two faces flicker
+    box(building, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove)).name = 'appliance';   // just off the floor, or the two faces flicker
 
     // the free space in front of the cleaning door
     var sz = R.service_zone;
@@ -188,24 +210,59 @@
     return { root: root, parts: parts, building: building, zone: zone };
   }
 
-  /** A view inside the element `host`: drag turns it, the wheel or two fingers zoom, a click picks a part. */
+  /** A view inside the element `host`: it turns or moves the camera, never the parts; a click picks a part. */
   function mount(THREE, host, onPick) {
     var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     var canvas = renderer.domElement;
     canvas.setAttribute('tabindex', '0');
     host.appendChild(canvas);
-    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 300);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666a75, 0.95));
     var sun = new THREE.DirectionalLight(0xffffff, 0.55);
     sun.position.set(-3, 6, -5);
     scene.add(sun);
-    var parts = null, built = null, model = null, picked = null;
+    var parts = null, built = null, model = null, picked = null, mode = 'turn';
     var target = new THREE.Vector3(), angle = 0.5, lift = 0.25, distance = 8;
     var cut = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);   // keeps the half behind the flue axis
     var lid = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.6);   // keeps what is lower than 600 mm above the outlet
     var halved = false, plan = false;
     function planes() { renderer.clippingPlanes = [halved && cut, plan && lid].filter(Boolean); }
+
+    // the orientation cube and the three axes, over the picture
+    var element = function (parent, tag, name, ns) {
+      var el = ns ? document.createElementNS(ns, tag) : document.createElement(tag);
+      if (name) el.setAttribute('class', name);
+      parent.appendChild(el);
+      return el;
+    };
+    var gizmo = element(host, 'div', 'view3d-gizmo'), cube = element(element(gizmo, 'div', 'view3d-cube-box'), 'div', 'view3d-cube');
+    var faces = {};
+    FACES.forEach(function (name) {
+      var face = faces[name] = element(cube, 'button', 'view3d-face view3d-face-' + name);
+      face.type = 'button';
+      face.setAttribute('data-view', name);
+      face.addEventListener('click', function () { view(name); });
+    });
+    var SVG = 'http://www.w3.org/2000/svg', svg = element(gizmo, 'svg', 'view3d-axes', SVG);
+    svg.setAttribute('viewBox', '-32 -32 64 64');
+    svg.setAttribute('aria-hidden', 'true');
+    var axes = Object.keys(AXES).map(function (k) {
+      var line = element(svg, 'line', 'view3d-axis-' + k, SVG), text = element(svg, 'text', 'view3d-axis-' + k, SVG);
+      text.textContent = k.toUpperCase();
+      return { dir: AXES[k], line: line, text: text };
+    });
+    function drawGizmo() {
+      cube.style.transform = 'translateZ(-28px) rotateX(' + -lift + 'rad) rotateY(' + -angle + 'rad)';
+      var b = basis(angle, lift);
+      axes.forEach(function (a) {
+        var x = dot(a.dir, b.right), y = -dot(a.dir, b.up);
+        a.line.setAttribute('x2', (x * 21).toFixed(1));
+        a.line.setAttribute('y2', (y * 21).toFixed(1));
+        a.text.setAttribute('x', (x * 27).toFixed(1));
+        a.text.setAttribute('y', (y * 27).toFixed(1));
+      });
+    }
 
     function draw() {
       var w = host.clientWidth, h = host.clientHeight;
@@ -216,19 +273,38 @@
       // angle 0 looks from the room side, which is -z in the space of three.js
       camera.position.set(target.x - Math.sin(angle) * Math.cos(lift) * distance, target.y + Math.sin(lift) * distance, target.z - Math.cos(angle) * Math.cos(lift) * distance);
       camera.lookAt(target);
+      // seen from under the floor, the floor would hide everything
+      if (built) built.building.getObjectByName('floor').visible = camera.position.y > model.room.floor_z_mm / 1000;
+      drawGizmo();
       renderer.render(scene, camera);
+    }
+    // stands the camera so that the whole chimney and the appliance are in the picture, looking the way it already looks
+    function fit() {
+      built.root.updateMatrixWorld(true);
+      var points = [], all = new THREE.Box3();
+      parts.children.concat([built.building.getObjectByName('appliance')]).forEach(function (o) {
+        var box = new THREE.Box3().setFromObject(o);
+        all.union(box);
+        [box.min.x, box.max.x].forEach(function (x) { [box.min.y, box.max.y].forEach(function (y) { [box.min.z, box.max.z].forEach(function (z) { points.push([x, y, z]); }); }); });
+      });
+      all.getCenter(target);
+      distance = fitDistance(points, target.toArray(), basis(angle, lift), camera.fov, (host.clientWidth || 1) / (host.clientHeight || 1)) * 1.08;
     }
     function view(name) {
       var R = model.room, F = R.flue_axis_x_mm, top = 0, low = R.floor_z_mm;
       model.instances.forEach(function (i) { top = Math.max(top, i.to[2]); });
       var at = function (x, z) { target.set(x / 1000, z / 1000, 0); };
-      var fit = function (size) { distance = size / 1000 / 2 / Math.tan(camera.fov * Math.PI / 360); };
+      var frame = function (size) { distance = size / 1000 / 2 / Math.tan(camera.fov * Math.PI / 360); };
       var aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
       plan = name === 'above';
       planes();
-      if (name === 'foot') { at(F - 250, -150); angle = 0.3; lift = 0.2; fit(Math.max(1500, 1700 / aspect)); }
-      else if (name === 'above') { at(F - 200, 0); target.z = -0.15; angle = 0; lift = 1.54; fit(Math.max(1500, 1700 / aspect)); }
-      else { at(F - 200, (top + low) / 2); target.z = 0; angle = 0.5; lift = 0.12; fit(Math.max((top - low) * 1.12, 2600 / aspect)); }
+      // the six sides are seen through a long lens, close to a drawing; the camera stands farther for it
+      if (name !== 'fit') camera.fov = FACES.indexOf(name) >= 0 ? 14 : 35;
+      if (name === 'fit') fit();
+      else if (VIEWS[name]) { angle = VIEWS[name][0]; lift = VIEWS[name][1]; fit(); }
+      else if (name === 'foot') { at(F - 250, -150); angle = 0.3; lift = 0.2; frame(Math.max(1500, 1700 / aspect)); }
+      else if (name === 'above') { at(F - 200, 0); target.z = -0.15; angle = 0; lift = 1.54; frame(Math.max(1500, 1700 / aspect)); }
+      else { at(F - 200, (top + low) / 2); target.z = 0; angle = 0.5; lift = 0.12; frame(Math.max((top - low) * 1.12, 2600 / aspect)); }
       draw();
     }
     function show(next, keepCamera) {
@@ -261,11 +337,20 @@
 
     var pointers = {}, moved = 0;
     var spread = function () { var p = Object.keys(pointers).map(function (k) { return pointers[k]; }); return p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0; };
-    var zoom = function (k) { distance = Math.min(40, Math.max(0.6, distance * k)); };
+    var zoom = function (k) { distance = Math.min(120, Math.max(0.6, distance * k)); };
+    var turn = function (a, l) { angle += a; lift = Math.min(1.54, Math.max(-1.54, lift + l)); };
     var pan = function (dx, dy) {
-      var k = 2 * distance * Math.tan(camera.fov * Math.PI / 360) / (host.clientHeight || 1);
-      target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), -dx * k).addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), dy * k);
+      var k = 2 * distance * Math.tan(camera.fov * Math.PI / 360) / (host.clientHeight || 1), b = basis(angle, lift);
+      target.addScaledVector(new THREE.Vector3().fromArray(b.right), -dx * k).addScaledVector(new THREE.Vector3().fromArray(b.up), dy * k);
     };
+    // one press of an arrow: the camera goes that way, round the chimney or across it
+    var step = function (way, how) {
+      var x = way === 'left' ? -1 : way === 'right' ? 1 : 0, y = way === 'up' ? 1 : way === 'down' ? -1 : 0;
+      if (how === 'turn') turn(x * 0.2, y * 0.15);
+      else { var far = (host.clientHeight || 1) * 0.1; pan(-x * far, y * far); }
+      draw();
+    };
+    var other = function () { return mode === 'turn' ? 'move' : 'turn'; };
     canvas.addEventListener('pointerdown', function (ev) { canvas.setPointerCapture(ev.pointerId); pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY }; if (Object.keys(pointers).length === 1) moved = 0; });
     canvas.addEventListener('pointermove', function (ev) {
       var p = pointers[ev.pointerId];
@@ -274,8 +359,8 @@
       pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
       moved += Math.abs(dx) + Math.abs(dy);
       if (before) { zoom(before / (spread() || before)); pan(dx / 2, dy / 2); }
-      else if (ev.shiftKey || ev.buttons === 2) pan(dx, dy);
-      else { angle += dx * 0.008; lift = Math.min(1.54, Math.max(-0.3, lift + dy * 0.006)); }
+      else if ((ev.shiftKey || ev.buttons === 2 ? other() : mode) === 'move') pan(dx, dy);
+      else turn(dx * 0.008, dy * 0.006);
       draw();
     });
     var release = function (ev) { var was = pointers[ev.pointerId]; delete pointers[ev.pointerId]; if (was && ev.type === 'pointerup' && moved < 6 && !Object.keys(pointers).length) pick(ev); };
@@ -284,15 +369,28 @@
     canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     canvas.addEventListener('wheel', function (ev) { ev.preventDefault(); zoom(Math.exp(ev.deltaY * 0.001)); draw(); }, { passive: false });
     canvas.addEventListener('keydown', function (ev) {
-      var step = { ArrowLeft: [-0.12, 0, 1], ArrowRight: [0.12, 0, 1], ArrowUp: [0, 0.1, 1], ArrowDown: [0, -0.1, 1], '+': [0, 0, 0.87], '=': [0, 0, 0.87], '-': [0, 0, 1.15] }[ev.key];
-      if (!step) return;
+      var way = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[ev.key];
+      var k = { '+': 0.87, '=': 0.87, '-': 1.15 }[ev.key];
+      if (way) step(way, ev.shiftKey ? other() : mode);
+      else if (k) { zoom(k); draw(); }
+      else if (ev.key === '0') view('all');
+      else return;
       ev.preventDefault();
-      angle += step[0]; lift = Math.min(1.54, Math.max(-0.3, lift + step[1])); zoom(step[2]); draw();
     });
     window.addEventListener('resize', draw);
+    if (window.ResizeObserver) new window.ResizeObserver(draw).observe(host);
 
     return {
       show: show, view: view,
+      step: function (way) { step(way, mode); },
+      zoom: function (k) { zoom(k); draw(); },
+      // along one axis of the model, by a tenth of what is in the picture
+      along: function (axis, sign) {
+        target.addScaledVector(new THREE.Vector3().fromArray(AXES[axis]), sign * 0.2 * distance * Math.tan(camera.fov * Math.PI / 360));
+        draw();
+      },
+      mode: function (name) { mode = name; canvas.style.cursor = name === 'move' ? 'move' : ''; },
+      labels: function (names) { FACES.forEach(function (n) { faces[n].textContent = names[n]; faces[n].title = names[n]; }); },
       set: function (name, on) {
         if (name === 'building') built.building.visible = on;
         if (name === 'zone') built.zone.visible = on;
@@ -302,5 +400,5 @@
     };
   }
 
-  return { buildScene: buildScene, mount: mount };
+  return { buildScene: buildScene, mount: mount, VIEWS: VIEWS, basis: basis, fitDistance: fitDistance };
 });

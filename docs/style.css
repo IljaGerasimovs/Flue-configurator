@@ -272,6 +272,47 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 
 .view3d { padding: 14px; }
 .view3d-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
-.view3d-stage { position: relative; height: 520px; max-height: 60vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
-.view3d-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.view3d-stage { position: relative; height: min(520px, 60vh); min-height: 240px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.view3d-stage > canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .view3d-picked { margin: 8px 0 4px; font-weight: 500; }
+.view3d-shell { display: flex; flex-direction: column; min-width: 0; }
+.view3d-shell.is-full { position: fixed; inset: 0; z-index: 100; overflow: auto; background: var(--panel);
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+.view3d-shell.is-full .view3d-stage { flex: 1 1 0; height: auto !important; min-height: 40vh; }
+.view3d-shell.is-full .view3d-grip, .view3d-shell.is-full .view3d-help { display: none; }
+body.view3d-full { overflow: hidden; }
+body.view3d-full .side { z-index: 100; }
+.view3d-grip { height: 18px; cursor: ns-resize; touch-action: none; display: flex; justify-content: center; align-items: center; }
+.view3d-grip::after { content: ""; width: 56px; height: 4px; border-radius: 2px; background: var(--line); }
+.view3d-grip:hover::after, .view3d-grip:focus-visible::after { background: var(--accent); }
+.view3d-help-touch { display: none; }
+/* a finger: the hint speaks about fingers, and the bar that changes the height is easier to catch */
+@media (pointer: coarse) {
+  .view3d-help-mouse { display: none; }
+  .view3d-help-touch { display: block; }
+  .view3d-grip { height: 44px; }
+}
+.view3d-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.view3d-group { display: inline-flex; gap: 4px; }
+.view3d-controls .btn { min-width: 40px; min-height: 40px; }
+.view3d-axes-move { margin-top: 8px; }
+.view3d-axes-move summary { cursor: pointer; font-weight: 500; }
+.view3d-axes-move .view3d-controls { margin-top: 6px; }
+.view3d-gizmo { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.view3d-cube-box { width: 56px; height: 56px; margin: 12px; }
+.view3d-cube { position: relative; width: 56px; height: 56px; transform-style: preserve-3d; }
+.view3d-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--muted);
+  background: var(--panel); color: var(--ink); font-size: 10px; line-height: 1.1; cursor: pointer; backface-visibility: hidden; }
+.view3d-face:hover, .view3d-face:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
+.view3d-face-front { transform: translateZ(28px); }
+.view3d-face-back { transform: rotateY(180deg) translateZ(28px); }
+.view3d-face-right { transform: rotateY(90deg) translateZ(28px); }
+.view3d-face-left { transform: rotateY(-90deg) translateZ(28px); }
+.view3d-face-top { transform: rotateX(90deg) translateZ(28px); }
+.view3d-face-bottom { transform: rotateX(-90deg) translateZ(28px); }
+.view3d-axes { width: 64px; height: 64px; pointer-events: none; overflow: visible; }
+.view3d-axes line { stroke-width: 2; }
+.view3d-axes text { font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.view3d-axes line.view3d-axis-x { stroke: #c0392b; } .view3d-axes text.view3d-axis-x { fill: #c0392b; }
+.view3d-axes line.view3d-axis-y { stroke: #2e8b57; } .view3d-axes text.view3d-axis-y { fill: #2e8b57; }
+.view3d-axes line.view3d-axis-z { stroke: #3b6fd6; } .view3d-axes text.view3d-axis-z { fill: #3b6fd6; }
