@@ -30,6 +30,7 @@
   },
   "profiles": {
     "PIPE": {
+      "layer": "flue",
       "shape": "double wall tube",
       "params": {
         "length_mm": {
@@ -48,6 +49,7 @@
       }
     },
     "TEE": {
+      "layer": "flue",
       "shape": "double wall tee, 90 degrees",
       "params": {
         "length_mm": {
@@ -66,6 +68,7 @@
       }
     },
     "CLEAN": {
+      "layer": "flue",
       "shape": "double wall tube with a door and a drain",
       "params": {
         "length_mm": {
@@ -97,6 +100,7 @@
       }
     },
     "BASE": {
+      "layer": "fixings",
       "shape": "wall console with a plate under the flue",
       "params": {
         "plate_side_mm": {
@@ -123,6 +127,7 @@
       }
     },
     "BRACKET": {
+      "layer": "fixings",
       "shape": "clamp band with an arm to the wall",
       "params": {
         "band_height_mm": {
@@ -160,6 +165,7 @@
       }
     },
     "CAP": {
+      "layer": "flue",
       "shape": "rain cap",
       "params": {
         "height_mm": {
@@ -173,6 +179,7 @@
       }
     },
     "COLLAR": {
+      "layer": "fixings",
       "shape": "conical rain collar",
       "params": {
         "height_mm": {
@@ -186,6 +193,7 @@
       }
     },
     "FLASH": {
+      "layer": "fixings",
       "shape": "roof flashing: square sheet in the roof plane with a cone",
       "params": {
         "sheet_side_mm": {
@@ -211,6 +219,7 @@
       }
     },
     "PLATE": {
+      "layer": "fixings",
       "shape": "square cover plate with a round hole",
       "params": {
         "side_mm": {
@@ -224,6 +233,7 @@
       }
     },
     "JOIST": {
+      "layer": "fixings",
       "shape": "square frame round the opening",
       "params": {
         "inner_side_mm": {
@@ -237,22 +247,27 @@
       }
     },
     "START": {
+      "layer": "flue",
       "shape": "adapter from the appliance outlet",
       "params": {}
     },
     "ELBOW45": {
+      "layer": "flue",
       "shape": "45 degree elbow",
       "params": {}
     },
     "INSPECT": {
+      "layer": "flue",
       "shape": "inspection section with a door",
       "params": {}
     },
     "DRAIN": {
+      "layer": "flue",
       "shape": "condensate drain",
       "params": {}
     },
     "BRACE": {
+      "layer": "fixings",
       "shape": "roof brace with struts",
       "params": {
         "band_height_mm": { "value": 40, "status": "assumed" },
@@ -262,10 +277,12 @@
       }
     },
     "SUPPORT": {
+      "layer": "fixings",
       "shape": "liner support at the foot",
       "params": {}
     },
     "CLAMP": {
+      "layer": "fixings",
       "shape": "liner clamp at the top",
       "params": {}
     }

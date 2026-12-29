@@ -53,7 +53,7 @@ function profileOf({ geometry, rules, system, item, gap }) {
     params[k] = { ...base.params[k] };
     if (params[k].value === undefined) params[k].value = figures[k];
   });
-  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, shape: base.shape, params };
+  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, layer: base.layer, shape: base.shape, params };
 }
 
 /** The one case a 3D view is offered for. The page and build() both ask here. */
@@ -111,7 +111,7 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     if (p.from_x_mm !== undefined) { from = [p.from_x_mm, 0, p.from_mm]; to = [p.to_x_mm, 0, p.to_mm]; }
     else if (p.at_mm !== undefined && p.to_mm === undefined) { const z = seat(p); from = [flueX, 0, z]; to = [flueX, 0, z]; }
     else { from = [flueX, 0, p.from_mm !== undefined ? p.from_mm : p.at_mm]; to = [flueX, 0, p.to_mm]; }
-    const out = { instance_id: p.sku + '#' + seen[p.sku], bom_line: line + 1, sku: p.sku, part_type: p.part_type, geometry_profile: skuProfile[p.sku], from, to };
+    const out = { instance_id: p.sku + '#' + seen[p.sku], bom_line: line + 1, sku: p.sku, part_type: p.part_type, layer: profiles[skuProfile[p.sku]].layer, geometry_profile: skuProfile[p.sku], from, to };
     if (p.at_mm !== undefined && p.to_mm === undefined) out.plan_z_mm = p.at_mm;
     if (p.part_type === 'TEE') out.branch = { at: [flueX, 0, p.inlet_mm], direction: [-1, 0, 0] };
     if (p.part_type === 'CLEAN') out.door_faces = environment.door_faces.value;

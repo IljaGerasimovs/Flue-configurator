@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const THREE = require('../docs/vendor/three.min.js');
-const { buildScene } = require('../docs/view3d.js');
+const { buildScene, applyVisibility, applyHighlight, LAYERS, mount } = require('../docs/view3d.js');
 const { createEngine } = require('../src/engine.js');
 const { build, covers } = require('../src/geometry.js');
 const data = (f) => require('../data/' + f);
@@ -183,4 +183,122 @@ test('3D: the fit keeps every point in the picture and leaves no more room than 
     });
     near(Math.max(...share), 1, 1e-6, `${name} at ${aspect}`);
   }
+});
+
+test('3D: every part type says which layer it belongs to, and the scene carries it to each part and each piece of the building', () => {
+  for (const [type, profile] of Object.entries(geometry.profiles)) assert.ok(['flue', 'fixings'].includes(profile.layer), type);
+  const { model, built } = scene({});
+  built.parts.children.forEach((g, n) => assert.equal(g.userData.layer, geometry.profiles[model.instances[n].part_type].layer, g.userData.instance_id));
+  assert.deepEqual([...new Set(built.building.children.map((g) => g.userData.layer))].sort(), ['appliance', 'floors', 'roof', 'wall']);
+  const meshes = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh) n++; }); return n; };
+  built.building.children.forEach((g) => assert.ok(meshes(g) > 0, g.userData.layer));
+});
+
+test('3D: a layer switched off hides its own things and no others', () => {
+  const { built } = scene({});
+  const all = [...built.parts.children, ...built.building.children];
+  for (const name of LAYERS) {
+    applyVisibility(built, { layers: { [name]: false } });
+    all.forEach((g) => assert.equal(g.visible, g.userData.layer !== name, `${name}: ${g.userData.instance_id || g.userData.layer}`));
+    assert.equal(built.zone.visible, name !== 'zone', name);
+  }
+  applyVisibility(built, {});
+  assert.ok(all.every((g) => g.visible) && built.zone.visible);
+});
+
+test('3D: a line of the list chooses all its pieces, a click in the picture one of them; alone leaves only the chosen', () => {
+  const { model, built } = scene({ height_mm: 7000 });
+  const pieces = built.parts.children;
+  const line = pieces.map((g) => g.userData.bom_line).find((n) => pieces.filter((g) => g.userData.bom_line === n).length > 1);
+  const same = pieces.filter((g) => g.userData.bom_line === line);
+  const colours = (g) => { const out = []; g.traverse((m) => { if (m.isMesh) out.push(m.material.color.getHex()); }); return out.join(); };
+  const own = pieces.map(colours);
+  assert.ok(same.length > 1 && model.instances.length > same.length);
+
+  applyHighlight(built, { line });
+  const bright = colours(same[0]);
+  pieces.forEach((g, n) => assert.equal(colours(g) !== own[n], g.userData.bom_line === line, g.userData.instance_id));
+
+  const one = { line, instance: same[1].userData.instance_id };
+  applyHighlight(built, one);
+  assert.equal(colours(same[1]), bright);
+  assert.ok(colours(same[0]) !== bright && colours(same[0]) !== own[pieces.indexOf(same[0])], 'the others of the line, more faintly');
+  // shown alone there is nothing to tell the part from: its own colours, to look at it
+  applyHighlight(built, one, true);
+  assert.deepEqual(pieces.map(colours), own);
+  applyHighlight(built, one);
+
+  applyVisibility(built, { selection: { line }, alone: true });
+  pieces.forEach((g) => assert.equal(g.visible, g.userData.bom_line === line, g.userData.instance_id));
+  assert.ok(built.building.children.every((g) => !g.visible) && !built.zone.visible);
+  applyVisibility(built, { selection: one, alone: true });
+  assert.deepEqual(pieces.filter((g) => g.visible), [same[1]]);
+  // with nothing chosen there is nothing to show alone
+  applyVisibility(built, { selection: null, alone: true });
+  assert.ok(pieces.every((g) => g.visible));
+
+  applyHighlight(built, null);
+  assert.deepEqual(pieces.map(colours), own);
+});
+
+// the viewer itself, with a page and a renderer that only remember what they are told: the camera is read from what is drawn
+function viewer(t) {
+  const element = () => ({ on: {}, style: {}, clientWidth: 800, clientHeight: 600, setAttribute() {}, appendChild(c) { return c; }, setPointerCapture() {},
+    addEventListener(type, handler) { this.on[type] = handler; }, getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; } });
+  const canvas = element(), drawn = {}, picks = [];
+  const before = { window: global.window, document: global.document };
+  global.window = { devicePixelRatio: 1, addEventListener() {} };
+  global.document = { createElement: element, createElementNS: element };
+  t.after(() => Object.assign(global, before));
+  const renderer = function () {
+    this.domElement = canvas; this.setPixelRatio = () => {}; this.setSize = () => {};
+    this.render = (scene, camera) => Object.assign(drawn, { camera: [...camera.position.toArray(), ...camera.quaternion.toArray()].map((n) => n.toFixed(6)).join(), fov: camera.fov, planes: this.clippingPlanes.length });
+  };
+  const view = mount({ ...THREE, WebGLRenderer: renderer }, element(), (part) => picks.push(part));
+  view.show(scene({}).model);
+  const seen = () => ({ ...drawn });
+  return { view, seen, canvas, picks };
+}
+
+test('3D: after "show only selection" the camera is as it was before, however it was moved meanwhile', (t) => {
+  const { view, seen } = viewer(t);
+  view.view('front');   // a long lens, so that the lens has to come back too
+  const front = seen();
+  view.select({ line: 1 });
+  view.isolate(true);
+  assert.notEqual(seen().camera, front.camera);
+  view.step('left'); view.step('up'); view.zoom(0.5); view.view('top');
+  view.view('fit');
+  view.isolate(false);
+  assert.deepEqual(seen(), front);
+  // clearing the selection ends it the same way
+  view.select({ line: 1 }); view.isolate(true); view.step('right'); view.select(null);
+  assert.deepEqual(seen(), front);
+});
+
+test('3D: the plan of the bottom unit comes back after "show only selection", and the cut stays as the user set it', (t) => {
+  const { view, seen } = viewer(t);
+  view.view('above');
+  const plan = seen();
+  assert.equal(plan.planes, 1);
+  view.select({ line: 2 });
+  view.isolate(true);
+  assert.equal(seen().planes, 0, 'the lid would cut the part shown alone');
+  view.isolate(false);
+  assert.deepEqual(seen(), plan);
+  // cut while one part is shown: it is still cut afterwards
+  view.isolate(true); view.section(true); view.isolate(false);
+  assert.deepEqual(seen(), { ...plan, planes: 2 });
+});
+
+test('3D: a tap picks, a drag and two fingers do not', (t) => {
+  const { canvas, picks } = viewer(t);
+  const send = (type, pointerId, x, y) => canvas.on[type]({ type, pointerId, clientX: x, clientY: y, buttons: 1 });
+  send('pointerdown', 1, 400, 300); send('pointerup', 1, 400, 300);
+  assert.equal(picks.length, 1);
+  send('pointerdown', 1, 400, 300); send('pointermove', 1, 460, 300); send('pointerup', 1, 460, 300);
+  send('pointerdown', 1, 300, 300); send('pointerdown', 2, 500, 300); send('pointerup', 1, 300, 300); send('pointerup', 2, 500, 300);
+  assert.equal(picks.length, 1);
+  send('pointerdown', 1, 400, 300); send('pointerup', 1, 400, 300);
+  assert.equal(picks.length, 2, 'the next tap picks again');
 });
