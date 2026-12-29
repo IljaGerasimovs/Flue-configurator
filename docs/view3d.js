@@ -287,7 +287,7 @@
       return { dir: AXES[k], line: line, text: text };
     });
     function drawGizmo() {
-      cube.style.transform = 'translateZ(-28px) rotateX(' + -lift + 'rad) rotateY(' + -angle + 'rad)';
+      cube.style.transform = 'translateZ(calc(var(--cube) / -2)) rotateX(' + -lift + 'rad) rotateY(' + -angle + 'rad)';
       var b = basis(angle, lift);
       axes.forEach(function (a) {
         var x = dot(a.dir, b.right), y = -dot(a.dir, b.up);

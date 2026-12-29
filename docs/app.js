@@ -951,7 +951,7 @@
 
   // --- 3D view -------------------------------------------------------------
   // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
-  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, section: false, showList: true, mode: 'turn', setFull: null, render: 0 };
+  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, section: false, showList: true, panel: true, panelHeight: 0, mode: 'turn', setFull: null, render: 0 };
   function leaveFull() { if (view3d.setFull) view3d.setFull(false); }
   if (document.addEventListener) {
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') leaveFull(); });
@@ -1004,10 +1004,23 @@
     pickView.addEventListener('change', function () { var n = pickView.value; pickView.value = ''; if (n && view3d.viewer) view3d.viewer.view(n); });
 
     var shell = h('div', { class: 'view3d-shell' });
-    var fullButton = button(T('view3d_full'), function () { view3d.setFull(!shell.classList.contains('is-full')); });
+    var isFull = function () { return shell.classList.contains('is-full'); };
+    var fullButton = button(T('view3d_full'), function () { view3d.setFull(!isFull()); });
+    fullButton.classList.add('view3d-exit');
+    // everything under the picture, which can be put away to give the picture the room
+    var panel = h('div', { class: 'view3d-panel' });
+    var panelButton = button('', function () { showPanel(!view3d.panel); });
+    var showPanel = function (on) {
+      view3d.panel = on;
+      panel.hidden = !on;
+      panelButton.textContent = T(on ? 'view3d_panel_hide' : 'view3d_panel_show');
+      panelButton.setAttribute('aria-expanded', String(on));
+    };
+    showPanel(view3d.panel);
+    if (view3d.panelHeight) panel.style.setProperty('--panel-height', view3d.panelHeight + 'px');
     // the browser's own full screen where it has one; where it has none (a phone's Safari) the panel covers the page instead
     view3d.setFull = function (on) {
-      if (on === shell.classList.contains('is-full')) return;
+      if (on === isFull()) return;
       shell.classList.toggle('is-full', on);
       document.body.classList.toggle('view3d-full', on);
       fullButton.textContent = T(on ? 'view3d_full_exit' : 'view3d_full');
@@ -1017,21 +1030,30 @@
     };
 
     var bar = h('div', { class: 'view3d-bar' }, ['all', 'foot', 'above'].map(function (n) { return button(T('view3d_view_' + n), use(function (v) { showAll(); v.view(n); })); }),
-      pickView, fullButton, checkbox(T('view3d_section'), view3d.section, function (on) { view3d.section = on; if (view3d.viewer) view3d.viewer.section(on); }).label);
+      pickView, panelButton, fullButton, checkbox(T('view3d_section'), view3d.section, function (on) { view3d.section = on; if (view3d.viewer) view3d.viewer.section(on); }).label);
     if (!view3d.stage) view3d.stage = h('div', { class: 'view3d-stage' });
 
-    // dragging the bar under the picture makes it taller or lower
+    // dragging the bar under the picture: on the page it makes the picture taller or lower,
+    // in full screen it divides the screen between the picture and the panel, and at the very bottom puts the panel away
     var grip = h('div', { class: 'view3d-grip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': T('view3d_resize'), title: T('view3d_resize') });
-    var resize = function (height) { view3d.stage.style.height = Math.min(1400, Math.max(240, height)) + 'px'; };
+    var size = function () { return !isFull() ? view3d.stage.clientHeight : view3d.panel ? panel.clientHeight : 0; };
+    var resize = function (was, down) {
+      if (!isFull()) { view3d.stage.style.height = Math.min(1400, Math.max(240, was + down)) + 'px'; return; }
+      var height = was - down;
+      showPanel(height >= 32);
+      if (height < 32) return;
+      view3d.panelHeight = height;
+      panel.style.setProperty('--panel-height', height + 'px');
+    };
     grip.addEventListener('pointerdown', function (ev) {
-      var from = ev.clientY, was = view3d.stage.clientHeight;
+      var from = ev.clientY, was = size();
       grip.setPointerCapture(ev.pointerId);
-      grip.onpointermove = function (e) { resize(was + e.clientY - from); };
+      grip.onpointermove = function (e) { resize(was, e.clientY - from); };
       grip.onpointerup = grip.onpointercancel = function () { grip.onpointermove = null; };
     });
     grip.addEventListener('keydown', function (ev) {
-      var by = { ArrowUp: -40, ArrowDown: 40 }[ev.key];
-      if (by) { ev.preventDefault(); resize(view3d.stage.clientHeight + by); }
+      var down = { ArrowUp: -40, ArrowDown: 40 }[ev.key];
+      if (down) { ev.preventDefault(); resize(size(), down); }
     });
 
     var modes = ['turn', 'move'].map(function (n) {
@@ -1120,7 +1142,8 @@
     // the rows of the card's own parts list choose too (with a keyboard, the list under the picture does the same)
     Array.prototype.forEach.call(cardRows, function (tr, k) { tr.onclick = function () { toggleLine(k + 1); }; tr.classList.add('pickable'); });
 
-    append(shell, [bar, view3d.stage, grip, status, tools, list, layerRow, controls, axes, h('p', { class: 'hint view3d-help view3d-help-mouse' }, T('view3d_help')), h('p', { class: 'hint view3d-help view3d-help-touch' }, T('view3d_help_touch'))]);
+    append(panel, [status, tools, list, layerRow, controls, axes, h('p', { class: 'hint view3d-help view3d-help-mouse' }, T('view3d_help')), h('p', { class: 'hint view3d-help view3d-help-touch' }, T('view3d_help_touch'))]);
+    append(shell, [bar, view3d.stage, grip, panel]);
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
 

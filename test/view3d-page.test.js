@@ -123,3 +123,19 @@ test('3D page: without the library the message stays, and opening again tries ag
   p.arrives();
   assert.equal(p.viewer.mounts, 1);
 });
+
+test('3D page: the panel under the picture can be put away, and stays so when the kit changes', () => {
+  const p = loadPage();
+  const panel = () => { const found = []; (function walk(n) { if (n.className === 'view3d-panel') found.push(n); (n.children || []).forEach(walk); })(p.box); return found[0]; };
+  open(p, 6000);
+  p.arrives();
+  assert.equal(panel().hidden, false);
+  p.click(p.button('Hide the panel'));
+  assert.equal(panel().hidden, true);
+
+  p.page.view3d(...p.answer(9000));
+  assert.equal(panel().hidden, true);
+  assert.equal(p.button('Show the panel').getAttribute('aria-expanded'), 'false');
+  p.click(p.button('Show the panel'));
+  assert.equal(panel().hidden, false);
+});
