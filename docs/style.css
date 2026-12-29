@@ -285,6 +285,13 @@ body.view3d-full .side { z-index: 100; }
 .view3d-grip { height: 18px; cursor: ns-resize; touch-action: none; display: flex; justify-content: center; align-items: center; }
 .view3d-grip::after { content: ""; width: 56px; height: 4px; border-radius: 2px; background: var(--line); }
 .view3d-grip:hover::after, .view3d-grip:focus-visible::after { background: var(--accent); }
+.view3d-help-touch { display: none; }
+/* a finger: the hint speaks about fingers, and the bar that changes the height is easier to catch */
+@media (pointer: coarse) {
+  .view3d-help-mouse { display: none; }
+  .view3d-help-touch { display: block; }
+  .view3d-grip { height: 44px; }
+}
 .view3d-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .view3d-group { display: inline-flex; gap: 4px; }
 .view3d-controls .btn { min-width: 40px; min-height: 40px; }

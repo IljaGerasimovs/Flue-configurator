@@ -1051,7 +1051,7 @@
       })),
       h('p', { class: 'hint' }, T('view3d_axes_legend')));
 
-    append(shell, [bar, view3d.stage, grip, controls, axes, status, h('p', { class: 'hint view3d-help' }, T('view3d_help'))]);
+    append(shell, [bar, view3d.stage, grip, controls, axes, status, h('p', { class: 'hint view3d-help view3d-help-mouse' }, T('view3d_help')), h('p', { class: 'hint view3d-help view3d-help-touch' }, T('view3d_help_touch'))]);
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
 
