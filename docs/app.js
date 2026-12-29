@@ -951,21 +951,28 @@
 
   // --- 3D view -------------------------------------------------------------
   // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
-  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, section: false, showList: true, mode: 'turn', setFull: null };
+  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, section: false, showList: true, mode: 'turn', setFull: null, render: 0 };
   function leaveFull() { if (view3d.setFull) view3d.setFull(false); }
   if (document.addEventListener) {
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') leaveFull(); });
     document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) leaveFull(); });
   }
+  // one request however many times the view is asked for while it is on its way; after a failure the next ask tries again
+  var threeWaiting = null;
   function loadThree(done, failed) {
     if (window.THREE) { done(); return; }
+    if (threeWaiting) { threeWaiting.push([done, failed]); return; }
+    threeWaiting = [[done, failed]];
     var s = h('script', { src: 'vendor/three.min.js' });
-    s.addEventListener('load', done);
-    s.addEventListener('error', function () { s.remove(); failed(); });
+    var settle = function (which) { var waiting = threeWaiting; threeWaiting = null; waiting.forEach(function (w) { w[which](); }); };
+    s.addEventListener('load', function () { settle(0); });
+    s.addEventListener('error', function () { s.remove(); settle(1); });
     document.head.appendChild(s);
   }
   function renderView3d(rec, sel) {
     var box = $('#view3d');
+    // what is still loading for an earlier answer must not draw over this one
+    var render = ++view3d.render;
     leaveFull();
     view3d.setFull = null;
     box.hidden = !sel;
@@ -1055,7 +1062,8 @@
       h('p', { class: 'hint' }, T('view3d_axes_legend')));
 
     // the selection: one for the picture, the list under it and the parts list of the card
-    var selection = null, alone = false;
+    // ready: the picture of this kit is there. Until then the lists can choose, but nothing can be done to a picture that is not there.
+    var selection = null, alone = false, ready = false, failed = false;
     var layerOf = function (line) { return D.geometry.profiles[line.part_type].layer; };
     var tool = function (label, act) { var b = button(label, act); b.disabled = true; return b; };
     var zoomTo = tool(T('view3d_focus'), use(function (v) { v.focus(); }));
@@ -1088,7 +1096,9 @@
       rows.forEach(function (b, k) { b.setAttribute('aria-pressed', String(!!selection && selection.line === k + 1)); });
       Array.prototype.forEach.call(cardRows, function (tr, k) { tr.classList.toggle('picked', !!selection && selection.line === k + 1); });
       only.setAttribute('aria-pressed', String(alone));
-      zoomTo.disabled = only.disabled = clear.disabled = !selection;
+      zoomTo.disabled = only.disabled = !selection || !ready;
+      clear.disabled = !selection;
+      if (failed) return;   // the message that there is no picture stays
       var line = selection && sel.kit.lines[selection.line - 1];
       status.textContent = !line ? T('view3d_pick') : selection.instance
         ? T('view3d_picked', { part: partTitle(line.part_type, sel.system), n: selection.line, sku: line.sku })
@@ -1114,10 +1124,11 @@
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
 
-    var fail = function () { status.textContent = T('view3d_failed'); };
+    var fail = function () { failed = true; ready = false; status.textContent = T('view3d_failed'); mark(); };
     // a click in the picture; while one part is shown alone, a click beside it does not throw the choice away
     view3d.onPick = function (part) { if (part) choose({ line: part.bom_line, instance: part.instance_id }); else if (!alone) choose(null); };
     loadThree(function () {
+      if (render !== view3d.render) return;
       try {
         var model = window.FlueGeometry.build({ candidate: sel, input: rec.input, rules: D.rules, catalog: state.catalog === 'dirty' ? D.catalogDirty : D.catalog, geometry: D.geometry, environment: D.environment });
         if (!view3d.viewer) view3d.viewer = window.FlueView3D.mount(window.THREE, view3d.stage, function (part) { view3d.onPick(part); });
@@ -1128,8 +1139,10 @@
         window.FlueView3D.LAYERS.forEach(function (n) { view3d.viewer.layer(n, view3d.layers[n] !== false); });
         view3d.viewer.section(view3d.section);
         if (selection) view3d.viewer.select(selection);   // chosen while the picture was still loading
+        ready = true;
+        mark();
       } catch (e) { fail(); if (window.console) window.console.error(e); }
-    }, fail);
+    }, function () { if (render === view3d.render) fail(); });
   }
 
   // --- results --------------------------------------------------------------
@@ -1423,9 +1436,9 @@
     });
   }
 
-  // for the checks in test/drawing.test.js, which load this script without a browser
+  // for the checks in test/, which load this script without a browser
   if (window.FLUE_TEST) window.FLUE_TEST.page = {
-    draw: renderDrawing, engine: function () { return engine; }, setLang: setLang,
+    draw: renderDrawing, view3d: renderView3d, engine: function () { return engine; }, setLang: setLang,
     form: function (patch) { Object.assign(state.input, patch); renderForm(); return $('#form'); }
   };
   init();
