@@ -1061,7 +1061,7 @@
     var zoomTo = tool(T('view3d_focus'), use(function (v) { v.focus(); }));
     var only = tool(T('view3d_isolate'), function () { alone = !alone; if (view3d.viewer) view3d.viewer.isolate(alone); mark(); });
     var clear = tool(T('view3d_clear'), function () { choose(null); });
-    var tools = h('div', { class: 'view3d-tools' }, zoomTo, only, clear);
+    var tools = h('div', { class: 'view3d-tools' }, zoomTo, clear, only);
     var layers = {};
     var layerRow = h('fieldset', { class: 'view3d-layers' }, h('legend', null, T('view3d_layers')), window.FlueView3D.LAYERS.map(function (n) {
       var c = layers[n] = checkbox(T('view3d_layer_' + n), view3d.layers[n] !== false, function (on) {

@@ -259,7 +259,7 @@
     "view3d_view_above": "План нижнего узла",
     "view3d_section": "Разрез",
     "view3d_focus": "Приблизить",
-    "view3d_isolate": "Только эта деталь",
+    "view3d_isolate": "Показать только выбранное",
     "view3d_clear": "Снять выбор",
     "view3d_layers": "Показывать",
     "view3d_layer_flue": "Дымоход",

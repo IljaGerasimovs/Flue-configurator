@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const THREE = require('../docs/vendor/three.min.js');
-const { buildScene, applyVisibility, applyHighlight, LAYERS } = require('../docs/view3d.js');
+const { buildScene, applyVisibility, applyHighlight, LAYERS, mount } = require('../docs/view3d.js');
 const { createEngine } = require('../src/engine.js');
 const { build, covers } = require('../src/geometry.js');
 const data = (f) => require('../data/' + f);
@@ -239,4 +239,66 @@ test('3D: a line of the list chooses all its pieces, a click in the picture one 
 
   applyHighlight(built, null);
   assert.deepEqual(pieces.map(colours), own);
+});
+
+// the viewer itself, with a page and a renderer that only remember what they are told: the camera is read from what is drawn
+function viewer(t) {
+  const element = () => ({ on: {}, style: {}, clientWidth: 800, clientHeight: 600, setAttribute() {}, appendChild(c) { return c; }, setPointerCapture() {},
+    addEventListener(type, handler) { this.on[type] = handler; }, getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; } });
+  const canvas = element(), drawn = {}, picks = [];
+  const before = { window: global.window, document: global.document };
+  global.window = { devicePixelRatio: 1, addEventListener() {} };
+  global.document = { createElement: element, createElementNS: element };
+  t.after(() => Object.assign(global, before));
+  const renderer = function () {
+    this.domElement = canvas; this.setPixelRatio = () => {}; this.setSize = () => {};
+    this.render = (scene, camera) => Object.assign(drawn, { camera: [...camera.position.toArray(), ...camera.quaternion.toArray()].map((n) => n.toFixed(6)).join(), fov: camera.fov, planes: this.clippingPlanes.length });
+  };
+  const view = mount({ ...THREE, WebGLRenderer: renderer }, element(), (part) => picks.push(part));
+  view.show(scene({}).model);
+  const seen = () => ({ ...drawn });
+  return { view, seen, canvas, picks };
+}
+
+test('3D: after "show only selection" the camera is as it was before, however it was moved meanwhile', (t) => {
+  const { view, seen } = viewer(t);
+  view.view('front');   // a long lens, so that the lens has to come back too
+  const front = seen();
+  view.select({ line: 1 });
+  view.isolate(true);
+  assert.notEqual(seen().camera, front.camera);
+  view.step('left'); view.step('up'); view.zoom(0.5); view.view('top');
+  view.view('fit');
+  view.isolate(false);
+  assert.deepEqual(seen(), front);
+  // clearing the selection ends it the same way
+  view.select({ line: 1 }); view.isolate(true); view.step('right'); view.select(null);
+  assert.deepEqual(seen(), front);
+});
+
+test('3D: the plan of the bottom unit comes back after "show only selection", and the cut stays as the user set it', (t) => {
+  const { view, seen } = viewer(t);
+  view.view('above');
+  const plan = seen();
+  assert.equal(plan.planes, 1);
+  view.select({ line: 2 });
+  view.isolate(true);
+  assert.equal(seen().planes, 0, 'the lid would cut the part shown alone');
+  view.isolate(false);
+  assert.deepEqual(seen(), plan);
+  // cut while one part is shown: it is still cut afterwards
+  view.isolate(true); view.section(true); view.isolate(false);
+  assert.deepEqual(seen(), { ...plan, planes: 2 });
+});
+
+test('3D: a tap picks, a drag and two fingers do not', (t) => {
+  const { canvas, picks } = viewer(t);
+  const send = (type, pointerId, x, y) => canvas.on[type]({ type, pointerId, clientX: x, clientY: y, buttons: 1 });
+  send('pointerdown', 1, 400, 300); send('pointerup', 1, 400, 300);
+  assert.equal(picks.length, 1);
+  send('pointerdown', 1, 400, 300); send('pointermove', 1, 460, 300); send('pointerup', 1, 460, 300);
+  send('pointerdown', 1, 300, 300); send('pointerdown', 2, 500, 300); send('pointerup', 1, 300, 300); send('pointerup', 2, 500, 300);
+  assert.equal(picks.length, 1);
+  send('pointerdown', 1, 400, 300); send('pointerup', 1, 400, 300);
+  assert.equal(picks.length, 2, 'the next tap picks again');
 });

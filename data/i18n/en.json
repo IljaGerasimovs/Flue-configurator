@@ -259,7 +259,7 @@
     "view3d_view_above": "Plan of the bottom unit",
     "view3d_section": "Cut in half",
     "view3d_focus": "Zoom to part",
-    "view3d_isolate": "Show only this",
+    "view3d_isolate": "Show only selection",
     "view3d_clear": "Clear selection",
     "view3d_layers": "Show",
     "view3d_layer_flue": "Chimney",

@@ -351,15 +351,22 @@
       else if (state.alone) { refresh(); focus(); }
       else refresh();
     }
-    // nothing but the selected parts; the camera goes back where it was when the rest returns
+    // the whole of what the camera shows: where it looks, from where, through what lens, and whether the plan lid is on
+    var cameraState = function () { return { target: target.clone(), distance: distance, angle: angle, lift: lift, fov: camera.fov, plan: plan }; };
+    var restoreCamera = function (s) {
+      target.copy(s.target);
+      distance = s.distance; angle = s.angle; lift = s.lift; camera.fov = s.fov; plan = s.plan;
+      planes();
+    };
+    // nothing but the selected parts; when the rest returns, the camera is as it was before (the cut stays as the user has it)
     function isolate(on) {
       on = !!(on && state.selection);
       if (on === state.alone) return;
       state.alone = on;
-      if (on) before = { target: target.clone(), distance: distance };
+      if (on) before = cameraState();
       refresh();
       if (on) focus();
-      else if (before) { target.copy(before.target); distance = before.distance; before = null; draw(); }
+      else if (before) { restoreCamera(before); before = null; draw(); }
     }
     function view(name) {
       var R = model.room, F = R.flue_axis_x_mm, top = 0, low = R.floor_z_mm;
@@ -401,7 +408,7 @@
       onPick(hit ? partOf(hit.object).userData : null);
     }
 
-    var pointers = {}, moved = 0;
+    var pointers = {}, moved = 0, several = false;
     var spread = function () { var p = Object.keys(pointers).map(function (k) { return pointers[k]; }); return p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0; };
     var zoom = function (k) { distance = Math.min(120, Math.max(0.6, distance * k)); };
     var turn = function (a, l) { angle += a; lift = Math.min(1.54, Math.max(-1.54, lift + l)); };
@@ -417,7 +424,7 @@
       draw();
     };
     var other = function () { return mode === 'turn' ? 'move' : 'turn'; };
-    canvas.addEventListener('pointerdown', function (ev) { canvas.setPointerCapture(ev.pointerId); pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY }; if (Object.keys(pointers).length === 1) moved = 0; });
+    canvas.addEventListener('pointerdown', function (ev) { canvas.setPointerCapture(ev.pointerId); pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY }; if (Object.keys(pointers).length === 1) { moved = 0; several = false; } else several = true; });
     canvas.addEventListener('pointermove', function (ev) {
       var p = pointers[ev.pointerId];
       if (!p) return;
@@ -429,7 +436,7 @@
       else turn(dx * 0.008, dy * 0.006);
       draw();
     });
-    var release = function (ev) { var was = pointers[ev.pointerId]; delete pointers[ev.pointerId]; if (was && ev.type === 'pointerup' && moved < 6 && !Object.keys(pointers).length) pick(ev); };
+    var release = function (ev) { var was = pointers[ev.pointerId]; delete pointers[ev.pointerId]; if (was && ev.type === 'pointerup' && moved < 6 && !several && !Object.keys(pointers).length) pick(ev); };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
