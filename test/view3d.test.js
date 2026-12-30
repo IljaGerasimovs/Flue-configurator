@@ -148,7 +148,7 @@ test('3D: offered in every diameter when the outlet matches the flue, not when a
     assert.ok(candidate.diameter > patch.outlet_mm);
     assert.equal(covers(candidate, r.input), false);
     assert.ok(candidate.kit.notes.some((n) => n.includes(`transition from ${patch.outlet_mm} to ${candidate.diameter} mm`)));
-    assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /back outlet of the same diameter/);
+    assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /outlet of the same diameter/);
   }
   // every system says it, not only the one with a 3D view
   const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
@@ -190,6 +190,50 @@ test('3D: the 150 mm sizes of the door, the plate and the flashing', () => {
   const of = (type, name) => model.profiles[model.instances.find((i) => i.part_type === type).geometry_profile].params[name].value;
   assert.deepEqual([of('CLEAN', 'door_width_mm'), of('BASE', 'plate_side_mm'), of('FLASH', 'sheet_side_mm')], [130, 240, 600]);
   assert.equal(model.room.appliance.z_mm[1], 150);
+});
+
+// A top outlet: the flue stands straight on the appliance, with the collector and the capped tee above the adapter
+test('3D: a top outlet, in every diameter and for every appliance that gets the system', () => {
+  let drawn = 0;
+  for (const appliance of rules.appliances) for (const outlet_mm of appliance.typical_outlets_mm) for (const wall_gap_mm of [50, 800]) {
+    const r = engine.recommend({ ...asked, appliance: appliance.id, outlet_mm, connection: 'top', height_mm: 6000, wall_gap_mm });
+    const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
+    if (!candidate || !covers(candidate, r.input)) continue;
+    drawn++;
+    const model = build({ candidate, input: r.input, rules, catalog, geometry, environment }), where = `${appliance.id} Ø${outlet_mm} gap ${wall_gap_mm}`;
+    const built = buildScene(THREE, model);
+    built.root.updateMatrixWorld(true);
+    built.parts.children.forEach((g, n) => {
+      assert.ok(!g.userData.not_drawn && g.children.length, model.instances[n].instance_id + ' is drawn: ' + where);
+      assert.ok(new THREE.Box3().setFromObject(g, true).min.z >= -5.5, model.instances[n].instance_id + ' stands above the outlet: ' + where);
+    });
+    assert.deepEqual(model.instances.map((i) => i.part_type).filter((t) => ['START', 'DRAIN', 'INSPECT', 'TEE', 'CLEAN'].includes(t)).sort(), ['DRAIN', 'INSPECT', 'START'], where);
+    const room = model.room, box = room.appliance;
+    assert.equal(room.flue_axis_x_mm, 0, where);
+    assert.ok(box.x_mm[0] < 0 && box.x_mm[1] > 0 && box.x_mm[1] < room.wall.face_x_mm && box.z_mm[1] === 0, 'the box ends at the outlet and stops short of the wall: ' + where);
+    const base = model.instances.find((i) => i.part_type === 'BASE'), v = (k) => model.profiles[base.geometry_profile].params[k];
+    assert.equal(v('bore_hole_diameter_mm').value, outlet_mm, 'the flue comes up through the plate: ' + where);
+    assert.equal(v('drain_hole_diameter_mm'), undefined, where);
+    assert.ok(v('arm_length_mm').value > 0, where);
+    const zone = room.service_zone, tee = model.instances.find((i) => i.part_type === 'INSPECT'), drain = model.instances.find((i) => i.part_type === 'DRAIN');
+    assert.deepEqual(zone.z_mm, [drain.from[2], tee.to[2]], where);
+    assert.ok(zone.y_mm[0] > model.outer_diameter_mm / 2, 'the room to serve starts in front of the cap: ' + where);
+    assert.ok(!model.dimensions.some((d) => d.kind === 'outlet_to_axis'), 'there is no run to measure: ' + where);
+    assert.equal(room.floor_z_mm, appliance.outlet_kind === 'hood' ? -environment.hood_connection_above_floor_mm.value : -rules.params.min_outlet_axis_above_floor_mm, where);
+  }
+  assert.ok(drawn >= 20, 'drawn ' + drawn);
+});
+
+test('an open fireplace has its flue on top only, and its smoke hood is said not to be in the kit', () => {
+  const ask = (patch) => engine.recommend({ ...asked, appliance: 'open_fireplace', outlet_mm: 200, height_mm: 6000, ...patch });
+  for (const connection of ['back', 'top']) {
+    const r = ask({ connection });
+    assert.equal(r.input.connection, 'top');
+    for (const c of r.compatible) assert.ok(c.kit.notes.some((n) => /smoke hood/.test(n) && /condensate collector/.test(n)), c.system.id);
+  }
+  const stove = engine.recommend({ ...asked, connection: 'back' });
+  assert.equal(stove.input.connection, 'back');
+  assert.ok(!stove.compatible.some((c) => c.kit.notes.some((n) => /smoke hood/.test(n))));
 });
 
 test('3D: the ready views look the way their names say', () => {

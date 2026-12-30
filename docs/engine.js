@@ -419,6 +419,7 @@
       var notes = [];
       // what has to be done or looked at on site, because the catalog does not have it
       // the adapter and the tee of the catalog are made for the flue diameter: a narrower outlet needs a part that is not listed
+      if (o.hood) notes.push(msg('hood_note', {}));   // no appliance collar: what stands between the fire and the flue is not listed
       if (o.outlet_mm < diameter) notes.push(msg('transition_note', { outlet: o.outlet_mm, diameter: diameter }));
       if (clean) notes.push(msg(viaWall ? 'clean_space_note_outside' : 'clean_space_note', { mm: params.min_outlet_axis_above_floor_mm }));
       if (viaWall) notes.push(msg('through_wall_note', { wall: params.facade_wall_mm, gap: o.gap_mm }));
@@ -843,7 +844,7 @@
         if (c.failed > 0 || !c.diameter) return { na: true };
         c.kit = buildKit(c.sys, c.diameter, c.input.height_mm, {
           location: c.input.location, offset_pairs: c.input.offset_pairs, offset_mm: c.input.offset_mm, condensing: c.app.condensing,
-          solid: c.app.fuel === 'solid',
+          solid: c.app.fuel === 'solid', hood: c.app.outlet_kind === 'hood',
           pitch_deg: c.input.pitch_deg, pitch_assumed: c.input.pitch_assumed, gap_mm: c.input.gap_mm, gap_assumed: c.input.gap_assumed,
           roof_surface_mm: c.input.roof ? c.input.roof.surface_height_mm : null,
           floors: c.input.floors, floors_assumed: c.input.floors_assumed, connection: c.input.connection, run_mm: c.input.run_mm, run_assumed: c.input.run_assumed, rise_mm: c.input.rise_mm, rise_assumed: c.input.rise_assumed,
@@ -894,6 +895,9 @@
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
       inp.connection = inp.connection || 'top';
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
+      // an appliance that has its outlet on one side only says so, and that side is taken whatever was asked
+      var sides = byId(rules.appliances, inp.appliance).connections;
+      if (sides && sides.indexOf(inp.connection) < 0) inp.connection = sides[0];
       if (!byId(rules.locations, inp.location)) throw new Error('Unknown location: ' + inp.location);
       if (!(isFinite(inp.outlet_mm) && inp.outlet_mm > 0)) throw new Error('Outlet diameter must be a positive number');
       if (inp.task === 'retrofit_liner') {

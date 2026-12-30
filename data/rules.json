@@ -96,6 +96,8 @@
     {
       "id": "open_fireplace",
       "label": "Open fireplace",
+      "connections": ["top"],
+      "outlet_kind": "hood",
       "short": "an open fireplace",
       "fuel": "solid",
       "fuel_label": "solid fuel",
@@ -551,6 +553,7 @@
     "clean_space_note": "Check on site before ordering: the cleaning section and its drain go below the tee, so the axis of the appliance outlet should be at least about {mm} mm above the floor, with free space in front of the door. The outlet height is not asked here.",
     "masonry_door_note": "The flue runs inside brickwork, so wherever the kit has a cleaning door or a condensate drain the brickwork needs an opening with its own soot door, on a side a person can get to. It is site work and is not in the kit.",
     "siphon_note": "Lead the condensate drain through a siphon to the sewer, as the appliance manual and local rules say. The siphon and hose are not in the kit.",
+    "hood_note": "An open fireplace needs a smoke hood above the fire and a transition from it to the round flue. Neither is in the catalog or in the price of the kit, and neither is modelled. The smoke hood is not the condensate collector of the kit. Where other notes speak of the appliance outlet, for this fireplace read the point above the hood where the flue starts.",
     "transition_note": "The appliance outlet is Ø{outlet} mm and the flue is Ø{diameter} mm, so a transition from {outlet} to {diameter} mm is needed at the appliance. The catalog does not have it: it is not in the parts list or the price.",
     "tee_built_in_note": "The appliance outlet is at the back or side. The base element of this system takes the connection, so no separate tee is needed.",
     "base_from_side_note": "The appliance outlet is on top. This chimney stands on its own foundation and takes the connection from the side, into its base element: lead the connecting pipe up and turn it to the chimney with a bend. The connecting pipe and the bend are not in the catalog. As for the other systems, the height is measured from the appliance outlet, and {rise} mm of it is the rise to that branch.",
