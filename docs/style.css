@@ -349,6 +349,7 @@ body.view3d-full .side { z-index: 100; }
 .view3d-dim-box[hidden] { display: none; }
 .view3d-dim-box .hint { margin: 6px 0 0; }
 .view3d-dim-crowded:empty { display: none; }
+.view3d-dim-legend { white-space: pre-line; }
 .view3d-dim-groups { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .view3d-dim-scroll { max-height: 220px; overflow: auto; }
 .view3d-dim-list table { width: 100%; border-collapse: collapse; font-size: 13px; }

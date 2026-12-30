@@ -1058,7 +1058,7 @@
       h('div', { class: 'view3d-dim-groups' }, ['height', 'supports', 'walls', 'sections'].map(function (n) {
         return checkbox(T('view3d_dims_' + n), view3d.dimGroups[n] !== false, function (on) { view3d.dimGroups[n] = on; applyDims(); }).label;
       })),
-      h('p', { class: 'hint' }, T('view3d_dim_legend')), dimCrowded, dimList);
+      h('p', { class: 'hint view3d-dim-legend' }, T('view3d_dim_legend')), dimCrowded, dimList);
     var applyDims = function () {
       dimBox.hidden = !view3d.dims;
       if (!model) return;
