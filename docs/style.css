@@ -326,6 +326,34 @@ body.view3d-full .side { z-index: 100; }
 .view3d-cube { position: relative; width: var(--cube); height: var(--cube); transform-style: preserve-3d; }
 .view3d-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 2px solid var(--muted);
   background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.1; cursor: pointer; backface-visibility: hidden; }
+.view3d-cutrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
+.view3d-cutrow[hidden] { display: none; }
+.view3d-cutrow input[type="range"] { flex: 1 1 180px; max-width: 420px; min-width: 0; }
+.view3d-cutrow select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.view3d-cut-text { font-variant-numeric: tabular-nums; }
+.view3d-dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.view3d-dim { color: var(--ink); }
+.view3d-dim-input { color: #2f6fed; }
+.view3d-dim-assumed { color: #a85a00; }
+:root[data-theme="dark"] .view3d-dim-input { color: #8fb4ff; }
+:root[data-theme="dark"] .view3d-dim-assumed { color: #ffb45c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .view3d-dim-input { color: #8fb4ff; } :root:not([data-theme="light"]) .view3d-dim-assumed { color: #ffb45c; } }
+.view3d-dims line { stroke: currentColor; }
+.view3d-dim-line { stroke-width: 1.5; }
+.view3d-dim-ext { stroke-width: 1; opacity: 0.55; }
+.view3d-dims circle { fill: currentColor; }
+.view3d-dims rect { fill: var(--panel); stroke: currentColor; stroke-width: 1; }
+.view3d-dim-assumed rect { stroke-dasharray: 4 2; }
+.view3d-dims text { fill: currentColor; font: 600 12.5px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.view3d-dim-box { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 0; padding: 6px 10px 8px; min-width: 0; }
+.view3d-dim-box[hidden] { display: none; }
+.view3d-dim-box .hint { margin: 6px 0 0; }
+.view3d-dim-crowded:empty { display: none; }
+.view3d-dim-groups { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.view3d-dim-scroll { max-height: 220px; overflow: auto; }
+.view3d-dim-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.view3d-dim-list th, .view3d-dim-list td { text-align: left; font-weight: 400; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.view3d-dim-list td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .view3d-face:hover, .view3d-face:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
 .view3d-face-front { transform: translateZ(calc(var(--cube) / 2)); }
 .view3d-face-back { transform: rotateY(180deg) translateZ(calc(var(--cube) / 2)); }

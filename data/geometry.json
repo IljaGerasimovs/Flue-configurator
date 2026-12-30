@@ -101,6 +101,7 @@
     },
     "BASE": {
       "layer": "fixings",
+      "support": true,
       "shape": "wall console with a plate under the flue",
       "params": {
         "plate_side_mm": {
@@ -128,6 +129,7 @@
     },
     "BRACKET": {
       "layer": "fixings",
+      "support": true,
       "shape": "clamp band with an arm to the wall",
       "params": {
         "band_height_mm": {
@@ -268,6 +270,7 @@
     },
     "BRACE": {
       "layer": "fixings",
+      "support": true,
       "shape": "roof brace with struts",
       "params": {
         "band_height_mm": { "value": 40, "status": "assumed" },
@@ -278,11 +281,13 @@
     },
     "SUPPORT": {
       "layer": "fixings",
+      "support": true,
       "shape": "liner support at the foot",
       "params": {}
     },
     "CLAMP": {
       "layer": "fixings",
+      "support": true,
       "shape": "liner clamp at the top",
       "params": {}
     }
