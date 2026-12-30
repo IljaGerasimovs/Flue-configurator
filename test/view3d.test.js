@@ -134,18 +134,62 @@ test('3D: over heights, roofs, floors and gaps every line of the list is drawn, 
   assert.ok(seen.has('BRACE') && seen.has('BRACKET') && seen.has('PLATE'), [...seen].join());
 });
 
-test('3D: offered only for a 150 mm outlet, and a narrower one is told about the transition that is not listed', () => {
-  for (const outlet_mm of [130, 150]) {
-    const r = engine.recommend({ ...asked, outlet_mm, flue_mm: 150 });
-    const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
-    assert.equal(candidate.diameter, 150);
-    assert.equal(covers(candidate, r.input), outlet_mm === 150);
-    assert.equal(candidate.kit.notes.some((n) => /transition from 130 to 150 mm/.test(n)), outlet_mm === 130);
-    if (outlet_mm === 130) assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /150 mm back outlet/);
+test('3D: offered in every diameter when the outlet matches the flue, not when a transition is needed', () => {
+  const twin = (patch) => { const r = engine.recommend({ ...asked, ...patch }); return { r, candidate: r.compatible.find((c) => c.system.id === 'twin-316') }; };
+  const diameters = systems.systems.find((s) => s.id === 'twin-316').diameters_mm;
+  for (const outlet_mm of diameters) {
+    // a wood stove is never given a flue under 150 mm here, so the thin ones are asked for a pellet stove
+    const { r, candidate } = twin({ outlet_mm, appliance: 'pellet_stove' });
+    assert.equal(candidate.diameter, outlet_mm);
+    assert.ok(covers(candidate, r.input), 'Ø' + outlet_mm);
+  }
+  for (const patch of [{ outlet_mm: 130, flue_mm: 150 }, { outlet_mm: 120 }]) {
+    const { r, candidate } = twin(patch);
+    assert.ok(candidate.diameter > patch.outlet_mm);
+    assert.equal(covers(candidate, r.input), false);
+    assert.ok(candidate.kit.notes.some((n) => n.includes(`transition from ${patch.outlet_mm} to ${candidate.diameter} mm`)));
+    assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /back outlet of the same diameter/);
   }
   // every system says it, not only the one with a 3D view
   const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
   for (const c of r.compatible) assert.equal(c.kit.notes.some((n) => /transition from 130/.test(n)), c.diameter > 130, c.system.id);
+});
+
+// The sizes of a few parts follow the diameter: each has to stay in proportion at the ends of every range
+test('3D: in every diameter the parts fit the casing, the wall and the roof', () => {
+  for (const D of systems.systems.find((s) => s.id === 'twin-316').diameters_mm) {
+    for (const patch of [{ wall_gap_mm: 50 }, { wall_gap_mm: 800, height_mm: 2000, roof_pitch_deg: 50 }, { height_mm: 9000, floors: 3, roof_pitch_deg: 0 }]) {
+      const { model, built, boxes } = scene({ ...patch, outlet_mm: D, appliance: 'pellet_stove' });
+      const where = `Ø${D} ${JSON.stringify(patch)}`, casing = model.outer_diameter_mm, F = model.room.flue_axis_x_mm, wall = model.room.wall.face_x_mm;
+      assert.equal(built.parts.children.length, model.instances.length);
+      boxes.forEach((b) => {
+        assert.ok(!b.not_drawn && !b.box.isEmpty(), b.instance_id + ': ' + where);
+        assert.ok(b.box.min.z >= model.room.floor_z_mm - 0.5, b.instance_id + ' below the floor: ' + where);
+      });
+      assert.ok(F - casing / 2 >= 0, 'the casing clears the appliance: ' + where);
+      assert.ok(model.room.appliance.z_mm[1] > casing / 2, 'the appliance is drawn higher than the pipe that leaves it: ' + where);
+      for (const i of model.instances) {
+        const v = (k) => model.profiles[i.geometry_profile].params[k].value;
+        if (i.part_type === 'CLEAN') assert.ok(v('door_width_mm') < casing, 'the door is narrower than the casing: ' + where);
+        if (i.part_type === 'BASE') {
+          assert.ok(v('plate_side_mm') > casing && F + v('plate_side_mm') / 2 < wall, 'the plate carries the casing and stops short of the wall: ' + where);
+          near(F + v('plate_side_mm') / 2 + v('arm_length_mm'), wall, 0.5, 'the arm reaches the wall: ' + where);
+          assert.ok(v('arm_length_mm') > 0, where);
+        }
+        if (i.part_type === 'FLASH') assert.ok(v('sheet_side_mm') * Math.cos(i.tilt_deg * Math.PI / 180) >= v('cone_bottom_diameter_mm'), 'the cone stands on the sheet: ' + where);
+      }
+      const figure = (kind) => model.dimensions.find((d) => d.kind === kind).value_mm;
+      assert.equal(figure('flue_diameter'), D, where);
+      assert.equal(figure('casing_diameter'), casing, where);
+    }
+  }
+});
+
+test('3D: the 150 mm sizes of the door, the plate and the flashing', () => {
+  const { model } = scene({});
+  const of = (type, name) => model.profiles[model.instances.find((i) => i.part_type === type).geometry_profile].params[name].value;
+  assert.deepEqual([of('CLEAN', 'door_width_mm'), of('BASE', 'plate_side_mm'), of('FLASH', 'sheet_side_mm')], [130, 240, 600]);
+  assert.equal(model.room.appliance.z_mm[1], 150);
 });
 
 test('3D: the ready views look the way their names say', () => {

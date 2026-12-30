@@ -39,7 +39,8 @@
   },
   "appliance_top_above_outlet_mm": {
     "value": 150,
-    "status": "assumed"
+    "status": "assumed",
+    "note": "for a wide flue the box is drawn higher: at least 50 mm above the casing of the pipe that leaves it"
   },
   "door_faces": {
     "value": [

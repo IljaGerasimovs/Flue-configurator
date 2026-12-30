@@ -75,10 +75,7 @@
           "status": "assumed",
           "from": "catalog"
         },
-        "door_width_mm": {
-          "value": 130,
-          "status": "assumed"
-        },
+        "door_width_mm": { "status": "derived", "note": "130 mm, or the outer diameter less 40 mm where that is smaller (both figures are assumed)" },
         "door_height_mm": {
           "value": 160,
           "status": "assumed"
@@ -104,10 +101,7 @@
       "support": true,
       "shape": "wall console with a plate under the flue",
       "params": {
-        "plate_side_mm": {
-          "value": 240,
-          "status": "assumed"
-        },
+        "plate_side_mm": { "status": "derived", "note": "outer diameter plus 40 mm (the 40 mm is assumed)" },
         "plate_thickness_mm": {
           "value": 5,
           "status": "assumed"
@@ -198,10 +192,7 @@
       "layer": "fixings",
       "shape": "roof flashing: square sheet in the roof plane with a cone",
       "params": {
-        "sheet_side_mm": {
-          "value": 600,
-          "status": "assumed"
-        },
+        "sheet_side_mm": { "status": "derived", "note": "outer diameter plus 400 mm (the 400 mm is assumed)" },
         "cone_height_mm": {
           "value": 150,
           "status": "assumed"
