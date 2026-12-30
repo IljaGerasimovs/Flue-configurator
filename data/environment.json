@@ -8,6 +8,20 @@
     "status": "assumed",
     "note": "from the casing to the wall, as the form defines it; the person can give it"
   },
+  "hood_connection_above_floor_mm": {
+    "value": 1200,
+    "status": "assumed",
+    "note": "for an open fireplace: from the floor to where the flue starts above the smoke hood; the fireplace and the hood are not modelled"
+  },
+  "hood_box_width_mm": {
+    "value": 800,
+    "status": "assumed",
+    "note": "the plain box drawn in place of an open fireplace"
+  },
+  "hood_box_depth_mm": {
+    "value": 500,
+    "status": "assumed"
+  },
   "wall_thickness_mm": {
     "value": 300,
     "status": "assumed"

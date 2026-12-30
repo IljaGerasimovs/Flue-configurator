@@ -221,8 +221,29 @@
         var from = new THREE.Vector3().fromArray(i.from), dir = new THREE.Vector3().fromArray(i.to).sub(from).normalize();
         rod(g, i.from, from.clone().addScaledVector(dir, 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
       };
+      var spout = function (at) {   // out towards the side the chimney is serviced from
+        rod(g, [i.from[0], OD / 2 - 2, at], [i.from[0], OD / 2 + v('drain_length_mm'), at], v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
+      };
       if (i.part_type === 'PIPE' || i.part_type === 'TEE') tube();
-      else if (i.part_type === 'CLEAN') {
+      else if (i.part_type === 'DRAIN') { tube(); spout((i.from[2] + i.to[2]) / 2); }
+      else if (i.part_type === 'START') {
+        // from the single wall of the outlet out to the casing: a plain cone, the real shape is not known
+        var bore = v('inner_flue_diameter_mm') / 2;
+        rod(g, i.from, i.to, bore + v('inner_wall_mm') + 6, OD / 2, material(COLOR.casing), true);
+        rod(g, i.from, i.to, bore, bore, material(COLOR.inner), true);
+      } else if (i.part_type === 'INSPECT') {
+        // a tee with a cap: the body, and a short branch of the same diameter towards the front
+        var mid = (i.from[2] + i.to[2]) / 2, end = OD / 2 + v('cap_beyond_casing_mm'), core = v('inner_flue_diameter_mm') / 2;
+        var woolR = core + v('inner_wall_mm') + v('insulation_mm') / 2;
+        [[OD / 2, COLOR.casing], [woolR, COLOR.wool], [core, COLOR.inner]].forEach(function (layer) {
+          var r = layer[0], steps = Math.ceil((i.to[2] - z) / 4);
+          trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) { return q.y > 0 && Math.hypot(q.x - F, q.z - mid) < r - 0.5; });
+          trim(rod(g, [F, 0, mid], [F, end, mid], r, r, material(layer[1]), true, Math.ceil(end / 4)), function (q) { return Math.hypot(q.x - F, q.y) < r - 0.5; });
+        });
+        rod(g, i.from, [F, 0, z + 8], OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
+        rod(g, [F, end, mid], [F, end + v('cap_thickness_mm'), mid], OD / 2 + 3, OD / 2 + 3, material(COLOR.metal));
+        rod(g, [F, end + v('cap_thickness_mm'), mid], [F, end + v('cap_thickness_mm') + 2, mid], core, core, material(COLOR.door));   // marks what is opened
+      } else if (i.part_type === 'CLEAN') {
         tube();
         var zm = (i.from[2] + i.to[2]) / 2, radius = OD / 2 + 3, angle = 2 * Math.asin(Math.min(1, v('door_width_mm') / 2 / radius));
         // towards door_faces = +y: a piece of a cylinder a little wider than the casing
@@ -233,7 +254,8 @@
         rod(g, [i.from[0], 0, z - v('drain_length_mm')], [i.from[0], 0, z], v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
       } else if (i.part_type === 'BASE') {
         var side = v('plate_side_mm') / 2, t = v('plate_thickness_mm'), arm = v('arm_section_mm');
-        sheet(g, F - side, F + side, side, F, v('drain_hole_diameter_mm') / 2, v('drain_hole_diameter_mm') / 2, z - t, t, material(COLOR.metal));
+        var pass = v('bore_hole_diameter_mm') ? v('bore_hole_diameter_mm') / 2 + 1 : v('drain_hole_diameter_mm') / 2;   // a hair wider than the inner tube, or the two faces flicker
+        sheet(g, F - side, F + side, side, F, pass, pass, z - t, t, material(COLOR.metal));
         box(g, F + side, wallX, -arm / 2, arm / 2, z - arm, z, material(COLOR.metal));
       } else if (i.part_type === 'BRACKET') {
         var h = v('band_height_mm'), outer = OD / 2 + v('band_thickness_mm'), ring = new THREE.Shape();
@@ -500,8 +522,9 @@
       if (name !== 'fit') camera.fov = FACES.indexOf(name) >= 0 ? 14 : 35;
       if (name === 'fit') fit();
       else if (VIEWS[name]) { angle = VIEWS[name][0]; lift = VIEWS[name][1]; fit(); }
-      else if (name === 'foot') { at(F - 250, -150); angle = 0.3; lift = 0.2; frame(Math.max(1500, 1700 / aspect)); }
-      else if (name === 'above') { at(F - 200, 0); target.z = -0.15; angle = 0; lift = 1.54; frame(Math.max(1500, 1700 / aspect)); }
+      // a back outlet has its appliance beside the flue, a top one straight under it
+      else if (name === 'foot') { if (F > 0) at(F - 250, -150); else at(0, 100); angle = 0.3; lift = 0.2; frame(Math.max(1500, 1700 / aspect)); }
+      else if (name === 'above') { at(F > 0 ? F - 200 : 0, 0); target.z = -0.15; angle = 0; lift = 1.54; frame(Math.max(1500, 1700 / aspect)); }
       else { at(F - 200, (top + low) / 2); target.z = 0; angle = 0.5; lift = 0.12; frame(Math.max((top - low) * 1.12, 2600 / aspect)); }
       draw();
     }

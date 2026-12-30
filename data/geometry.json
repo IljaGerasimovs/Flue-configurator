@@ -242,7 +242,10 @@
     "START": {
       "layer": "flue",
       "shape": "adapter from the appliance outlet",
-      "params": {}
+      "params": {
+        "length_mm": {"status": "assumed", "from": "catalog"},
+        "casing_shape": {"value": null, "status": "unknown", "note": "How the adapter widens from the single wall of the outlet to the casing is not known; a plain cone is drawn."}
+      }
     },
     "ELBOW45": {
       "layer": "flue",
@@ -252,12 +255,20 @@
     "INSPECT": {
       "layer": "flue",
       "shape": "inspection section with a door",
-      "params": {}
+      "params": {
+        "length_mm": {"status": "assumed", "from": "catalog"},
+        "cap_beyond_casing_mm": {"value": 50, "status": "assumed", "note": "how far the capped branch stands out from the casing"},
+        "cap_thickness_mm": {"value": 12, "status": "assumed"}
+      }
     },
     "DRAIN": {
       "layer": "flue",
       "shape": "condensate drain",
-      "params": {}
+      "params": {
+        "length_mm": {"status": "assumed", "from": "catalog"},
+        "drain_diameter_mm": {"value": 25, "status": "assumed"},
+        "drain_length_mm": {"value": 60, "status": "assumed", "note": "Where the liquid goes past the spout is not modelled: no vessel or hose is drawn."}
+      }
     },
     "BRACE": {
       "layer": "fixings",
