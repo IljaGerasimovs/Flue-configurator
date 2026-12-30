@@ -951,7 +951,7 @@
 
   // --- 3D view -------------------------------------------------------------
   // one case so far (see data/environment.json); three.js is loaded only when the view is first asked for
-  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, section: false, showList: true, panel: true, panelHeight: 0, mode: 'turn', setFull: null, render: 0 };
+  var view3d = { open: false, viewer: null, stage: null, shown: {}, layers: {}, cut: { on: false, axis: 'y', at: {} }, dims: false, dimGroups: {}, dimList: false, showList: true, panel: true, panelHeight: 0, mode: 'turn', setFull: null, render: 0 };
   function leaveFull() { if (view3d.setFull) view3d.setFull(false); }
   if (document.addEventListener) {
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') leaveFull(); });
@@ -1029,8 +1029,62 @@
       else if (!on && document.fullscreenElement) document.exitFullscreen().catch(refused);
     };
 
+    // the section plane and the dimensions; both need the model, which arrives with the viewer
+    var model = null;
+    var cutAxis = h('select', { 'aria-label': T('view3d_cut_axis') }, ['y', 'x', 'z'].map(function (n) { return h('option', { value: n }, T('view3d_cut_' + n)); }));
+    var cutAt = h('input', { type: 'range', step: '10', 'aria-label': T('view3d_cut_pos') }), cutText = h('output', { class: 'view3d-cut-text' });
+    var cutRow = h('div', { class: 'view3d-cutrow' }, cutAxis, cutAt, cutText);
+    cutAxis.value = view3d.cut.axis;
+    var applyCut = function () {
+      var axis = view3d.cut.axis;
+      cutRow.hidden = !view3d.cut.on;
+      cutAxis.disabled = cutAt.disabled = !model;
+      if (!model) return;
+      var range = window.FlueView3D.cutRange(model, axis), rel = view3d.cut.at[axis];
+      rel = rel === undefined ? range.home : Math.min(range.max, Math.max(range.min, rel));
+      cutAt.min = String(range.min);
+      cutAt.max = String(range.max);
+      cutAt.value = String(rel);
+      cutText.textContent = T(axis === 'z' ? 'view3d_cut_at_z' : 'view3d_cut_at_axis', { mm: rel });
+      view3d.viewer.section({ on: view3d.cut.on, axis: axis, at: range.zero + rel });
+    };
+    cutAxis.addEventListener('change', function () { view3d.cut.axis = cutAxis.value; applyCut(); });
+    cutAt.addEventListener('input', function () { view3d.cut.at[view3d.cut.axis] = Number(cutAt.value); applyCut(); });
+
+    var dimCrowded = h('p', { class: 'hint view3d-dim-crowded' }), dimRows = h('tbody');
+    var dimList = h('details', { class: 'view3d-dim-list', open: view3d.dimList }, h('summary', null, T('view3d_dim_list')), h('div', { class: 'view3d-dim-scroll' }, h('table', null, dimRows)));
+    dimList.addEventListener('toggle', function () { view3d.dimList = dimList.open; });
+    var dimBox = h('fieldset', { class: 'view3d-dim-box' }, h('legend', null, T('view3d_dims')),
+      h('div', { class: 'view3d-dim-groups' }, ['height', 'supports', 'walls', 'sections'].map(function (n) {
+        return checkbox(T('view3d_dims_' + n), view3d.dimGroups[n] !== false, function (on) { view3d.dimGroups[n] = on; applyDims(); }).label;
+      })),
+      h('p', { class: 'hint view3d-dim-legend' }, T('view3d_dim_legend')), dimCrowded, dimList);
+    var applyDims = function () {
+      dimBox.hidden = !view3d.dims;
+      if (!model) return;
+      var groups = null;
+      if (view3d.dims) {
+        groups = {};
+        ['height', 'supports', 'walls', 'sections'].forEach(function (n) { groups[n] = view3d.dimGroups[n] !== false; });
+      }
+      view3d.viewer.dimensions(groups, function (n) {
+        var text = n ? T('view3d_dim_crowded', { n: n }) : '';
+        if (dimCrowded.textContent !== text) dimCrowded.textContent = text;
+      });
+    };
+    var listDims = function () {
+      append(dimRows, (model.dimensions || []).map(function (d) {
+        var name = T('view3d_dim_' + d.kind, d.part_type ? { part: partTitle(d.part_type, sel.system), n: d.bom_line } : {});
+        return h('tr', { class: 'view3d-dim-' + d.status }, h('th', { scope: 'row' }, name),
+          h('td', { class: 'num' }, d.value_mm === null ? '\u2014' : d.value_mm + ' ' + T('view3d_mm')), h('td', null, T('view3d_src_' + d.status)));
+      }));
+    };
     var bar = h('div', { class: 'view3d-bar' }, ['all', 'foot', 'above'].map(function (n) { return button(T('view3d_view_' + n), use(function (v) { showAll(); v.view(n); })); }),
-      pickView, panelButton, fullButton, checkbox(T('view3d_section'), view3d.section, function (on) { view3d.section = on; if (view3d.viewer) view3d.viewer.section(on); }).label);
+      pickView, panelButton, fullButton,
+      checkbox(T('view3d_section'), view3d.cut.on, function (on) { view3d.cut.on = on; applyCut(); }).label,
+      checkbox(T('view3d_dims'), view3d.dims, function (on) { view3d.dims = on; if (on && !view3d.panel) showPanel(true); applyDims(); }).label);
+    applyCut();
+    applyDims();
     if (!view3d.stage) view3d.stage = h('div', { class: 'view3d-stage' });
 
     // dragging the bar under the picture: on the page it makes the picture taller or lower,
@@ -1142,8 +1196,8 @@
     // the rows of the card's own parts list choose too (with a keyboard, the list under the picture does the same)
     Array.prototype.forEach.call(cardRows, function (tr, k) { tr.onclick = function () { toggleLine(k + 1); }; tr.classList.add('pickable'); });
 
-    append(panel, [status, tools, list, layerRow, controls, axes, h('p', { class: 'hint view3d-help view3d-help-mouse' }, T('view3d_help')), h('p', { class: 'hint view3d-help view3d-help-touch' }, T('view3d_help_touch'))]);
-    append(shell, [bar, view3d.stage, grip, panel]);
+    append(panel, [status, tools, list, dimBox, layerRow, controls, axes, h('p', { class: 'hint view3d-help view3d-help-mouse' }, T('view3d_help')), h('p', { class: 'hint view3d-help view3d-help-touch' }, T('view3d_help_touch'))]);
+    append(shell, [bar, cutRow, view3d.stage, grip, panel]);
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
 
@@ -1153,14 +1207,16 @@
     loadThree(function () {
       if (render !== view3d.render) return;
       try {
-        var model = window.FlueGeometry.build({ candidate: sel, input: rec.input, rules: D.rules, catalog: state.catalog === 'dirty' ? D.catalogDirty : D.catalog, geometry: D.geometry, environment: D.environment });
+        model = window.FlueGeometry.build({ candidate: sel, input: rec.input, rules: D.rules, catalog: state.catalog === 'dirty' ? D.catalogDirty : D.catalog, geometry: D.geometry, environment: D.environment });
         if (!view3d.viewer) view3d.viewer = window.FlueView3D.mount(window.THREE, view3d.stage, function (part) { view3d.onPick(part); });
         view3d.viewer.labels(faceNames);
         view3d.viewer.mode(view3d.mode);
         view3d.viewer.show(model, !!view3d.shown.once);
         view3d.shown.once = true;
         window.FlueView3D.LAYERS.forEach(function (n) { view3d.viewer.layer(n, view3d.layers[n] !== false); });
-        view3d.viewer.section(view3d.section);
+        applyCut();
+        listDims();
+        applyDims();
         if (selection) view3d.viewer.select(selection);   // chosen while the picture was still loading
         ready = true;
         mark();

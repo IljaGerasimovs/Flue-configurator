@@ -53,7 +53,71 @@ function profileOf({ geometry, rules, system, item, gap }) {
     params[k] = { ...base.params[k] };
     if (params[k].value === undefined) params[k].value = figures[k];
   });
-  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, layer: base.layer, shape: base.shape, params };
+  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, layer: base.layer, support: !!base.support, shape: base.shape, params };
+}
+
+/**
+ * The dimensions of a placed model, taken from where the parts stand, so that a new part brings its own. Each says where
+ * its figure comes from: input (the person gave it), derived (worked out from other figures), assumed (a choice of this
+ * demo) or unknown (no value). No figure here is a manufacturer's. `from` and `to` are points of the model, `parts` the
+ * instances it measures and `layers` what of the building it leans on; one without points is only listed.
+ */
+function dimensionsOf({ instances, profiles, room, input, kit, system, outer, diameter }) {
+  const out = [], F = room.flue_axis_x_mm, wallX = room.wall.face_x_mm, round = (n) => Math.round(n);
+  const add = (group, kind, status, value, from, to, parts, layers, more) => out.push(Object.assign(
+    { id: kind + '#' + (out.filter((d) => d.kind === kind).length + 1), group, kind, status, value_mm: value === null ? null : round(value), parts: parts || [], layers: layers || [] },
+    from ? { from, to } : {}, more || {}));
+  const length = (i) => Math.hypot(i.to[0] - i.from[0], i.to[1] - i.from[1], i.to[2] - i.from[2]);
+  const along = instances.filter((i) => i.layer === 'flue' && length(i) > 0);
+  const top = Math.max(...along.map((i) => i.to[2]));
+  const ids = (list) => list.map((i) => i.instance_id);
+
+  add('height', 'floor_to_outlet', 'assumed', -room.floor_z_mm, [F, 0, room.floor_z_mm], [F, 0, 0], [], ['floors']);
+  add('height', 'outlet_to_top', 'derived', top, [F, 0, 0], [F, 0, top], ids(along.filter((i) => i.to[2] === top)));
+  if (Math.round(top) !== input.height_mm) add('height', 'height_asked', 'input', input.height_mm);
+
+  const supports = instances.filter((i) => profiles[i.geometry_profile].support);
+  const levels = [...new Set(supports.map((i) => i.from[2]))].sort((a, b) => a - b);
+  const at = (z) => supports.filter((i) => i.from[2] === z);
+  levels.slice(1).forEach((z, n) => add('supports', 'between_supports', 'derived', z - levels[n], [F, 0, levels[n]], [F, 0, z], ids(at(levels[n]).concat(at(z)))));
+  const last = levels[levels.length - 1];
+  if (levels.length && top > last) add('supports', 'above_last_support', 'derived', top - last, [F, 0, last], [F, 0, top], ids(at(last)));
+
+  along.forEach((i) => add('sections', 'section_length', 'derived', length(i), i.from, i.to, [i.instance_id], [], { part_type: i.part_type, bom_line: i.bom_line }));
+
+  const pipes = along.filter((i) => i.part_type === 'PIPE' && i.from[0] === i.to[0]);
+  const across = (i, share, d, kind) => {
+    const z = i.from[2] + (i.to[2] - i.from[2]) * share;
+    add('walls', kind, 'derived', d, [i.from[0] - d / 2, 0, z], [i.from[0] + d / 2, 0, z], [i.instance_id]);
+  };
+  if (pipes.length) {
+    across(pipes[0], 0.6, outer, 'casing_diameter');
+    across(pipes[pipes.length > 1 ? 1 : 0], 0.3, diameter, 'flue_diameter');
+  }
+  const onWall = instances.filter((i) => i.part_type === 'BRACKET' && i.fixed_to === 'wall');
+  const gapAt = onWall[0] || supports[0];
+  if (gapAt) {
+    const z = gapAt.from[2];
+    add('walls', 'wall_gap', input.gap_assumed ? 'assumed' : 'input', wallX - F - outer / 2, [F + outer / 2, 0, z], [wallX, 0, z], [gapAt.instance_id], ['wall']);
+    const second = onWall[1] || gapAt;
+    add('walls', 'axis_to_wall', 'derived', wallX - F, [F, 0, second.from[2]], [wallX, 0, second.from[2]], [second.instance_id], ['wall']);
+  }
+  add('walls', 'outlet_to_axis', 'derived', F, [0, 0, 0], [F, 0, 0], [], ['appliance']);
+  room.slabs.slice(0, 1).forEach((s) => add('walls', 'clearance', 'assumed', system.clearance_mm,
+    [F - outer / 2 - system.clearance_mm, 0, s.mid_z_mm], [F - outer / 2, 0, s.mid_z_mm], [], ['floors']));
+  if (room.service_zone) {
+    const z = room.service_zone.z_mm[0], y = room.service_zone.y_mm;
+    add('walls', 'service_depth', room.parameters.service_zone_depth_mm.status, y[1] - y[0], [F, y[0], z], [F, y[1], z], ids(instances.filter((i) => i.part_type === 'CLEAN')), ['zone']);
+  }
+
+  // what is not known is said so, once for each kind of part that has such a figure
+  const listed = new Set();
+  instances.forEach((i) => Object.entries(profiles[i.geometry_profile].params).forEach(([name, p]) => {
+    if (p.status !== 'unknown' || !name.endsWith('_mm') || listed.has(i.part_type + name)) return;
+    listed.add(i.part_type + name);
+    add('walls', name.slice(0, -3), 'unknown', null, null, null, [i.instance_id], [], { part_type: i.part_type, bom_line: i.bom_line });
+  }));
+  return out;
 }
 
 /** The one case a 3D view is offered for. The page and build() both ask here. */
@@ -169,7 +233,8 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   const clean = instances.find((i) => i.part_type === 'CLEAN');
   const half = environment.service_zone_width_mm.value / 2;
   room.service_zone = { x_mm: [flueX - half, Math.min(wallX, flueX + half)], y_mm: [outer / 2, outer / 2 + environment.service_zone_depth_mm.value], z_mm: [clean.from[2], clean.to[2]] };
-  return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room };
+  const dimensions = dimensionsOf({ instances, profiles, room, input, kit, system, outer, diameter: candidate.diameter });
+  return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room, dimensions };
 }
 
 return { build, covers };

@@ -65,6 +65,77 @@
     });
   }
 
+  // where a section plane can stand, in mm from the flue axis (x and y) or from the appliance outlet (z)
+  function cutRange(model, axis) {
+    var R = model.room, F = R.flue_axis_x_mm, tens = function (n) { return Math.round(n / 10) * 10; };
+    if (axis === 'x') return { zero: F, min: tens(R.display.floor.x_mm[0] - F), max: tens(R.display.floor.x_mm[1] - F), home: 0 };
+    if (axis === 'y') return { zero: 0, min: -600, max: 600, home: 0 };
+    var top = model.instances.reduce(function (t, i) { return Math.max(t, i.to[2]); }, 0);
+    return { zero: 0, min: tens(R.floor_z_mm), max: tens(top) + 100, home: tens((R.floor_z_mm + top) / 2) };
+  }
+  // the plane for three.js (in metres, y up) that cuts the model at `at` mm of its own axis: across y the half behind stays,
+  // across x the half with the wall, across z the part below
+  function cutPlane(axis, at) {
+    if (axis === 'x') return { normal: [1, 0, 0], constant: -at / 1000 };
+    if (axis === 'z') return { normal: [0, -1, 0], constant: at / 1000 };
+    return { normal: [0, 0, 1], constant: at / 1000 };
+  }
+
+  var MARK = { input: '\u270e', derived: '\u2211', assumed: '\u2248' };
+  var ORDER = ['height', 'supports', 'walls', 'sections'];
+  var SHORTEST = 24;   // pixels a measured distance needs in the picture to be labelled
+  // how far from what it measures a dimension across the picture is drawn, in pixels; below zero is upwards
+  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, section_length: 26, outlet_to_axis: 56 };
+
+  /**
+   * Lays dimensions out over the picture. `project` gives the pixel of a point of the model and the pixels one mm takes
+   * there, `box` the size of the picture, `radius` that of the chimney in mm, `taken` rectangles to keep clear of.
+   * Returns what can be read, and how many had no room for their label.
+   */
+  function layoutDimensions(dims, project, box, radius, taken) {
+    var used = (taken || []).slice(), items = [], crowded = 0;
+    var free = function (r) { return used.every(function (u) { return r.x + r.w <= u.x || u.x + u.w <= r.x || r.y + r.h <= u.y || u.y + u.h <= r.y; }); };
+    dims.slice().sort(function (a, b) { return ORDER.indexOf(a.group) - ORDER.indexOf(b.group); }).forEach(function (d) {
+      var p = project(d.from), q = project(d.to);
+      if (!p || !q) return;
+      var dx = q.x - p.x, dy = q.y - p.y, length = Math.hypot(dx, dy), perMm = (p.perMm + q.perMm) / 2;
+      if (length < 1 || length < 0.35 * d.value_mm * perMm) return;   // seen end on, it says nothing
+      if (length < SHORTEST) { crowded++; return; }   // too small a thing at this zoom to say which it is
+      var ux = dx / length, uy = dy / length, upright = Math.abs(dy) > Math.abs(dx), nx = -uy, ny = ux, off;
+      if (upright) {
+        var side = d.group === 'sections' ? 1 : -1;
+        if (nx * side < 0) { nx = -nx; ny = -ny; }
+        off = radius * perMm + (d.group === 'height' ? 122 : 26);
+      } else {
+        off = ACROSS[d.kind] || 22;
+        if (ny * off < 0) { nx = -nx; ny = -ny; }
+        off = Math.abs(off);
+      }
+      var a = [p.x + nx * off, p.y + ny * off], b = [q.x + nx * off, q.y + ny * off];
+      var text = MARK[d.status] + ' ' + (/_diameter$/.test(d.kind) ? '\u00d8' : '') + d.value_mm, w = text.length * 7.5 + 10, h = 19;
+      var out = upright ? w / 2 + 3 : h / 2 + 2, slide = upright ? h + 3 : w + 4;
+      // beside its line, or, where the picture has no room there, on it
+      var spot = null;
+      [out, 0].some(function (beside) {
+        return [0, 1, -1, 2, -2].some(function (k) {
+          var cx = (a[0] + b[0]) / 2 + nx * beside + ux * slide * k, cy = (a[1] + b[1]) / 2 + ny * beside + uy * slide * k;
+          var r = { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+          if (r.x < 0 || r.y < 0 || r.x + w > box.width || r.y + h > box.height || !free(r)) return false;
+          spot = r;
+          return true;
+        });
+      });
+      if (!spot) {   // counted only if what it measures is in the picture: the rest is simply out of view
+        var mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+        if (mx >= 0 && my >= 0 && mx <= box.width && my <= box.height) crowded++;
+        return;
+      }
+      used.push(spot);
+      items.push({ id: d.id, status: d.status, text: text, line: [a, b], ext: [[[p.x, p.y], a], [[q.x, q.y], b]], label: spot });
+    });
+    return { items: items, crowded: crowded };
+  }
+
   function buildScene(THREE, model) {
     var R = model.room, F = R.flue_axis_x_mm, OD = model.outer_diameter_mm, wallX = R.wall.face_x_mm;
     var root = new THREE.Group(), parts = new THREE.Group(), building = new THREE.Group(), zone = new THREE.Group();
@@ -258,7 +329,7 @@
     var parts = null, built = null, model = null, mode = 'turn', before = null;
     var state = { layers: {}, selection: null, alone: false };
     var target = new THREE.Vector3(), angle = 0.5, lift = 0.25, distance = 8;
-    var cut = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);   // keeps the half behind the flue axis
+    var cut = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);   // the section the person moves
     var lid = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.6);   // keeps what is lower than 600 mm above the outlet
     var halved = false, plan = false;
     function planes() { renderer.clippingPlanes = [halved && cut, plan && lid].filter(Boolean); }
@@ -270,6 +341,9 @@
       parent.appendChild(el);
       return el;
     };
+    var SVG = 'http://www.w3.org/2000/svg';
+    var sheetOfDims = element(host, 'svg', 'view3d-dims', SVG), groups = null, report = null;
+    sheetOfDims.setAttribute('aria-hidden', 'true');
     var gizmo = element(host, 'div', 'view3d-gizmo'), cube = element(element(gizmo, 'div', 'view3d-cube-box'), 'div', 'view3d-cube');
     var faces = {};
     FACES.forEach(function (name) {
@@ -278,7 +352,7 @@
       face.setAttribute('data-view', name);
       face.addEventListener('click', function () { view(name); });
     });
-    var SVG = 'http://www.w3.org/2000/svg', svg = element(gizmo, 'svg', 'view3d-axes', SVG);
+    var svg = element(gizmo, 'svg', 'view3d-axes', SVG);
     svg.setAttribute('viewBox', '-32 -32 64 64');
     svg.setAttribute('aria-hidden', 'true');
     var axes = Object.keys(AXES).map(function (k) {
@@ -298,6 +372,51 @@
       });
     }
 
+    // the dimensions of what is in the picture, over it and at a readable size whatever the zoom
+    function drawDims(w, h) {
+      while (sheetOfDims.firstChild) sheetOfDims.removeChild(sheetOfDims.firstChild);
+      var result = { items: [], crowded: 0 };
+      if (groups && built && model.dimensions) {
+        var here = {};
+        parts.children.forEach(function (g) { if (g.visible) here[g.userData.instance_id] = true; });
+        var cutAway = function (mm) {
+          var at = new THREE.Vector3(mm[0] / 1000, mm[2] / 1000, -mm[1] / 1000);
+          return renderer.clippingPlanes.some(function (c) { return c.distanceToPoint(at) < -1e-6; });
+        };
+        var list = model.dimensions.filter(function (d) {
+          if (!d.from || !groups[d.group]) return false;
+          if (cutAway(d.from) && cutAway(d.to)) return false;   // nothing left of what it measures
+          if (state.alone && (d.layers.length || !d.parts.length)) return false;
+          return d.layers.every(function (l) { return state.layers[l] !== false; }) && (!d.parts.length || d.parts.some(function (id) { return here[id]; }));
+        });
+        camera.updateMatrixWorld();
+        var right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+        var pixel = function (v) { var s = v.clone().project(camera); return s.z > 1 ? null : { x: (s.x + 1) / 2 * w, y: (1 - s.y) / 2 * h }; };
+        var project = function (mm) {
+          var at = new THREE.Vector3(mm[0] / 1000, mm[2] / 1000, -mm[1] / 1000), a = pixel(at), b = pixel(at.clone().addScaledVector(right, 0.1));
+          return a && b ? { x: a.x, y: a.y, perMm: Math.hypot(b.x - a.x, b.y - a.y) / 100 } : null;
+        };
+        var corner = host.getBoundingClientRect(), g = gizmo.getBoundingClientRect();
+        result = layoutDimensions(list, project, { width: w, height: h }, model.outer_diameter_mm / 2, [{ x: g.left - corner.left, y: g.top - corner.top, w: g.width, h: g.height }]);
+      }
+      var put = function (parent, tag, attrs) {
+        var el = element(parent, tag, '', SVG);
+        Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+        return el;
+      };
+      var join = function (parent, name, a, b) { put(parent, 'line', { 'class': name, x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1) }); };
+      result.items.forEach(function (it) {
+        var g = put(sheetOfDims, 'g', { 'class': 'view3d-dim view3d-dim-' + it.status });
+        it.ext.forEach(function (e) { join(g, 'view3d-dim-ext', e[0], e[1]); });
+        join(g, 'view3d-dim-line', it.line[0], it.line[1]);
+        it.line.forEach(function (end) { put(g, 'circle', { cx: end[0].toFixed(1), cy: end[1].toFixed(1), r: 2.5 }); });
+        var r = it.label;
+        put(g, 'rect', { x: r.x.toFixed(1), y: r.y.toFixed(1), width: r.w.toFixed(1), height: r.h, rx: 3 });
+        put(g, 'text', { x: (r.x + r.w / 2).toFixed(1), y: (r.y + r.h / 2).toFixed(1) }).textContent = it.text;
+      });
+      if (report) report(result.crowded);
+    }
+
     function draw() {
       var w = host.clientWidth, h = host.clientHeight;
       if (!w || !h) return;
@@ -311,6 +430,7 @@
       if (built) built.building.getObjectByName('floor').visible = camera.position.y > model.room.floor_z_mm / 1000;
       drawGizmo();
       renderer.render(scene, camera);
+      drawDims(w, h);
     }
     // stands the camera so that the whole chimney and the appliance are in the picture, looking the way it already looks
     function fit() {
@@ -465,9 +585,16 @@
       mode: function (name) { mode = name; canvas.style.cursor = name === 'move' ? 'move' : ''; },
       labels: function (names) { FACES.forEach(function (n) { faces[n].textContent = names[n]; faces[n].title = names[n]; }); },
       layer: function (name, on) { state.layers[name] = on; refresh(); },
-      section: function (on) { halved = on; planes(); draw(); }
+      section: function (s) {
+        halved = !!(s && s.on);
+        if (halved) { var p = cutPlane(s.axis, s.at); cut.normal.fromArray(p.normal); cut.constant = p.constant; }
+        planes();
+        draw();
+      },
+      // which groups of dimensions to draw ({ name: true }), or null for none; told how many found no room
+      dimensions: function (names, crowded) { groups = names; report = crowded || null; draw(); }
     };
   }
 
-  return { LAYERS: LAYERS, chosen: chosen, applyVisibility: applyVisibility, applyHighlight: applyHighlight, buildScene: buildScene, mount: mount, VIEWS: VIEWS, basis: basis, fitDistance: fitDistance };
+  return { LAYERS: LAYERS, cutRange: cutRange, cutPlane: cutPlane, layoutDimensions: layoutDimensions, chosen: chosen, applyVisibility: applyVisibility, applyHighlight: applyHighlight, buildScene: buildScene, mount: mount, VIEWS: VIEWS, basis: basis, fitDistance: fitDistance };
 });

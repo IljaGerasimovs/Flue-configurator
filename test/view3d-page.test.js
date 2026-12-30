@@ -40,6 +40,7 @@ function loadPage() {
   }
   context.FlueView3D = {
     LAYERS: require('../docs/view3d.js').LAYERS,
+    cutRange: require('../docs/view3d.js').cutRange,
     mount: () => {
       viewer.mounts++;
       return new Proxy({}, { get: (_, name) => (...args) => viewer.calls.push([name, ...args]) });

@@ -287,7 +287,7 @@ test('3D: the plan of the bottom unit comes back after "show only selection", an
   view.isolate(false);
   assert.deepEqual(seen(), plan);
   // cut while one part is shown: it is still cut afterwards
-  view.isolate(true); view.section(true); view.isolate(false);
+  view.isolate(true); view.section({ on: true, axis: 'y', at: 0 }); view.isolate(false);
   assert.deepEqual(seen(), { ...plan, planes: 2 });
 });
 
