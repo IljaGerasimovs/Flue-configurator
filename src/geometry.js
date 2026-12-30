@@ -34,7 +34,12 @@ function profileOf({ geometry, rules, system, item, gap }) {
   const base = geometry.profiles[item.part_type];
   const outer = item.diameter_mm + system.outer_extra_mm;
   const params = ['PIPE', 'TEE', 'CLEAN'].includes(item.part_type) ? tubeOf(geometry, system, item.diameter_mm) : {};
+  // the plate under the flue, and the figures that would not fit every diameter as one number
+  const plate = outer + 40;
   const figures = {
+    door_width_mm: Math.min(130, outer - 40),
+    plate_side_mm: plate,
+    sheet_side_mm: outer + 400,
     length_mm: item.length_mm,
     height_mm: item.part_type === 'CAP' ? item.length_mm : undefined,
     joint_overlap_mm: system.joint_overlap_mm,
@@ -45,7 +50,7 @@ function profileOf({ geometry, rules, system, item, gap }) {
     side_mm: outer + 2 * system.clearance_mm + 2 * rules.params.opening_rim_mm,
     bar_section_mm: rules.params.opening_rim_mm,
     inner_side_mm: outer + 2 * system.clearance_mm,
-    arm_length_mm: item.part_type === 'BASE' ? outer / 2 + gap - (base.params.plate_side_mm || {}).value / 2 : gap,
+    arm_length_mm: item.part_type === 'BASE' ? outer / 2 + gap - plate / 2 : gap,
     gap_range_mm: [item.range_min, item.range_max],
     pitch_range_deg: [item.range_min, item.range_max]
   };
@@ -120,17 +125,18 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
   return out;
 }
 
-/** The one case a 3D view is offered for. The page and build() both ask here. */
+/** The one layout a 3D view is offered for, in every diameter of the system. The page and build() both ask here. */
 function covers(candidate, input) {
   const { kit, system, diameter } = candidate;
-  return system.id === 'twin-316' && diameter === 150 && input.outlet_mm === 150 && !!kit.ok && !kit.offset && !kit.layout.wall
+  // an outlet narrower than the flue needs a transition the catalog does not list, so there is nothing true to draw there
+  return system.id === 'twin-316' && input.outlet_mm === diameter && !!kit.ok && !kit.offset && !kit.layout.wall
     && input.location === 'inside' && input.connection === 'back';
 }
 
 /** Instances, profiles and surroundings of one straight kit inside a house with a back outlet. */
 function build({ candidate, input, rules, catalog, geometry, environment }) {
   const { kit, system } = candidate;
-  if (!covers(candidate, input)) throw new Error('only a straight twin-316 kit of 150 mm inside a house, on a 150 mm back outlet, is covered yet');
+  if (!covers(candidate, input)) throw new Error('only a straight twin-316 kit inside a house, on a back outlet of the same diameter as the flue, is covered yet');
   const bySku = new Map((catalog.items || catalog).map((i) => [i.sku, i]));
   const gap = input.gap_mm, pitch = input.pitch_deg;
   const profiles = {}, skuProfile = {};
@@ -209,6 +215,9 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     parameters[k] = { ...environment[k] };
     if (parameters[k].value === undefined) parameters[k].value = filled[k];
   });
+  // the box of the appliance stays higher than the pipe that leaves it, also for a wide flue
+  const applianceTop = parameters.appliance_top_above_outlet_mm;
+  applianceTop.value = Math.max(applianceTop.value, outer / 2 + 50);
   const room = {
     floor_z_mm: floorZ,
     flue_axis_x_mm: flueX,
@@ -216,7 +225,7 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     slabs: kit.layout.crossings.filter((c) => c.kind === 'floor').map((c) => ({ mid_z_mm: c.at_mm, thickness_mm: slab, opening_side_mm: opening, opening_x_mm: [flueX - opening / 2, Math.min(flueX + opening / 2, wallX)] })),
     // the roof falls towards the wall: its middle drops by dz_per_dx for each mm towards +x
     roof: kit.layout.crossings.filter((c) => c.kind === 'roof').map((c) => ({ mid_z_at_axis_mm: c.at_mm, pitch_deg: pitch, dz_per_dx: -roofSlope, vertical_thickness_mm: slab, opening_side_mm: opening }))[0],
-    appliance: { x_mm: [-environment.appliance_depth_mm.value, 0], y_mm: [-environment.appliance_width_mm.value / 2, environment.appliance_width_mm.value / 2], z_mm: [floorZ, environment.appliance_top_above_outlet_mm.value], outlet: { at: [0, 0, 0], direction: [1, 0, 0], diameter_mm: input.outlet_mm } },
+    appliance: { x_mm: [-environment.appliance_depth_mm.value, 0], y_mm: [-environment.appliance_width_mm.value / 2, environment.appliance_width_mm.value / 2], z_mm: [floorZ, applianceTop.value], outlet: { at: [0, 0, 0], direction: [1, 0, 0], diameter_mm: input.outlet_mm } },
     parameters
   };
   // where a view cuts the building off; nothing else reads these

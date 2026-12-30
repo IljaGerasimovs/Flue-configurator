@@ -253,7 +253,7 @@
     "view3d_title": "3D view",
     "view3d_open": "Show the 3D view",
     "view3d_close": "Hide the 3D view",
-    "view3d_only": "The 3D view covers one case so far: a straight 150 mm Twin 316 chimney inside a house, connected at the back of an appliance with a 150 mm outlet, without offsets. There is no 3D view yet for facades, offsets, liners or other systems and diameters.",
+    "view3d_only": "The 3D view covers one layout so far, in every diameter of the system: a straight Twin 316 chimney inside a house, without offsets, connected at the back of an appliance whose outlet has the same diameter as the flue. There is no 3D view yet for facades, offsets, liners or other systems.",
     "view3d_view_all": "Whole chimney",
     "view3d_view_foot": "The foot",
     "view3d_view_above": "Plan of the bottom unit",
@@ -334,7 +334,7 @@
     "view3d_help": "Drag to turn or to shift the view, as chosen above; with Shift or the right button, the other one. The wheel zooms. The cube in the corner turns to a side.",
     "view3d_pick": "Click a part in the picture or in the list.",
     "view3d_picked": "{part}: line {n} of the parts list, {sku}",
-    "view3d_note": "So far the 3D view covers this one case only. A schematic: every size is an assumption of this demo, not a manufacturer's. The joint of the tee branch is drawn conditionally (the branch is drawn as part of the horizontal pipe, so the tee on its own shows an opening and no stub), how the door opens is not shown, and nothing is modelled past the drain spout.",
+    "view3d_note": "So far the 3D view covers this one layout only. A schematic: every size is an assumption of this demo, not a manufacturer's. The joint of the tee branch is drawn conditionally (the branch is drawn as part of the horizontal pipe, so the tee on its own shows an opening and no stub), how the door opens is not shown, and nothing is modelled past the drain spout.",
     "view3d_failed": "The 3D view could not be started in this browser. The drawing above shows the same parts."
   },
   "appliances": {
