@@ -1,5 +1,5 @@
 {
-  "note": "The room around the first 3D case: a straight insulated chimney inside a house, back outlet. Axes, in mm: x from the appliance outlet towards the flue, z up from the appliance outlet axis, y level and across, right-handed (y is z times x), positive towards the side the chimney is serviced from.",
+  "note": "The room around the 3D cases: a straight insulated chimney inside a house or on its facade. Axes, in mm: x from the appliance outlet towards the flue, z up from the appliance outlet axis, y level and across, right-handed (y is z times x), positive towards the side the chimney is serviced from.",
   "floor_below_outlet_mm": {
     "status": "assumed",
     "note": "min_outlet_axis_above_floor_mm of the rules"
@@ -65,6 +65,15 @@
     "status": "assumed",
     "note": "towards the room: the wall is behind the flue and the appliance beside it"
   },
+  "facade_door_faces": {
+    "value": [
+      1,
+      0,
+      0
+    ],
+    "status": "assumed",
+    "note": "on a facade the cleaning door looks away from the wall, as the note on the cleaning section asks"
+  },
   "service_zone_depth_mm": {
     "value": 500,
     "status": "assumed",
@@ -81,7 +90,8 @@
       "behind_appliance_mm": 500,
       "each_side_mm": 1200,
       "roof_past_wall_mm": 300,
-      "floor_thickness_mm": 100
+      "floor_thickness_mm": 100,
+      "eave_thickness_mm": 40
     }
   }
 }

@@ -432,7 +432,8 @@
       if (o.condensing && (drain || clean)) notes.push(msg('condensing_bottom_note', {}));
       if ((drain || clean) && !o.condensing) notes.push(msg(clean ? 'plug_clean_note' : 'plug_note', {}));
       if (drain && o.solid) notes.push(msg('damper_note', {}));
-      if (drain) notes.push(msg('soot_note', {}));
+      // only a gas or oil boiler can hang high on a wall; a stove stands on the floor
+      if (drain) notes.push(msg(o.solid && !o.hood ? 'soot_note_solid' : 'soot_note', {}));
       // the 200 mm of point 54.3 for hatches and other elements is not the declared clearance of the pipe, so it is told, not calculated
       if (inspect || clean || sys.start_has_hatch) notes.push(msg('hatch_clearance_note', { mm: lv.clearance_reference_mm.hatch_or_element }));
       // when the person did not give the roof or the wall gap, say which variant was assumed

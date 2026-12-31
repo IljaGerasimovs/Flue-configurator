@@ -76,6 +76,11 @@ test('open fireplace: the Latvian points, the three zeros of the height, and no 
   }
 });
 
+test('open fireplace: the LBN exception is told and said not to be applied', () => {
+  for (const [lang, said] of [['en', /does not apply this exception.*Ø200 mm/], ['ru', /исключение не применяет.*Ø200 мм/]]) assert.match(overlays[lang].ui.q_outlet_hood_lv, said);
+  assert.equal(rules.appliances.find((a) => a.id === 'open_fireplace').min_flue_diameter_mm, 200);
+});
+
 test('open fireplace: the soot note sends soot to the smoke hood, not to a boiler or an appliance manual', () => {
   const words = { en: [/wall-hung|appliance manual/, /smoke hood/], ru: [/настенн|инструкции прибора/, /в дымосборник/] };
   for (const [lang, [foreign, own]] of Object.entries(words)) {
@@ -88,5 +93,10 @@ test('open fireplace: the soot note sends soot to the smoke hood, not to a boile
     assert.doesNotMatch(fireplace, foreign);
     assert.match(fireplace, own);
     assert.match(notes('gas_boiler', 130), foreign);
+    const boiler = lang === 'en' ? /wall-hung/ : /настенн/, manual = lang === 'en' ? /appliance manual/ : /инструкции прибора/;
+    for (const [stove, outlet] of [['wood_stove', 150], ['pellet_stove', 80]]) {
+      assert.doesNotMatch(notes(stove, outlet), boiler);
+      assert.match(notes(stove, outlet), manual);
+    }
   }
 });

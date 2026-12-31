@@ -68,15 +68,15 @@
   // where a section plane can stand, in mm from the flue axis (x and y) or from the appliance outlet (z)
   function cutRange(model, axis) {
     var R = model.room, F = R.flue_axis_x_mm, tens = function (n) { return Math.round(n / 10) * 10; };
-    if (axis === 'x') return { zero: F, min: tens(R.display.floor.x_mm[0] - F), max: tens(R.display.floor.x_mm[1] - F), home: 0 };
+    if (axis === 'x') return { zero: F, min: tens(R.display.x_mm[0] - F), max: tens(R.display.x_mm[1] - F), home: 0, side: R.wall.side };
     if (axis === 'y') return { zero: 0, min: -600, max: 600, home: 0 };
     var top = model.instances.reduce(function (t, i) { return Math.max(t, i.to[2]); }, 0);
     return { zero: 0, min: tens(R.floor_z_mm), max: tens(top) + 100, home: tens((R.floor_z_mm + top) / 2) };
   }
   // the plane for three.js (in metres, y up) that cuts the model at `at` mm of its own axis: across y the half behind stays,
   // across x the half with the wall, across z the part below
-  function cutPlane(axis, at) {
-    if (axis === 'x') return { normal: [1, 0, 0], constant: -at / 1000 };
+  function cutPlane(axis, at, side) {
+    if (axis === 'x') return { normal: [side || 1, 0, 0], constant: -(side || 1) * at / 1000 };
     if (axis === 'z') return { normal: [0, -1, 0], constant: at / 1000 };
     return { normal: [0, 0, 1], constant: at / 1000 };
   }
@@ -85,7 +85,7 @@
   var ORDER = ['height', 'supports', 'walls', 'sections'];
   var SHORTEST = 24;   // pixels a measured distance needs in the picture to be labelled
   // how far from what it measures a dimension across the picture is drawn, in pixels; below zero is upwards
-  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, section_length: 26, outlet_to_axis: 56 };
+  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, wall_thickness: -24, wall_clearance: 22, section_length: 26, outlet_to_axis: 56 };
 
   /**
    * Lays dimensions out over the picture. `project` gives the pixel of a point of the model and the pixels one mm takes
@@ -137,7 +137,7 @@
   }
 
   function buildScene(THREE, model) {
-    var R = model.room, F = R.flue_axis_x_mm, OD = model.outer_diameter_mm, wallX = R.wall.face_x_mm;
+    var R = model.room, F = R.flue_axis_x_mm, OD = model.outer_diameter_mm, wallX = R.wall.face_x_mm, toWall = R.wall.side;
     var root = new THREE.Group(), parts = new THREE.Group(), building = new THREE.Group(), zone = new THREE.Group();
     var up = new THREE.Vector3(0, 1, 0);
 
@@ -224,7 +224,18 @@
       var spout = function (at) {   // out towards the side the chimney is serviced from
         rod(g, [i.from[0], OD / 2 - 2, at], [i.from[0], OD / 2 + v('drain_length_mm'), at], v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
       };
-      if (i.part_type === 'PIPE' || i.part_type === 'TEE') tube();
+      // a turn between two ends: each layer follows one curve that leaves and arrives along the pipes it joins
+      var bend = function () {
+        var inner = v('inner_flue_diameter_mm') / 2, wool = inner + v('inner_wall_mm') + v('insulation_mm') / 2;
+        var from = new THREE.Vector3().fromArray(i.from), corner = new THREE.Vector3().fromArray(i.corner);
+        var curve = new THREE.QuadraticBezierCurve3(from, corner, new THREE.Vector3().fromArray(i.to));
+        [[OD / 2, COLOR.casing], [wool, COLOR.wool], [inner, COLOR.inner]].forEach(function (layer) {
+          add(g, new THREE.TubeGeometry(curve, 24, layer[0], 48, false), material(layer[1]));
+        });
+        rod(g, i.from, from.clone().addScaledVector(corner.clone().sub(from).normalize(), 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
+      };
+      if (i.part_type === 'ELBOW45') bend();
+      else if (i.part_type === 'PIPE' || i.part_type === 'TEE') tube();
       else if (i.part_type === 'DRAIN') { tube(); spout((i.from[2] + i.to[2]) / 2); }
       else if (i.part_type === 'START') {
         // from the single wall of the outlet out to the casing: a plain cone, the real shape is not known
@@ -246,17 +257,20 @@
       } else if (i.part_type === 'CLEAN') {
         tube();
         var zm = (i.from[2] + i.to[2]) / 2, radius = OD / 2 + 3, angle = 2 * Math.asin(Math.min(1, v('door_width_mm') / 2 / radius));
-        // towards door_faces = +y: a piece of a cylinder a little wider than the casing
-        var door = add(g, new THREE.CylinderGeometry(radius, radius, v('door_height_mm'), 24, 1, true, -angle / 2, angle), material(COLOR.door));
+        // a piece of a cylinder a little wider than the casing, turned to where door_faces points
+        var turned = new THREE.Group();
+        turned.position.set(i.from[0], 0, zm);
+        turned.rotation.z = Math.atan2(i.door_faces[1], i.door_faces[0]) - Math.PI / 2;
+        g.add(turned);
+        var door = add(turned, new THREE.CylinderGeometry(radius, radius, v('door_height_mm'), 24, 1, true, -angle / 2, angle), material(COLOR.door));
         door.rotation.x = Math.PI / 2;
         door.rotation.y = Math.PI;
-        door.position.set(i.from[0], 0, zm);
         rod(g, [i.from[0], 0, z - v('drain_length_mm')], [i.from[0], 0, z], v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
       } else if (i.part_type === 'BASE') {
         var side = v('plate_side_mm') / 2, t = v('plate_thickness_mm'), arm = v('arm_section_mm');
         var pass = v('bore_hole_diameter_mm') ? v('bore_hole_diameter_mm') / 2 + 1 : v('drain_hole_diameter_mm') / 2;   // a hair wider than the inner tube, or the two faces flicker
         sheet(g, F - side, F + side, side, F, pass, pass, z - t, t, material(COLOR.metal));
-        box(g, F + side, wallX, -arm / 2, arm / 2, z - arm, z, material(COLOR.metal));
+        box(g, Math.min(F + toWall * side, wallX), Math.max(F + toWall * side, wallX), -arm / 2, arm / 2, z - arm, z, material(COLOR.metal));
       } else if (i.part_type === 'BRACKET') {
         var h = v('band_height_mm'), outer = OD / 2 + v('band_thickness_mm'), ring = new THREE.Shape();
         ring.absarc(0, 0, outer, 0, Math.PI * 2, false);
@@ -266,8 +280,9 @@
         add(g, new THREE.ExtrudeGeometry(ring, { depth: h, bevelEnabled: false, curveSegments: 32 }), material(COLOR.metal)).position.set(F, 0, z - h / 2);
         if (i.fixed_to === 'wall') {
           var a = v('arm_section_mm') / 2, tp = v('wall_plate_thickness_mm'), w = v('wall_plate_width_mm') / 2, ph = v('wall_plate_height_mm') / 2;
-          box(g, F + outer, wallX - tp, -a, a, z - a, z + a, material(COLOR.metal));
-          box(g, wallX - tp, wallX, -w, w, z - ph, z + ph, material(COLOR.metal));
+          var band = F + toWall * outer, foot = wallX - toWall * tp;
+          box(g, Math.min(band, foot), Math.max(band, foot), -a, a, z - a, z + a, material(COLOR.metal));
+          box(g, Math.min(foot, wallX), Math.max(foot, wallX), -w, w, z - ph, z + ph, material(COLOR.metal));
         }
       } else if (i.part_type === 'BRACE') {
         var band = v('band_height_mm'), r = OD / 2 + v('band_thickness_mm');
@@ -278,7 +293,13 @@
         });
       } else if (i.part_type === 'PLATE') {
         var half = v('side_mm') / 2;
-        sheet(g, F - half, i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : F + half, half, F, OD / 2 + 0.5, OD / 2 + 0.5, z, v('thickness_mm'), material(COLOR.metal));
+        if (i.upright) {   // flat on the outer face of the wall, its hole round the pipe that comes through
+          var stood = new THREE.Group();
+          stood.position.set(i.from[0], 0, z);
+          stood.rotation.y = Math.PI / 2;
+          g.add(stood);
+          sheet(stood, -half, half, half, 0, OD / 2 + 0.5, OD / 2 + 0.5, 0, v('thickness_mm'), material(COLOR.metal));
+        } else sheet(g, F - half, i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : F + half, half, F, OD / 2 + 0.5, OD / 2 + 0.5, z, v('thickness_mm'), material(COLOR.metal));
       } else if (i.part_type === 'JOIST') {
         var inn = v('inner_side_mm') / 2, bar = v('bar_section_mm'), out = inn + bar;
         if (i.tilt_deg !== undefined) {
@@ -308,22 +329,45 @@
     var layer = function (name) { var g = new THREE.Group(); g.userData.layer = name; building.add(g); return g; };
     var walls = layer('wall'), floors = layer('floors'), roofs = layer('roof'), appliances = layer('appliance');
     var roof = R.roof, floorZ = R.floor_z_mm;
-    var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - F) - roof.vertical_thickness_mm / 2; };
-    var T = R.wall.thickness_mm, y0 = shown.wall.y_mm[0], y1 = shown.wall.y_mm[1];
-    var profile = new THREE.Shape([new THREE.Vector2(wallX, floorZ), new THREE.Vector2(wallX + T, floorZ), new THREE.Vector2(wallX + T, underside(wallX + T)), new THREE.Vector2(wallX, underside(wallX))]);
-    var wall = add(walls, new THREE.ExtrudeGeometry(profile, { depth: y1 - y0, bevelEnabled: false }), glass(COLOR.wall));
-    wall.rotation.x = Math.PI / 2;
-    wall.position.y = y1;
-    wall.name = 'wall';
+    var y0 = shown.wall.y_mm[0], y1 = shown.wall.y_mm[1];
+    if (roof) {
+      var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - F) - roof.vertical_thickness_mm / 2; };
+      var T = R.wall.thickness_mm;
+      var profile = new THREE.Shape([new THREE.Vector2(wallX, floorZ), new THREE.Vector2(wallX + T, floorZ), new THREE.Vector2(wallX + T, underside(wallX + T)), new THREE.Vector2(wallX, underside(wallX))]);
+      var wall = add(walls, new THREE.ExtrudeGeometry(profile, { depth: y1 - y0, bevelEnabled: false }), glass(COLOR.wall));
+      wall.rotation.x = Math.PI / 2;
+      wall.position.y = y1;
+      wall.name = 'wall';
+    } else {
+      // a facade: the wall between the appliance and the flue, with the opening the pipe goes through, and the roof edge it carries
+      // one solid drawn across the wall (y, z) and given its thickness along x, so that no seam shows inside it
+      var hole = R.wall.opening, hh = hole.side_mm / 2, topZ = R.wall.top_at_face_z_mm;
+      var face = new THREE.Shape([new THREE.Vector2(y0, floorZ), new THREE.Vector2(y1, floorZ), new THREE.Vector2(y1, topZ), new THREE.Vector2(y0, topZ)]);
+      var through = new THREE.Path();
+      through.moveTo(-hh, hole.z_mm[0]); through.lineTo(-hh, hole.z_mm[1]); through.lineTo(hh, hole.z_mm[1]); through.lineTo(hh, hole.z_mm[0]);
+      face.holes.push(through);
+      var facade = add(walls, new THREE.ExtrudeGeometry(face, { depth: R.wall.thickness_mm, bevelEnabled: false }), glass(COLOR.wall));
+      facade.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+      facade.position.x = wallX - R.wall.thickness_mm;
+      facade.name = 'wall';
+      var eave = R.eave, rise = Math.cos(eave.pitch_deg * Math.PI / 180);
+      var edge = new THREE.Group();
+      edge.position.set(wallX, 0, eave.z_mm);
+      edge.rotation.y = eave.pitch_deg * Math.PI / 180;
+      roofs.add(edge);
+      box(edge, (shown.roof.x_mm[0] - wallX) / rise, 0, shown.roof.y_mm[0], shown.roof.y_mm[1], 0, eave.thickness_mm, glass(COLOR.roof));
+    }
     box(floors, shown.floor.x_mm[0], shown.floor.x_mm[1], shown.floor.y_mm[0], shown.floor.y_mm[1], floorZ - shown.floor.thickness_mm, floorZ, material(COLOR.floor)).name = 'floor';
     R.slabs.forEach(function (sl) {
       var h = sl.opening_side_mm / 2;
       frame(floors, [shown.slab.x_mm[0], shown.slab.x_mm[1], shown.slab.y_mm[0], shown.slab.y_mm[1]], [sl.opening_x_mm[0], sl.opening_x_mm[1], -h, h],
         sl.mid_z_mm - sl.thickness_mm / 2, sl.mid_z_mm + sl.thickness_mm / 2, glass(COLOR.slab));
     });
-    var cos = Math.cos(roof.pitch_deg * Math.PI / 180), o = roof.opening_side_mm / 2, rt = roof.vertical_thickness_mm * cos / 2;
-    frame(sloped(roofs, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
-      [-o / cos, o / cos, -o, o], -rt, rt, glass(COLOR.roof));
+    if (roof) {
+      var cos = Math.cos(roof.pitch_deg * Math.PI / 180), o = roof.opening_side_mm / 2, rt = roof.vertical_thickness_mm * cos / 2;
+      frame(sloped(roofs, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
+        [-o / cos, o / cos, -o, o], -rt, rt, glass(COLOR.roof));
+    }
     var ap = R.appliance;
     box(appliances, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove)).name = 'appliance';   // just off the floor, or the two faces flicker
 
@@ -521,11 +565,12 @@
       // the six sides are seen through a long lens, close to a drawing; the camera stands farther for it
       if (name !== 'fit') camera.fov = FACES.indexOf(name) >= 0 ? 14 : 35;
       if (name === 'fit') fit();
-      else if (VIEWS[name]) { angle = VIEWS[name][0]; lift = VIEWS[name][1]; fit(); }
+      // on a facade the flue is outdoors, on the far side of the wall: the views that look past it are mirrored
+      else if (VIEWS[name]) { angle = name === 'iso' ? VIEWS[name][0] * R.wall.side : VIEWS[name][0]; lift = VIEWS[name][1]; fit(); }
       // a back outlet has its appliance beside the flue, a top one straight under it
-      else if (name === 'foot') { if (F > 0) at(F - 250, -150); else at(0, 100); angle = 0.3; lift = 0.2; frame(Math.max(1500, 1700 / aspect)); }
-      else if (name === 'above') { at(F > 0 ? F - 200 : 0, 0); target.z = -0.15; angle = 0; lift = 1.54; frame(Math.max(1500, 1700 / aspect)); }
-      else { at(F - 200, (top + low) / 2); target.z = 0; angle = 0.5; lift = 0.12; frame(Math.max((top - low) * 1.12, 2600 / aspect)); }
+      else if (name === 'foot') { if (F > 0) at(F - 250, -150); else at(0, 100); angle = 0.3 * R.wall.side; lift = 0.2; frame(Math.max(1500, 1700 / aspect)); }
+      else if (name === 'above') { at(F > 0 ? F - 200 * R.wall.side : 0, 0); target.z = -0.15; angle = 0; lift = 1.54; frame(Math.max(1500, 1700 / aspect)); }
+      else { at(F - 200 * R.wall.side, (top + low) / 2); target.z = 0; angle = 0.5 * R.wall.side; lift = 0.12; frame(Math.max((top - low) * 1.12, 2600 / aspect)); }
       draw();
     }
     function show(next, keepCamera) {
@@ -610,7 +655,7 @@
       layer: function (name, on) { state.layers[name] = on; refresh(); },
       section: function (s) {
         halved = !!(s && s.on);
-        if (halved) { var p = cutPlane(s.axis, s.at); cut.normal.fromArray(p.normal); cut.constant = p.constant; }
+        if (halved) { var p = cutPlane(s.axis, s.at, model && model.room.wall.side); cut.normal.fromArray(p.normal); cut.constant = p.constant; }
         planes();
         draw();
       },
