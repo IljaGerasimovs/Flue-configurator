@@ -451,3 +451,14 @@ test('3D facade: the cut from the side keeps the wall, whichever side of the flu
   assert.ok(kept(model.room.wall.face_x_mm) && !kept(model.room.flue_axis_x_mm + 50));
   assert.ok(cutRange(model, 'x').max + model.room.flue_axis_x_mm >= model.room.service_zone.x_mm[1]);
 });
+
+test('3D facade: the notes under the view own up to what is assumed, in both languages', () => {
+  const app = require('node:fs').readFileSync(require.resolve('../docs/app.js'), 'utf8');
+  assert.match(app, /ELBOW45'; \}\)\) box\.appendChild\(h\('p', \{ class: 'hint' \}, T\('view3d_note_elbows'\)\)\)/);
+  for (const [lang, assumed, elbows] of [['en', /clearance at the wall opening is an assumption.*does not confirm/, /radius.*not known/], ['ru', /Зазор в проёме стены — допущение.*не подтверждает/, /радиус.*неизвестны/]]) {
+    const ui = require(`../data/i18n/${lang}.json`).ui;
+    assert.match(ui.view3d_note_outside, assumed);
+    assert.match(ui.view3d_note_elbows, elbows);
+    for (const key of ['view3d_only', 'view3d_only_hood']) assert.match(ui[key], /45°/, `${lang}.${key}`);
+  }
+});

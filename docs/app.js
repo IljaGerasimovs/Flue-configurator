@@ -1207,6 +1207,7 @@
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
     if (rec.input.location === 'outside') box.appendChild(h('p', { class: 'hint' }, T('view3d_note_outside')));
+    if (sel.kit.lines.some(function (l) { return l.part_type === 'ELBOW45'; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_elbows')));
 
     var fail = function () { failed = true; ready = false; status.textContent = T('view3d_failed'); mark(); };
     // a click in the picture; while one part is shown alone, a click beside it does not throw the choice away
