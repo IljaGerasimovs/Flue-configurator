@@ -99,7 +99,10 @@
     }
     var lv = rules.lv || {};
     var M = rules.messages;
-    function msg(key, vars) { return fill(M[key], vars); }
+    // An open fireplace has no collar, so a text that speaks of one has a second form, marked _hood. Set for each request
+    var hooded = false;
+    function pick(texts, key) { return (hooded && texts[key + '_hood']) || texts[key]; }
+    function msg(key, vars) { return fill(pick(M, key), vars); }
 
     /**
      * The flue diameters the form allows for an appliance and its outlet: never narrower than the outlet or the
@@ -895,6 +898,7 @@
       if (inp.task === 'retrofit_liner') inp.location = 'inside'; // a liner always sits in the existing chimney
       inp.connection = inp.connection || 'top';
       if (!byId(rules.connections, inp.connection)) throw new Error('Unknown connection: ' + inp.connection);
+      hooded = byId(rules.appliances, inp.appliance).outlet_kind === 'hood';
       // an appliance that has its outlet on one side only says so, and that side is taken whatever was asked
       var sides = byId(rules.appliances, inp.appliance).connections;
       if (sides && sides.indexOf(inp.connection) < 0) inp.connection = sides[0];
@@ -999,7 +1003,7 @@
         if (res.na) return;
         // a rule can have a text of its own for a variant of the case, such as pass_chosen
         var key = (res.ok ? 'pass' : 'fail') + (res.variant ? '_' + res.variant : '');
-        var text = fill(rule[key] !== undefined ? rule[key] : (res.ok ? rule.pass : rule.fail), res.vars);
+        var text = fill(pick(rule, rule[key] !== undefined ? key : res.ok ? 'pass' : 'fail'), res.vars);
         if (!res.ok && rule.level) { warnings.push({ id: rule.id, label: rule.label, text: text, level: rule.level, status: rule.status }); return; }
         if (res.ok) { if (text) passed.push({ id: rule.id, label: rule.label, text: text }); }
         else { ctx.failed++; failed.push({ id: rule.id, label: rule.label, text: text }); }

@@ -20,6 +20,8 @@
 
   // --- language -----------------------------------------------------------------
   function T(key, vars) {
+    // an open fireplace has no collar: a text that speaks of one has a second form, marked _hood
+    if (appliance().outlet_kind === 'hood' && LZ.ui[key + '_hood']) key += '_hood';
     var t = LZ.ui[key];
     if (t === undefined) t = D.i18n.en.ui[key];
     if (t === undefined) return key;
@@ -151,18 +153,18 @@
     // an open fireplace has no collar: its outlet and the side it is on are asked about in other words, or not at all
     var hood = app.outlet_kind === 'hood';
     form.appendChild(h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'f-outlet' }, stepTitle(2, T(hood ? 'q_outlet_hood' : 'q_outlet'))),
+      h('label', { class: 'lbl', for: 'f-outlet' }, stepTitle(2, T('q_outlet'))),
       h('select', { id: 'f-outlet', name: 'outlet_mm' }, app.typical_outlets_mm.map(function (d) { return h('option', { value: d, selected: d === inp.outlet_mm }, 'Ø' + d + ' ' + T('unit_mm')); })),
-      h('p', { class: 'hint' }, T(hood ? 'q_outlet_hood_hint' : 'q_outlet_hint')),
+      h('p', { class: 'hint' }, T('q_outlet_hint')),
       hood ? h('p', { class: 'hint' }, T('q_outlet_hood_lv')) : null,
       h('label', { class: 'sub-lbl', for: 'f-flue' }, T('q_flue')),
       h('select', { id: 'f-flue', name: 'flue_mm' }, [h('option', { value: '', selected: !inp.flue_mm }, T('flue_auto'))].concat(flueOpts.map(function (o) { return h('option', { value: o.mm, selected: o.mm === inp.flue_mm }, 'Ø' + o.mm + ' ' + T('unit_mm')); }))),
-      h('p', { class: 'hint' }, T(hood ? 'q_flue_hood_hint' : 'q_flue_hint', { n: D.rules.params.max_step_up_mm }))));
+      h('p', { class: 'hint' }, T('q_flue_hint', { n: D.rules.params.max_step_up_mm }))));
 
     form.appendChild(h('fieldset', { class: 'field' },
       h('legend', null, stepTitle(3, T('q_connection'))),
       app.connections && app.connections.length === 1 ? null : choice('connection', R.connections, inp.connection),
-      h('p', { class: 'hint' }, T(hood ? 'q_connection_hood_hint' : 'q_connection_hint')),
+      h('p', { class: 'hint' }, T('q_connection_hint')),
       // on the facade the pipe goes through the wall whatever side the outlet is on
       inp.connection === 'back' || onFacade ? h('div', { class: 'run-field' },
         h('label', { class: 'lbl', for: 'f-run' }, h('span', null, T(onFacade ? (inp.connection === 'back' ? 'run_wall' : 'run_wall_top') : 'run'))),
@@ -205,7 +207,7 @@
     form.appendChild(h('div', { class: 'field' },
       h('label', { class: 'lbl', for: 'f-height' }, stepTitle(n, T('q_height'))),
       h('div', { class: 'unit-wrap' }, h('input', { id: 'f-height', name: 'height_m', type: 'number', min: 1, max: 20, step: 0.1, value: String(inp.height_mm / 1000), inputmode: 'decimal' }), h('span', null, T('unit_m'))),
-      h('p', { class: 'hint' }, T(hood ? 'q_height_hood_hint' : 'q_height_hint')),
+      h('p', { class: 'hint' }, T('q_height_hint')),
       h('p', { class: 'hint' }, T('q_height_help'))));
 
     form.appendChild(h('div', { class: 'field' },
@@ -946,7 +948,7 @@
         return h('li', null,
           h('span', { class: 'n' }, numberOf[t]),
           h('span', null, h('b', null, partTitle(t, sys)), ' ', h('span', { class: 'q' }, T('legend_qty', { n: qty }))),
-          h('span', { class: 'd' }, (LZ.ui.part_plain && LZ.ui.part_plain[t]) || D.i18n.en.ui.part_plain[t]),
+          h('span', { class: 'd' }, (appliance().outlet_kind === 'hood' && (LZ.ui.part_plain_hood || D.i18n.en.ui.part_plain_hood)[t]) || (LZ.ui.part_plain && LZ.ui.part_plain[t]) || D.i18n.en.ui.part_plain[t]),
           detail || note ? h('span', { class: 'x' }, detail || note) : null);
       })));
 
