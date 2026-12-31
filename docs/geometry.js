@@ -1,6 +1,6 @@
 // Turns a kit of the engine into the objects a 3D view would draw: one instance for each part, its profile and the room around it.
 // It works out nothing about the flue: levels and lengths come from kit.layout, and only what hangs on the thickness of a slab or
-// roof (where a plate or a collar sits) is placed here. Only the first case is covered (see environment.json).
+// roof (where a plate or a collar sits) is placed here. Covered: a straight chimney inside a house or on its facade (see environment.json).
 
 (function (root, factory) {
   'use strict';
@@ -33,7 +33,7 @@ function variantOf(item) {
 function profileOf({ geometry, rules, system, item, gap }) {
   const base = geometry.profiles[item.part_type];
   const outer = item.diameter_mm + system.outer_extra_mm;
-  const params = ['PIPE', 'TEE', 'CLEAN', 'START', 'DRAIN', 'INSPECT'].includes(item.part_type) ? tubeOf(geometry, system, item.diameter_mm) : {};
+  const params = ['PIPE', 'TEE', 'CLEAN', 'START', 'DRAIN', 'INSPECT', 'ELBOW45'].includes(item.part_type) ? tubeOf(geometry, system, item.diameter_mm) : {};
   // the plate under the flue, and the figures that would not fit every diameter as one number
   const plate = outer + 40;
   const figures = {
@@ -52,7 +52,9 @@ function profileOf({ geometry, rules, system, item, gap }) {
     inner_side_mm: outer + 2 * system.clearance_mm,
     arm_length_mm: item.part_type === 'BASE' ? outer / 2 + gap - plate / 2 : gap,
     gap_range_mm: [item.range_min, item.range_max],
-    pitch_range_deg: [item.range_min, item.range_max]
+    pitch_range_deg: [item.range_min, item.range_max],
+    along_mm: rules.params.elbow45_along_mm,
+    across_mm: rules.params.elbow45_across_mm
   };
   Object.keys(base.params).forEach((k) => {
     params[k] = { ...base.params[k] };
@@ -69,6 +71,7 @@ function profileOf({ geometry, rules, system, item, gap }) {
  */
 function dimensionsOf({ instances, profiles, room, input, kit, system, outer, diameter }) {
   const out = [], F = room.flue_axis_x_mm, wallX = room.wall.face_x_mm, round = (n) => Math.round(n);
+  const side = room.wall.side, facade = side < 0;   // side: the way from the flue to the wall along x
   const add = (group, kind, status, value, from, to, parts, layers, more) => out.push(Object.assign(
     { id: kind + '#' + (out.filter((d) => d.kind === kind).length + 1), group, kind, status, value_mm: value === null ? null : round(value), parts: parts || [], layers: layers || [] },
     from ? { from, to } : {}, more || {}));
@@ -77,7 +80,9 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
   const top = Math.max(...along.map((i) => i.to[2]));
   const ids = (list) => list.map((i) => i.instance_id);
 
-  add('height', 'floor_to_outlet', 'assumed', -room.floor_z_mm, [F, 0, room.floor_z_mm], [F, 0, 0], [], ['floors']);
+  // the only floor of a facade model is indoors, under the appliance
+  const floorAtX = facade ? 0 : F;
+  add('height', 'floor_to_outlet', 'assumed', -room.floor_z_mm, [floorAtX, 0, room.floor_z_mm], [floorAtX, 0, 0], [], ['floors']);
   add('height', 'outlet_to_top', 'derived', top, [F, 0, 0], [F, 0, top], ids(along.filter((i) => i.to[2] === top)));
   if (Math.round(top) !== input.height_mm) add('height', 'height_asked', 'input', input.height_mm);
 
@@ -88,7 +93,8 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
   const last = levels[levels.length - 1];
   if (levels.length && top > last) add('supports', 'above_last_support', 'derived', top - last, [F, 0, last], [F, 0, top], ids(at(last)));
 
-  along.forEach((i) => add('sections', 'section_length', 'derived', length(i), i.from, i.to, [i.instance_id], [], { part_type: i.part_type, bom_line: i.bom_line }));
+  // an elbow has no length of its own to measure: it is told by what it takes along and across
+  along.filter((i) => !i.corner).forEach((i) => add('sections', 'section_length', 'derived', length(i), i.from, i.to, [i.instance_id], [], { part_type: i.part_type, bom_line: i.bom_line }));
 
   const pipes = along.filter((i) => i.part_type === 'PIPE' && i.from[0] === i.to[0]);
   const across = (i, share, d, kind) => {
@@ -103,17 +109,25 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
   const gapAt = onWall[0] || supports[0];
   if (gapAt) {
     const z = gapAt.from[2];
-    add('walls', 'wall_gap', input.gap_assumed ? 'assumed' : 'input', wallX - F - outer / 2, [F + outer / 2, 0, z], [wallX, 0, z], [gapAt.instance_id], ['wall']);
+    add('walls', 'wall_gap', input.gap_assumed ? 'assumed' : 'input', side * (wallX - F) - outer / 2, [F + side * outer / 2, 0, z], [wallX, 0, z], [gapAt.instance_id], ['wall']);
     const second = onWall[1] || gapAt;
-    add('walls', 'axis_to_wall', 'derived', wallX - F, [F, 0, second.from[2]], [wallX, 0, second.from[2]], [second.instance_id], ['wall']);
+    add('walls', 'axis_to_wall', 'derived', side * (wallX - F), [F, 0, second.from[2]], [wallX, 0, second.from[2]], [second.instance_id], ['wall']);
   }
   // a top outlet stands under the flue: there is no run to measure
   if (F > 0) add('walls', 'outlet_to_axis', 'derived', F, [0, 0, 0], [F, 0, 0], [], ['appliance']);
   room.slabs.slice(0, 1).forEach((s) => add('walls', 'clearance', 'assumed', system.clearance_mm,
     [F - outer / 2 - system.clearance_mm, 0, s.mid_z_mm], [F - outer / 2, 0, s.mid_z_mm], [], ['floors']));
+  const hole = room.wall.opening;
+  if (hole) {
+    const x = room.wall.face_x_mm + side * room.wall.thickness_mm / 2;
+    add('walls', 'wall_thickness', 'assumed', room.wall.thickness_mm, [wallX + side * room.wall.thickness_mm, 0, hole.z_mm[1]], [wallX, 0, hole.z_mm[1]], [], ['wall']);
+    add('walls', 'wall_clearance', 'assumed', system.clearance_mm, [x, 0, hole.z_mm[1] - system.clearance_mm], [x, 0, hole.z_mm[1]], [], ['wall']);
+  }
   if (room.service_zone) {
-    const z = room.service_zone.z_mm[0], y = room.service_zone.y_mm;
-    add('walls', 'service_depth', room.parameters.service_zone_depth_mm.status, y[1] - y[0], [F, y[0], z], [F, y[1], z], ids(instances.filter((i) => i.door_faces)), ['zone']);
+    const z = room.service_zone.z_mm[0], y = room.service_zone.y_mm, x = room.service_zone.x_mm;
+    // the free space runs the way the door looks: out from the wall on a facade, towards the room inside
+    const from = facade ? [x[0], 0, z] : [F, y[0], z], to = facade ? [x[1], 0, z] : [F, y[1], z];
+    add('walls', 'service_depth', room.parameters.service_zone_depth_mm.status, facade ? x[1] - x[0] : y[1] - y[0], from, to, ids(instances.filter((i) => i.door_faces)), ['zone']);
   }
 
   // what is not known is said so, once for each kind of part that has such a figure
@@ -130,14 +144,15 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
 function covers(candidate, input) {
   const { kit, system, diameter } = candidate;
   // an outlet narrower than the flue needs a transition the catalog does not list, so there is nothing true to draw there
-  return system.id === 'twin-316' && input.outlet_mm === diameter && !!kit.ok && !kit.offset && !kit.layout.wall
-    && input.location === 'inside' && (input.connection === 'back' || input.connection === 'top');
+  // a piece the catalog does not have (a plain rise made on site) has no profile to draw
+  return system.id === 'twin-316' && input.outlet_mm === diameter && !!kit.ok && !kit.offset && kit.layout.inline.every((p) => !!p.sku)
+    && (input.location === 'inside' || input.location === 'outside') && (input.connection === 'back' || input.connection === 'top');
 }
 
-/** Instances, profiles and surroundings of one straight kit inside a house, on a back or a top outlet. */
+/** Instances, profiles and surroundings of one straight kit, inside a house or on its facade, on a back or a top outlet. */
 function build({ candidate, input, rules, catalog, geometry, environment }) {
   const { kit, system } = candidate;
-  if (!covers(candidate, input)) throw new Error('only a straight twin-316 kit inside a house, on an outlet of the same diameter as the flue, is covered yet');
+  if (!covers(candidate, input)) throw new Error('only a straight twin-316 kit on an outlet of the same diameter as the flue is covered yet');
   const bySku = new Map((catalog.items || catalog).map((i) => [i.sku, i]));
   const gap = input.gap_mm, pitch = input.pitch_deg;
   const profiles = {}, skuProfile = {};
@@ -147,14 +162,15 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     skuProfile[l.sku] = p.id;
   });
   const plan = kit.layout.inline.concat(kit.layout.fixed);
-  // the flue stands on the tee of a back outlet, or on the adapter straight above a top one
+  // the flue stands on the adapter straight above a top outlet, or on a tee: beside a back outlet, and on a facade whatever the outlet
   const fromTop = input.connection === 'top';
-  const foot = kit.layout.inline.find((p) => p.part_type === (fromTop ? 'START' : 'TEE'));
+  const facade = !!kit.layout.wall;
+  const foot = kit.layout.inline.find((p) => p.part_type === 'TEE' || p.part_type === 'START');
   const flueX = foot.from_x_mm;
   const outer = bySku.get(foot.sku).diameter_mm + system.outer_extra_mm;
   const opening = outer + 2 * system.clearance_mm;
   // on a top outlet the plate is in the way of the gas: its hole is the bore of the flue, not the pass of a drain
-  if (fromTop) kit.lines.filter((l) => l.part_type === 'BASE').forEach((l) => {
+  if (foot.part_type === 'START') kit.lines.filter((l) => l.part_type === 'BASE').forEach((l) => {
     const params = profiles[skuProfile[l.sku]].params;
     delete params.drain_hole_diameter_mm;
     params.bore_hole_diameter_mm = { value: candidate.diameter, status: 'derived', note: 'the bore of the flue, which comes up through the plate' };
@@ -168,7 +184,7 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   // a part fixed to a floor or a roof is given the level it sits at, not only the level of the passage
   const seat = (p) => {
     const id = skuProfile[p.sku], fig = (k) => profiles[id].params[k].value;
-    if (p.part_type === 'PLATE') return p.at_mm - slab / 2 - fig('thickness_mm');
+    if (p.part_type === 'PLATE' && !facade) return p.at_mm - slab / 2 - fig('thickness_mm');
     if (p.part_type === 'FLASH') return p.at_mm + slab / 2;
     if (p.part_type === 'COLLAR' && atRoof(p.at_mm)) {
       const flash = kit.layout.fixed.find((f) => f.part_type === 'FLASH');
@@ -178,10 +194,14 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   };
 
   const floorZ = -(hood ? environment.hood_connection_above_floor_mm.value : rules.params.min_outlet_axis_above_floor_mm);
-  const wallX = flueX + outer / 2 + gap;
-  // the wall stops under the roof, which falls towards it
+  // side: the way from the flue to the wall along x. Inside, the wall is behind the flue; on a facade, between the appliance and the flue
+  const side = facade ? -1 : 1;
+  const wallX = facade ? kit.layout.wall.to_x_mm : flueX + outer / 2 + gap;   // the face the flue is fixed to
+  const thickness = facade ? kit.layout.wall.to_x_mm - kit.layout.wall.from_x_mm : environment.wall_thickness_mm.value;
+  // inside, the wall stops under the roof, which falls towards it; on a facade it runs up to where the roof covering stands
   const roofCross = kit.layout.crossings.find((c) => c.kind === 'roof');
-  const wallTop = roofCross.at_mm - (wallX - flueX) * roofSlope - slab / 2;
+  const eave = kit.layout.crossings.find((c) => c.kind === 'eave');
+  const wallTop = facade ? eave.at_mm : roofCross.at_mm - (wallX - flueX) * roofSlope - slab / 2;
   const atFloor = (z) => kit.layout.crossings.some((c) => c.kind === 'floor' && c.at_mm === z);
 
   const seen = {};
@@ -190,19 +210,25 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     seen[p.sku] = (seen[p.sku] || 0) + 1;
     let from, to;
     if (p.from_x_mm !== undefined) { from = [p.from_x_mm, 0, p.from_mm]; to = [p.to_x_mm, 0, p.to_mm]; }
-    else if (p.at_mm !== undefined && p.to_mm === undefined) { const z = seat(p); from = [flueX, 0, z]; to = [flueX, 0, z]; }
+    else if (p.at_mm !== undefined && p.to_mm === undefined) {
+      // on a facade the plate stands on the wall round the pipe that comes through; everything else sits on the flue
+      const z = seat(p), x = facade && p.part_type === 'PLATE' ? wallX : flueX;
+      from = [x, 0, z]; to = [x, 0, z];
+    }
     else { from = [flueX, 0, p.from_mm !== undefined ? p.from_mm : p.at_mm]; to = [flueX, 0, p.to_mm]; }
     const out = { instance_id: p.sku + '#' + seen[p.sku], bom_line: line + 1, sku: p.sku, part_type: p.part_type, layer: profiles[skuProfile[p.sku]].layer, geometry_profile: skuProfile[p.sku], from, to };
     if (p.at_mm !== undefined && p.to_mm === undefined) out.plan_z_mm = p.at_mm;
     if (p.part_type === 'TEE') out.branch = { at: [flueX, 0, p.inlet_mm], direction: [-1, 0, 0] };
-    if (p.part_type === 'CLEAN' || p.part_type === 'INSPECT' || p.part_type === 'DRAIN') out.door_faces = environment.door_faces.value;
-    if (p.part_type === 'BASE') out.towards_wall = [1, 0, 0];
+    if (p.corner_mm !== undefined) out.corner = [p.corner_x_mm, 0, p.corner_mm];
+    if (p.part_type === 'CLEAN' || p.part_type === 'INSPECT' || p.part_type === 'DRAIN') out.door_faces = (facade ? environment.facade_door_faces : environment.door_faces).value;
+    if (p.part_type === 'BASE') out.towards_wall = [side, 0, 0];
     if (p.part_type === 'BRACKET') {
       // above the top of the wall there is only the roof to hold on to, and how is not modelled
       const onWall = p.at_mm + profiles[out.geometry_profile].params.wall_plate_height_mm.value / 2 <= wallTop;
       out.fixed_to = onWall ? 'wall' : 'roof structure';
-      if (onWall) out.towards_wall = [1, 0, 0];
+      if (onWall) out.towards_wall = [side, 0, 0];
     }
+    if (p.part_type === 'PLATE' && facade) out.upright = true;
     if ((p.part_type === 'PLATE' || p.part_type === 'JOIST') && atFloor(p.at_mm)) {
       const par = profiles[out.geometry_profile].params;
       const half = p.part_type === 'PLATE' ? par.side_mm.value / 2 : par.inner_side_mm.value / 2 + par.bar_section_mm.value;
@@ -210,7 +236,13 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     }
     if (p.part_type === 'JOIST' && !atFloor(p.at_mm)) out.tilt_deg = pitch;   // the frame lies in the slope of the roof
     if (p.part_type === 'FLASH') out.tilt_deg = pitch;
-    if (p.part_type === 'BRACE') {
+    if (p.part_type === 'BRACE' && facade) {
+      // on a facade the struts go back to the top of the wall, one to each side of the flue
+      const height = Math.max(0, from[2] - wallTop), reach = profiles[out.geometry_profile].params.strut_reach_max_mm.value;
+      const across = Math.min(height, reach), z = Math.min(wallTop, from[2]) - 30;
+      const foot = wallX + profiles[out.geometry_profile].params.strut_diameter_mm.value / 2;   // on the face, not in the wall
+      out.feet = [[foot, -across, z], [foot, across, z]];
+    } else if (p.part_type === 'BRACE') {
       // down from the band to the top of the roof: 45 degrees across the slope, and up the slope no further than the roof stays below the band
       const top = roofCross.at_mm + slab / 2, height = from[2] - top;
       const reach = profiles[out.geometry_profile].params.strut_reach_max_mm.value;
@@ -226,13 +258,20 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     parameters[k] = { ...environment[k] };
     if (parameters[k].value === undefined) parameters[k].value = filled[k];
   });
+  if (facade) {
+    parameters.wall_thickness_mm = { value: thickness, status: 'assumed', note: 'facade_wall_mm of the rules: the engine counts the pipe through the wall with it' };
+    parameters.door_faces = parameters.facade_door_faces;
+    delete parameters.roof_falls_towards;
+    delete parameters.slab_thickness_mm;
+  }
+  delete parameters.facade_door_faces;
   // Beside a back outlet the box of the appliance stays higher than the pipe that leaves it, also for a wide flue.
   // Under a top outlet it ends at the outlet, and stops short of the wall
   let boxX, boxTop = 0;
   const depth = (hood ? environment.hood_box_depth_mm : environment.appliance_depth_mm).value;
   const width = (hood ? environment.hood_box_width_mm : environment.appliance_width_mm).value;
   if (fromTop) {
-    const back = Math.min(depth / 2, wallX - 20);
+    const back = Math.min(depth / 2, (facade ? kit.layout.wall.from_x_mm : wallX) - 20);
     boxX = [back - depth, back];
     delete parameters.appliance_top_above_outlet_mm;
   } else {
@@ -245,30 +284,41 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
   const room = {
     floor_z_mm: floorZ,
     flue_axis_x_mm: flueX,
-    wall: { face_x_mm: wallX, thickness_mm: environment.wall_thickness_mm.value, top_at_face_z_mm: wallTop, material: input.wall_material },
+    wall: { face_x_mm: wallX, side, thickness_mm: thickness, top_at_face_z_mm: wallTop, material: input.wall_material },
     slabs: kit.layout.crossings.filter((c) => c.kind === 'floor').map((c) => ({ mid_z_mm: c.at_mm, thickness_mm: slab, opening_side_mm: opening, opening_x_mm: [flueX - opening / 2, Math.min(flueX + opening / 2, wallX)] })),
     // the roof falls towards the wall: its middle drops by dz_per_dx for each mm towards +x
     roof: kit.layout.crossings.filter((c) => c.kind === 'roof').map((c) => ({ mid_z_at_axis_mm: c.at_mm, pitch_deg: pitch, dz_per_dx: -roofSlope, vertical_thickness_mm: slab, opening_side_mm: opening }))[0],
     appliance: { x_mm: boxX, y_mm: [-width / 2, width / 2], z_mm: [floorZ, boxTop], outlet: { at: [0, 0, 0], direction: fromTop ? [0, 0, 1] : [1, 0, 0], diameter_mm: input.outlet_mm } },
     parameters
   };
+  if (facade) {
+    // where the pipe goes through: as wide as the clearance asks. The sleeve that lines it is not in the catalog
+    const axis = kit.layout.fixed.find((f) => f.part_type === 'PLATE').at_mm;
+    room.wall.opening = { side_mm: opening, z_mm: [axis - opening / 2, axis + opening / 2] };
+    room.eave = { z_mm: wallTop, pitch_deg: pitch, thickness_mm: environment.display.value.eave_thickness_mm };
+  }
   // where a view cuts the building off; nothing else reads these
   const d = environment.display.value;
-  const left = boxX[0] - d.behind_appliance_mm, right = wallX + environment.wall_thickness_mm.value;
-  const side = [-d.each_side_mm, d.each_side_mm];
+  const left = boxX[0] - d.behind_appliance_mm;
+  // on a facade the floor is indoors and stops at the wall; the picture goes on to the free space in front of the door
+  const right = facade ? flueX + outer / 2 + environment.service_zone_depth_mm.value : wallX + thickness;
+  const floorRight = facade ? kit.layout.wall.from_x_mm : right;
+  const across = [-d.each_side_mm, d.each_side_mm];
   room.display = {
     status: environment.display.status,
-    wall: { y_mm: side, z_bottom_mm: floorZ },
-    floor: { x_mm: [left, right], y_mm: side, thickness_mm: d.floor_thickness_mm },
-    slab: { x_mm: [left, wallX], y_mm: side },
-    roof: { x_mm: [left, right + d.roof_past_wall_mm], y_mm: side }
+    x_mm: [left, right],
+    wall: { y_mm: across, z_bottom_mm: floorZ },
+    floor: { x_mm: [left, floorRight], y_mm: across, thickness_mm: d.floor_thickness_mm },
+    slab: { x_mm: [left, wallX], y_mm: across },
+    roof: { x_mm: [left, facade ? wallX : right + d.roof_past_wall_mm], y_mm: across }
   };
   // in front of what is opened: the cleaning section of a back outlet, or the collector and the capped tee above a top one
   const served = instances.filter((i) => i.door_faces);
-  const half = environment.service_zone_width_mm.value / 2;
+  const half = environment.service_zone_width_mm.value / 2, deep = environment.service_zone_depth_mm.value;
   const front = outer / 2 + Math.max(0, ...served.map((i) => { const p = profiles[i.geometry_profile].params; return p.cap_beyond_casing_mm ? p.cap_beyond_casing_mm.value + p.cap_thickness_mm.value : 0; }));
-  room.service_zone = { x_mm: [flueX - half, Math.min(wallX, flueX + half)], y_mm: [front, front + environment.service_zone_depth_mm.value],
-    z_mm: [Math.min(...served.map((i) => i.from[2])), Math.max(...served.map((i) => i.to[2]))] };
+  const span = [Math.min(...served.map((i) => i.from[2])), Math.max(...served.map((i) => i.to[2]))];
+  room.service_zone = facade ? { x_mm: [flueX + front, flueX + front + deep], y_mm: [-half, half], z_mm: span }
+    : { x_mm: [flueX - half, Math.min(wallX, flueX + half)], y_mm: [front, front + deep], z_mm: span };
   const dimensions = dimensionsOf({ instances, profiles, room, input, kit, system, outer, diameter: candidate.diameter });
   return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room, dimensions };
 }

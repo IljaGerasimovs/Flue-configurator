@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const THREE = require('../docs/vendor/three.min.js');
-const { buildScene, applyVisibility, applyHighlight, LAYERS, mount } = require('../docs/view3d.js');
+const { buildScene, applyVisibility, applyHighlight, LAYERS, mount, cutRange, cutPlane } = require('../docs/view3d.js');
 const { createEngine } = require('../src/engine.js');
 const { build, covers } = require('../src/geometry.js');
 const data = (f) => require('../data/' + f);
@@ -389,4 +389,65 @@ test('3D: a tap picks, a drag and two fingers do not', (t) => {
   assert.equal(picks.length, 1);
   send('pointerdown', 1, 400, 300); send('pointerup', 1, 400, 300);
   assert.equal(picks.length, 2, 'the next tap picks again');
+});
+
+// On a facade the wall stands between the appliance and the flue, so everything fixed to the building turns round
+const outdoors = (patch) => scene({ location: 'outside', ...patch });
+
+test('3D facade: offered on a back and a top outlet, every line of the list drawn, the flue outside the wall', () => {
+  const seen = new Set();
+  for (const patch of [{}, { connection: 'top' }, { appliance: 'open_fireplace', outlet_mm: 200, connection: 'top' }, { appliance: 'gas_boiler', outlet_mm: 130 },
+    { wall_gap_mm: 800, run_mm: 100 }, { height_mm: 2000 }, { connection: 'top', height_mm: 9000, roof_pitch_deg: 60, wall_gap_mm: 50 },
+    { height_mm: 5000, roof: { kind: 'flat', surface_height_mm: 2500 } }, { roof: { kind: 'pitched', surface_height_mm: 3500, ridge_height_mm: 5000, ridge_distance_mm: 2000 } }]) {
+    const { model, boxes } = outdoors(patch), R = model.room, F = R.flue_axis_x_mm, OD = model.outer_diameter_mm, face = R.wall.face_x_mm, what = JSON.stringify(patch);
+    near(F - OD / 2 - (patch.wall_gap_mm || 100), face, 1, 'the asked gap: ' + what);
+    assert.equal(R.wall.side, -1);
+    assert.equal(R.slabs.length, 0);
+    assert.ok(R.appliance.x_mm[1] <= face - R.wall.thickness_mm, 'the appliance is indoors: ' + what);
+    assert.ok(R.display.floor.x_mm[1] <= face - R.wall.thickness_mm, 'and so is the floor: ' + what);
+    model.instances.forEach((i, n) => {
+      const b = boxes[n].box;
+      seen.add(i.part_type);
+      assert.ok(!boxes[n].not_drawn && !b.isEmpty(), i.instance_id + ' ' + what);
+      assert.ok(b.min.z >= R.floor_z_mm, i.instance_id + ' ' + what);
+      if (i.part_type === 'BASE' || i.part_type === 'BRACKET') {
+        near(b.min.x, face, 0.6, i.instance_id + ' is fixed to the outer face: ' + what);
+        if (i.part_type === 'BRACKET') assert.equal(i.fixed_to, 'wall', what);
+      }
+      if (i.part_type === 'CLEAN' || i.part_type === 'CAP') assert.ok(b.min.x >= face, i.instance_id + ' ' + what);
+      if (i.part_type === 'BRACE') { assert.ok(b.min.x >= face - 0.5, what); i.feet.forEach((f) => assert.ok(f[2] < R.wall.top_at_face_z_mm, 'a foot on the wall: ' + what)); }
+      if (i.part_type === 'PLATE') {
+        near(b.min.x, face, 0.5, 'the plate lies on the wall');
+        assert.ok(b.min.z <= R.wall.opening.z_mm[0] && b.max.z >= R.wall.opening.z_mm[1], 'and covers the opening: ' + what);
+      }
+    });
+    assert.ok(model.instances.filter((i) => i.door_faces).every((i) => i.door_faces[0] === 1), 'the door looks away from the wall');
+    assert.ok(R.service_zone.x_mm[0] >= F + OD / 2, what);
+    for (const d of model.dimensions) if (d.from) near(Math.hypot(...d.to.map((v, k) => v - d.from[k])), Math.abs(d.value_mm), 1.5, d.id + ' ' + what);
+    assert.ok(model.dimensions.every((d) => d.value_mm === null || d.value_mm >= 0 || d.kind === 'floor_to_outlet'));
+    for (const kind of ['wall_thickness', 'wall_clearance']) assert.ok(model.dimensions.some((d) => d.kind === kind && d.status === 'assumed'), kind);
+  }
+  assert.ok(['ELBOW45', 'BRACE', 'PLATE', 'BRACKET'].every((t) => seen.has(t)), [...seen].join());
+});
+
+test('3D facade: the two elbows meet, and lead from the outlet upwards into the level pipe', () => {
+  const { model, boxes } = outdoors({ connection: 'top' });
+  const [a, b] = model.instances.filter((i) => i.part_type === 'ELBOW45');
+  assert.deepEqual([a.from, a.to], [[0, 0, 0], b.from]);
+  assert.equal(a.corner[0], a.from[0], 'it leaves the outlet straight up');
+  near(b.corner[2], b.to[2], 0.5, 'and arrives level');
+  near(a.to[2] - a.corner[2], a.to[0] - a.corner[0], 1, 'at 45 degrees between them');
+  near(b.corner[2] - b.from[2], b.corner[0] - b.from[0], 1, 'at 45 degrees between them');
+  const first = boxes[model.instances.indexOf(a)].box;
+  near(first.min.z, 0, 6, 'from the outlet');
+  near(first.max.y - first.min.y, model.outer_diameter_mm + 3, 2, 'as thick as the pipe');
+  assert.ok(!model.dimensions.some((d) => d.kind === 'section_length' && d.parts.includes(a.instance_id)), 'an elbow is given no straight length');
+});
+
+test('3D facade: the cut from the side keeps the wall, whichever side of the flue it is on', () => {
+  const { model } = outdoors({}), range = cutRange(model, 'x');
+  assert.equal(range.side, -1);
+  const plane = cutPlane('x', range.zero, range.side), kept = (x) => plane.normal[0] * x / 1000 + plane.constant >= 0;
+  assert.ok(kept(model.room.wall.face_x_mm) && !kept(model.room.flue_axis_x_mm + 50));
+  assert.ok(cutRange(model, 'x').max + model.room.flue_axis_x_mm >= model.room.service_zone.x_mm[1]);
 });

@@ -250,7 +250,21 @@
     "ELBOW45": {
       "layer": "flue",
       "shape": "45 degree elbow",
-      "params": {}
+      "params": {
+        "along_mm": {
+          "status": "assumed",
+          "note": "elbow45_along_mm of the rules"
+        },
+        "across_mm": {
+          "status": "assumed",
+          "note": "elbow45_across_mm of the rules"
+        },
+        "bend_shape": {
+          "value": null,
+          "status": "unknown",
+          "note": "The radius of the bend is not known; a 3D view may draw a smooth turn between the two ends."
+        }
+      }
     },
     "INSPECT": {
       "layer": "flue",
