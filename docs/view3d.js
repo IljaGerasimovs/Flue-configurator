@@ -85,7 +85,7 @@
   var ORDER = ['height', 'supports', 'walls', 'sections'];
   var SHORTEST = 24;   // pixels a measured distance needs in the picture to be labelled
   // how far from what it measures a dimension across the picture is drawn, in pixels; below zero is upwards
-  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, wall_thickness: -24, wall_clearance: 22, section_length: 26, outlet_to_axis: 56 };
+  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, wall_thickness: -24, wall_clearance: 22, offset_shift: -24, section_length: 26, outlet_to_axis: 56 };
 
   /**
    * Lays dimensions out over the picture. `project` gives the pixel of a point of the model and the pixels one mm takes
@@ -189,10 +189,10 @@
       m.position.z = z0;
       return m;
     }
-    // a group lying in the slope of the roof, round the flue axis at height z
-    function sloped(group, z, deg) {
+    // a group lying in the slope of the roof, round the flue axis where it stands (x) at height z
+    function sloped(group, x, z, deg) {
       var g = new THREE.Group();
-      g.position.set(F, 0, z);
+      g.position.set(x, 0, z);
       g.rotation.y = deg * Math.PI / 180;
       group.add(g);
       return g;
@@ -205,10 +205,10 @@
       var g = new THREE.Group();
       g.userData = { instance_id: i.instance_id, bom_line: i.bom_line, sku: i.sku, part_type: i.part_type, layer: i.layer };
       parts.add(g);
-      var z = i.from[2];
+      var z = i.from[2], x = i.from[0];   // x: where the axis of the flue stands at the foot of this part
       var tube = function () {
         var inner = v('inner_flue_diameter_mm') / 2, wool = inner + v('inner_wall_mm') + v('insulation_mm') / 2;
-        var level = i.from[0] !== i.to[0];
+        var level = !i.slanted && i.from[0] !== i.to[0];
         [[OD / 2, COLOR.casing], [wool, COLOR.wool], [inner, COLOR.inner]].forEach(function (layer) {
           var r = layer[0], join = tee && (i.part_type === 'TEE' || (level && i.to[0] > F - OD / 2));
           var mesh = rod(g, i.from, i.to, r, r, material(layer[1]), true, join ? Math.ceil((level ? i.to[0] - i.from[0] : i.to[2] - i.from[2]) / 4) : 0);
@@ -248,12 +248,12 @@
         var woolR = core + v('inner_wall_mm') + v('insulation_mm') / 2;
         [[OD / 2, COLOR.casing], [woolR, COLOR.wool], [core, COLOR.inner]].forEach(function (layer) {
           var r = layer[0], steps = Math.ceil((i.to[2] - z) / 4);
-          trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) { return q.y > 0 && Math.hypot(q.x - F, q.z - mid) < r - 0.5; });
-          trim(rod(g, [F, 0, mid], [F, end, mid], r, r, material(layer[1]), true, Math.ceil(end / 4)), function (q) { return Math.hypot(q.x - F, q.y) < r - 0.5; });
+          trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) { return q.y > 0 && Math.hypot(q.x - x, q.z - mid) < r - 0.5; });
+          trim(rod(g, [x, 0, mid], [x, end, mid], r, r, material(layer[1]), true, Math.ceil(end / 4)), function (q) { return Math.hypot(q.x - x, q.y) < r - 0.5; });
         });
-        rod(g, i.from, [F, 0, z + 8], OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
-        rod(g, [F, end, mid], [F, end + v('cap_thickness_mm'), mid], OD / 2 + 3, OD / 2 + 3, material(COLOR.metal));
-        rod(g, [F, end + v('cap_thickness_mm'), mid], [F, end + v('cap_thickness_mm') + 2, mid], core, core, material(COLOR.door));   // marks what is opened
+        rod(g, i.from, [x, 0, z + 8], OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
+        rod(g, [x, end, mid], [x, end + v('cap_thickness_mm'), mid], OD / 2 + 3, OD / 2 + 3, material(COLOR.metal));
+        rod(g, [x, end + v('cap_thickness_mm'), mid], [x, end + v('cap_thickness_mm') + 2, mid], core, core, material(COLOR.door));   // marks what is opened
       } else if (i.part_type === 'CLEAN') {
         tube();
         var zm = (i.from[2] + i.to[2]) / 2, radius = OD / 2 + 3, angle = 2 * Math.asin(Math.min(1, v('door_width_mm') / 2 / radius));
@@ -269,27 +269,27 @@
       } else if (i.part_type === 'BASE') {
         var side = v('plate_side_mm') / 2, t = v('plate_thickness_mm'), arm = v('arm_section_mm');
         var pass = v('bore_hole_diameter_mm') ? v('bore_hole_diameter_mm') / 2 + 1 : v('drain_hole_diameter_mm') / 2;   // a hair wider than the inner tube, or the two faces flicker
-        sheet(g, F - side, F + side, side, F, pass, pass, z - t, t, material(COLOR.metal));
-        box(g, Math.min(F + toWall * side, wallX), Math.max(F + toWall * side, wallX), -arm / 2, arm / 2, z - arm, z, material(COLOR.metal));
+        sheet(g, x - side, x + side, side, x, pass, pass, z - t, t, material(COLOR.metal));
+        box(g, Math.min(x + toWall * side, wallX), Math.max(x + toWall * side, wallX), -arm / 2, arm / 2, z - arm, z, material(COLOR.metal));
       } else if (i.part_type === 'BRACKET') {
         var h = v('band_height_mm'), outer = OD / 2 + v('band_thickness_mm'), ring = new THREE.Shape();
         ring.absarc(0, 0, outer, 0, Math.PI * 2, false);
         var hole = new THREE.Path();
         hole.absarc(0, 0, OD / 2, 0, Math.PI * 2, true);
         ring.holes.push(hole);
-        add(g, new THREE.ExtrudeGeometry(ring, { depth: h, bevelEnabled: false, curveSegments: 32 }), material(COLOR.metal)).position.set(F, 0, z - h / 2);
+        add(g, new THREE.ExtrudeGeometry(ring, { depth: h, bevelEnabled: false, curveSegments: 32 }), material(COLOR.metal)).position.set(x, 0, z - h / 2);
         if (i.fixed_to === 'wall') {
           var a = v('arm_section_mm') / 2, tp = v('wall_plate_thickness_mm'), w = v('wall_plate_width_mm') / 2, ph = v('wall_plate_height_mm') / 2;
-          var band = F + toWall * outer, foot = wallX - toWall * tp;
+          var band = x + toWall * outer, foot = wallX - toWall * tp;
           box(g, Math.min(band, foot), Math.max(band, foot), -a, a, z - a, z + a, material(COLOR.metal));
           box(g, Math.min(foot, wallX), Math.max(foot, wallX), -w, w, z - ph, z + ph, material(COLOR.metal));
         }
       } else if (i.part_type === 'BRACE') {
         var band = v('band_height_mm'), r = OD / 2 + v('band_thickness_mm');
-        rod(g, [F, 0, z - band / 2], [F, 0, z + band / 2], r, r, material(COLOR.metal), true);
+        rod(g, [x, 0, z - band / 2], [x, 0, z + band / 2], r, r, material(COLOR.metal), true);
         i.feet.forEach(function (foot) {
-          var far = Math.hypot(foot[0] - F, foot[1]);
-          rod(g, [F + (foot[0] - F) / far * r, foot[1] / far * r, z], foot, v('strut_diameter_mm') / 2, v('strut_diameter_mm') / 2, material(COLOR.metal));
+          var far = Math.hypot(foot[0] - x, foot[1]);
+          rod(g, [x + (foot[0] - x) / far * r, foot[1] / far * r, z], foot, v('strut_diameter_mm') / 2, v('strut_diameter_mm') / 2, material(COLOR.metal));
         });
       } else if (i.part_type === 'PLATE') {
         var half = v('side_mm') / 2;
@@ -299,24 +299,24 @@
           stood.rotation.y = Math.PI / 2;
           g.add(stood);
           sheet(stood, -half, half, half, 0, OD / 2 + 0.5, OD / 2 + 0.5, 0, v('thickness_mm'), material(COLOR.metal));
-        } else sheet(g, F - half, i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : F + half, half, F, OD / 2 + 0.5, OD / 2 + 0.5, z, v('thickness_mm'), material(COLOR.metal));
+        } else sheet(g, x - half, i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : x + half, half, x, OD / 2 + 0.5, OD / 2 + 0.5, z, v('thickness_mm'), material(COLOR.metal));
       } else if (i.part_type === 'JOIST') {
         var inn = v('inner_side_mm') / 2, bar = v('bar_section_mm'), out = inn + bar;
         if (i.tilt_deg !== undefined) {
           var k = 1 / Math.cos(i.tilt_deg * Math.PI / 180);
-          frame(sloped(g, z, i.tilt_deg), [-out * k, out * k, -out, out], [-inn * k, inn * k, -inn, inn], -bar / 2, bar / 2, material(COLOR.frame));
+          frame(sloped(g, x, z, i.tilt_deg), [-out * k, out * k, -out, out], [-inn * k, inn * k, -inn, inn], -bar / 2, bar / 2, material(COLOR.frame));
         } else {
           var limit = i.cut_at_x_mm !== undefined ? i.cut_at_x_mm : Infinity;
-          frame(g, [F - out, Math.min(F + out, limit), -out, out], [F - inn, Math.min(F + inn, limit), -inn, inn], z - bar / 2, z + bar / 2, material(COLOR.frame));
+          frame(g, [x - out, Math.min(x + out, limit), -out, out], [x - inn, Math.min(x + inn, limit), -inn, inn], z - bar / 2, z + bar / 2, material(COLOR.frame));
         }
       } else if (i.part_type === 'FLASH') {
         var c = Math.cos(i.tilt_deg * Math.PI / 180), s = v('sheet_side_mm') / 2;
-        sheet(sloped(g, z, i.tilt_deg), -s, s, s, 0, OD / 2 / c, OD / 2, 0, 2, material(COLOR.frame));   // 2 mm is only how thick it is drawn
+        sheet(sloped(g, x, z, i.tilt_deg), -s, s, s, 0, OD / 2 / c, OD / 2, 0, 2, material(COLOR.frame));   // 2 mm is only how thick it is drawn
         var bottom = v('cone_bottom_diameter_mm') / 2;
         var drop = bottom * Math.tan(i.tilt_deg * Math.PI / 180);   // the foot of the cone reaches down to the low side of the sheet
-        rod(g, [F, 0, z - drop], [F, 0, z + v('cone_height_mm')], bottom + drop / 4, v('cone_top_diameter_mm') / 2, material(COLOR.frame), true);
+        rod(g, [x, 0, z - drop], [x, 0, z + v('cone_height_mm')], bottom + drop / 4, v('cone_top_diameter_mm') / 2, material(COLOR.frame), true);
       } else if (i.part_type === 'COLLAR') {
-        rod(g, [F, 0, z], [F, 0, z + v('height_mm')], v('diameter_mm') / 2, OD / 2 + 1, material(COLOR.dark), true);
+        rod(g, [x, 0, z], [x, 0, z + v('height_mm')], v('diameter_mm') / 2, OD / 2 + 1, material(COLOR.dark), true);
       } else if (i.part_type === 'CAP') {
         rod(g, i.from, i.to, v('diameter_mm') / 2, v('diameter_mm') * 0.3, material(COLOR.dark));
       } else {
@@ -331,7 +331,7 @@
     var roof = R.roof, floorZ = R.floor_z_mm;
     var y0 = shown.wall.y_mm[0], y1 = shown.wall.y_mm[1];
     if (roof) {
-      var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - F) - roof.vertical_thickness_mm / 2; };
+      var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - roof.axis_x_mm) - roof.vertical_thickness_mm / 2; };
       var T = R.wall.thickness_mm;
       var profile = new THREE.Shape([new THREE.Vector2(wallX, floorZ), new THREE.Vector2(wallX + T, floorZ), new THREE.Vector2(wallX + T, underside(wallX + T)), new THREE.Vector2(wallX, underside(wallX))]);
       var wall = add(walls, new THREE.ExtrudeGeometry(profile, { depth: y1 - y0, bevelEnabled: false }), glass(COLOR.wall));
@@ -365,16 +365,17 @@
     });
     if (roof) {
       var cos = Math.cos(roof.pitch_deg * Math.PI / 180), o = roof.opening_side_mm / 2, rt = roof.vertical_thickness_mm * cos / 2;
-      frame(sloped(roofs, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - F) / cos, (shown.roof.x_mm[1] - F) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
+      frame(sloped(roofs, roof.axis_x_mm, roof.mid_z_at_axis_mm, roof.pitch_deg), [(shown.roof.x_mm[0] - roof.axis_x_mm) / cos, (shown.roof.x_mm[1] - roof.axis_x_mm) / cos, shown.roof.y_mm[0], shown.roof.y_mm[1]],
         [-o / cos, o / cos, -o, o], -rt, rt, glass(COLOR.roof));
     }
     var ap = R.appliance;
     box(appliances, ap.x_mm[0], ap.x_mm[1], ap.y_mm[0], ap.y_mm[1], ap.z_mm[0] + 2, ap.z_mm[1], material(COLOR.stove)).name = 'appliance';   // just off the floor, or the two faces flicker
 
-    // the free space in front of the cleaning door
-    var sz = R.service_zone;
-    var wire = box(zone, sz.x_mm[0], sz.x_mm[1], sz.y_mm[0], sz.y_mm[1], sz.z_mm[0], sz.z_mm[1], material(COLOR.door, { transparent: true, opacity: 0.14, depthWrite: false }));
-    wire.add(new THREE.LineSegments(new THREE.EdgesGeometry(wire.geometry), new THREE.LineBasicMaterial({ color: COLOR.door })));
+    // the free space in front of each cleaning door
+    R.service_zones.forEach(function (sz) {
+      var wire = box(zone, sz.x_mm[0], sz.x_mm[1], sz.y_mm[0], sz.y_mm[1], sz.z_mm[0], sz.z_mm[1], material(COLOR.door, { transparent: true, opacity: 0.14, depthWrite: false }));
+      wire.add(new THREE.LineSegments(new THREE.EdgesGeometry(wire.geometry), new THREE.LineBasicMaterial({ color: COLOR.door })));
+    });
 
     root.add(parts, building, zone);
     return { root: root, parts: parts, building: building, zone: zone };
