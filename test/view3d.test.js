@@ -123,11 +123,11 @@ test('3D: over heights, roofs, floors and gaps every line of the list is drawn, 
         const box = new THREE.Box3().setFromObject(g, true);
         assert.ok(box.min.z >= model.room.floor_z_mm - 0.5, `${i.instance_id} below the floor: ${where}`);
         if (i.part_type !== 'BRACE') return;
-        const roofTop = (x) => model.room.roof.mid_z_at_axis_mm + model.room.roof.dz_per_dx * (x - model.room.flue_axis_x_mm) + model.room.roof.vertical_thickness_mm / 2;
+        const roofTop = (x) => model.room.roof.mid_z_at_axis_mm + model.room.roof.dz_per_dx * (x - model.room.roof.axis_x_mm) + model.room.roof.vertical_thickness_mm / 2;
         for (const [x, y, z] of i.feet) {
           near(z, roofTop(x), 0.5, 'a foot of the brace on the roof: ' + where);
           assert.ok(z < i.from[2], 'the strut goes down: ' + where);
-          assert.ok(Math.max(Math.abs(x - model.room.flue_axis_x_mm), Math.abs(y)) > model.room.roof.opening_side_mm / 2, 'and lands outside the opening: ' + where);
+          assert.ok(Math.max(Math.abs(x - model.room.roof.axis_x_mm), Math.abs(y)) > model.room.roof.opening_side_mm / 2, 'and lands outside the opening: ' + where);
         }
       });
     }
@@ -215,7 +215,7 @@ test('3D: a top outlet, in every diameter and for every appliance that gets the 
     assert.equal(v('bore_hole_diameter_mm').value, outlet_mm, 'the flue comes up through the plate: ' + where);
     assert.equal(v('drain_hole_diameter_mm'), undefined, where);
     assert.ok(v('arm_length_mm').value > 0, where);
-    const zone = room.service_zone, tee = model.instances.find((i) => i.part_type === 'INSPECT'), drain = model.instances.find((i) => i.part_type === 'DRAIN');
+    const zone = room.service_zones[0], tee = model.instances.find((i) => i.part_type === 'INSPECT'), drain = model.instances.find((i) => i.part_type === 'DRAIN');
     assert.deepEqual(zone.z_mm, [drain.from[2], tee.to[2]], where);
     assert.ok(zone.y_mm[0] > model.outer_diameter_mm / 2, 'the room to serve starts in front of the cap: ' + where);
     assert.ok(!model.dimensions.some((d) => d.kind === 'outlet_to_axis'), 'there is no run to measure: ' + where);
@@ -422,7 +422,7 @@ test('3D facade: offered on a back and a top outlet, every line of the list draw
       }
     });
     assert.ok(model.instances.filter((i) => i.door_faces).every((i) => i.door_faces[0] === 1), 'the door looks away from the wall');
-    assert.ok(R.service_zone.x_mm[0] >= F + OD / 2, what);
+    assert.ok(R.service_zones[0].x_mm[0] >= F + OD / 2, what);
     for (const d of model.dimensions) if (d.from) near(Math.hypot(...d.to.map((v, k) => v - d.from[k])), Math.abs(d.value_mm), 1.5, d.id + ' ' + what);
     assert.ok(model.dimensions.every((d) => d.value_mm === null || d.value_mm >= 0 || d.kind === 'floor_to_outlet'));
     for (const kind of ['wall_thickness', 'wall_clearance']) assert.ok(model.dimensions.some((d) => d.kind === kind && d.status === 'assumed'), kind);
@@ -449,7 +449,7 @@ test('3D facade: the cut from the side keeps the wall, whichever side of the flu
   assert.equal(range.side, -1);
   const plane = cutPlane('x', range.zero, range.side), kept = (x) => plane.normal[0] * x / 1000 + plane.constant >= 0;
   assert.ok(kept(model.room.wall.face_x_mm) && !kept(model.room.flue_axis_x_mm + 50));
-  assert.ok(cutRange(model, 'x').max + model.room.flue_axis_x_mm >= model.room.service_zone.x_mm[1]);
+  assert.ok(cutRange(model, 'x').max + model.room.flue_axis_x_mm >= model.room.service_zones[0].x_mm[1]);
 });
 
 test('3D facade: the notes under the view own up to what is assumed, in both languages', () => {
@@ -460,5 +460,54 @@ test('3D facade: the notes under the view own up to what is assumed, in both lan
     assert.match(ui.view3d_note_outside, assumed);
     assert.match(ui.view3d_note_elbows, elbows);
     for (const key of ['view3d_only', 'view3d_only_hood']) assert.match(ui[key], /45°/, `${lang}.${key}`);
+  }
+});
+
+const shifted = [{ offset_pairs: 1, height_mm: 7000 }, { offset_pairs: 2, floors: 2, height_mm: 9000 }, { offset_pairs: 1, height_mm: 7000, connection: 'top' },
+  { offset_pairs: 1, height_mm: 7000, location: 'outside' }, { offset_pairs: 2, height_mm: 9000, location: 'outside', connection: 'top' }];
+
+test('3D: with offsets the pieces still meet end to end and go away from the wall and, after a second one, back', () => {
+  for (const patch of shifted) {
+    const { model, boxes } = scene(patch), R = model.room, what = JSON.stringify(patch);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty()), what);
+    const foot = model.instances.findIndex((i) => i.part_type === 'TEE' || i.part_type === 'START');
+    const last = model.instances.findIndex((i) => i.part_type === 'CAP');
+    const flue = model.instances.slice(foot, last + 1);
+    flue.slice(1).forEach((b, n) => {
+      near(b.from[0], flue[n].to[0], 0.5, 'x of the joint under ' + b.instance_id + ' ' + what);
+      near(b.from[2], flue[n].to[2], 0.5, 'height of the joint under ' + b.instance_id + ' ' + what);
+    });
+    assert.equal(flue.filter((i) => i.part_type === 'ELBOW45').length, 2 * patch.offset_pairs, what);
+    const top = flue[flue.length - 1].from[0], out = -R.wall.side * (top - R.flue_axis_x_mm);
+    assert.ok(patch.offset_pairs === 1 ? out > 200 : Math.abs(out) < 1, what);
+    // a slanted length runs at 45 degrees
+    flue.filter((i) => i.slanted).forEach((i) => near(Math.abs(i.to[0] - i.from[0]), i.to[2] - i.from[2], 1.5, i.instance_id + ' ' + what));
+  }
+});
+
+test('3D: with offsets the brackets reach the wall, the openings follow the flue and each door has its own space', () => {
+  for (const patch of shifted) {
+    const { model, built, boxes } = scene(patch), R = model.room, what = JSON.stringify(patch), radius = model.outer_diameter_mm / 2, face = R.wall.face_x_mm;
+    model.instances.forEach((i, n) => {
+      if (i.part_type !== 'BRACKET' || i.fixed_to !== 'wall') return;
+      near(R.wall.side > 0 ? boxes[n].box.max.x : boxes[n].box.min.x, face, 0.5, i.instance_id + ' ' + what);
+      near(model.profiles[i.geometry_profile].params.arm_length_mm.value, R.wall.side * (face - i.from[0]) - radius, 1, 'arm ' + i.instance_id + ' ' + what);
+    });
+    const at = (z) => model.instances.find((i) => i.layer === 'flue' && i.from[0] === i.to[0] && i.from[2] <= z && i.to[2] >= z).from[0];
+    R.slabs.forEach((s) => near(s.axis_x_mm, at(s.mid_z_mm), 0.5, 'floor opening ' + what));
+    if (R.roof) near(R.roof.axis_x_mm, at(R.roof.mid_z_at_axis_mm), 0.5, 'roof opening ' + what);
+    assert.equal(R.service_zones.length, 2, what);
+    assert.equal(built.zone.children.length, 2, what);
+    R.service_zones.forEach((z) => assert.ok(z.z_mm[1] - z.z_mm[0] <= 800, 'no tall box through the floors: ' + what));
+    const d = model.dimensions.find((x) => x.kind === 'offset_shift');
+    near(d.value_mm, Math.abs(d.to[0] - d.from[0]), 0.5, what);
+  }
+});
+
+test('3D: the views of an offered offset are named in both languages', () => {
+  for (const lang of ['en', 'ru']) {
+    const ui = require(`../data/i18n/${lang}.json`).ui;
+    assert.ok(ui.view3d_dim_offset_shift, lang);
+    for (const key of ['view3d_only', 'view3d_only_hood', 'view3d_note']) assert.doesNotMatch(ui[key], /without offsets|без смещений/, `${lang}.${key}`);
   }
 });

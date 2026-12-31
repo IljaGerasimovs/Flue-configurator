@@ -96,7 +96,7 @@ test('geometry: no plate or frame goes into the wall, and one is trimmed only wh
     model.instances.filter((i) => i.part_type === 'PLATE' || i.part_type === 'JOIST').forEach((i) => {
       const reach = i.from[0] + reachOf(model, i);
       if (i.tilt_deg !== undefined) {   // the frame in the roof lies above the top of the wall
-        const under = roof.mid_z_at_axis_mm + roof.dz_per_dx * (wall.face_x_mm - model.room.flue_axis_x_mm) - roof.vertical_thickness_mm / 2;
+        const under = roof.mid_z_at_axis_mm + roof.dz_per_dx * (wall.face_x_mm - roof.axis_x_mm) - roof.vertical_thickness_mm / 2;
         assert.ok(under <= wall.top_at_face_z_mm, where);
         return;
       }
@@ -151,8 +151,8 @@ test('geometry: the wall stands the asked gap from the casing and the door can b
     const door = model.instances.find((i) => i.part_type === 'CLEAN').door_faces;
     assert.notDeepEqual(door, [1, 0, 0], 'not into the wall: ' + where);
     const wall = { x_mm: [room.wall.face_x_mm, room.wall.face_x_mm + room.wall.thickness_mm], y_mm: [-1e6, 1e6], z_mm: [-1e6, 1e6] };
-    assert.ok(!crosses(room.service_zone, wall), 'wall in the way: ' + where);
-    if (room.appliance.x_mm[1] <= room.service_zone.x_mm[0]) assert.ok(!crosses(room.service_zone, room.appliance), 'appliance in the way: ' + where);
-    assert.ok(room.service_zone.z_mm[0] > room.floor_z_mm, 'above the floor: ' + where);
+    assert.ok(!crosses(room.service_zones[0], wall), 'wall in the way: ' + where);
+    if (room.appliance.x_mm[1] <= room.service_zones[0].x_mm[0]) assert.ok(!crosses(room.service_zones[0], room.appliance), 'appliance in the way: ' + where);
+    assert.ok(room.service_zones[0].z_mm[0] > room.floor_z_mm, 'above the floor: ' + where);
   }
 });
