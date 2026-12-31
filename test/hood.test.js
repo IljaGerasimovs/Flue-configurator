@@ -75,3 +75,18 @@ test('open fireplace: the Latvian points, the three zeros of the height, and no 
     assert.equal(overlays[lang].ui.q_connection_hood, lang === 'en' ? 'Connecting the flue' : 'Подключение дымохода');
   }
 });
+
+test('open fireplace: the soot note sends soot to the smoke hood, not to a boiler or an appliance manual', () => {
+  const words = { en: [/wall-hung|appliance manual/, /smoke hood/], ru: [/настенн|инструкции прибора/, /в дымосборник/] };
+  for (const [lang, [foreign, own]] of Object.entries(words)) {
+    const notes = (appliance, outlet_mm) => {
+      const r = engineFor(lang).recommend({ appliance, outlet_mm, task: 'new_build', location: 'inside', height_mm: 6000, offset_pairs: 0, priority: 'budget' });
+      assert.ok(r.compatible.length);
+      return JSON.stringify(r.compatible);
+    };
+    const fireplace = notes('open_fireplace', 200);
+    assert.doesNotMatch(fireplace, foreign);
+    assert.match(fireplace, own);
+    assert.match(notes('gas_boiler', 130), foreign);
+  }
+});
