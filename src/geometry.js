@@ -13,13 +13,17 @@
 function tubeOf(geometry, system, diameter) {
   const sys = geometry.systems[system.id];
   if (!sys) throw new Error('no geometry for the system ' + system.id);
+  const bore = { value: diameter, status: 'derived', note: 'the diameter in the catalog, read as the inner diameter of the flue' };
+  const around = { ...sys.outer_diameter_mm, value: diameter + system.outer_extra_mm };
+  // one skin, or two with wool between them
+  if (sys.single_wall) return { inner_flue_diameter_mm: bore, wall_mm: { ...sys.wall_mm, value: system.outer_extra_mm / 2 }, outer_diameter_mm: around };
   const inner = sys.inner_wall_mm.value, casing = sys.casing_wall_mm.value;
   return {
-    inner_flue_diameter_mm: { value: diameter, status: 'derived', note: 'the diameter in the catalog, read as the inner diameter of the flue' },
+    inner_flue_diameter_mm: bore,
     inner_wall_mm: sys.inner_wall_mm,
     insulation_mm: { ...sys.insulation_mm, value: system.outer_extra_mm / 2 - inner - casing },
     casing_wall_mm: sys.casing_wall_mm,
-    outer_diameter_mm: { ...sys.outer_diameter_mm, value: diameter + system.outer_extra_mm }
+    outer_diameter_mm: around
   };
 }
 
@@ -60,7 +64,8 @@ function profileOf({ geometry, rules, system, item, gap }) {
     params[k] = { ...base.params[k] };
     if (params[k].value === undefined) params[k].value = figures[k];
   });
-  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, layer: base.layer, support: !!base.support, shape: base.shape, params };
+  return { id: system.id + ':' + item.part_type + ':' + item.diameter_mm + variantOf(item), part_type: item.part_type, layer: base.layer, support: !!base.support,
+    shape: geometry.systems[system.id].single_wall ? base.shape.replace('double wall', 'single wall') : base.shape, params };
 }
 
 /**
@@ -111,7 +116,7 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
     add('walls', kind, 'derived', d, [i.from[0] - d / 2, 0, z], [i.from[0] + d / 2, 0, z], [i.instance_id]);
   };
   if (pipes.length) {
-    across(pipes[0], 0.6, outer, 'casing_diameter');
+    across(pipes[0], 0.6, outer, profiles[pipes[0].geometry_profile].params.wall_mm ? 'pipe_diameter' : 'casing_diameter');
     across(pipes[pipes.length > 1 ? 1 : 0], 0.3, diameter, 'flue_diameter');
   }
   const onWall = instances.filter((i) => i.part_type === 'BRACKET' && i.fixed_to === 'wall' && i.from[0] === F);
@@ -150,19 +155,23 @@ function dimensionsOf({ instances, profiles, room, input, kit, system, outer, di
   return out;
 }
 
-/** The one layout a 3D view is offered for, in every diameter of the system. The page and build() both ask here. */
+// the systems a 3D view is offered for, and for which job where not for every one of them: a pipe let down an old masonry
+// chimney needs the brickwork drawn round it, which is not there yet
+const COVERED = { 'twin-316': null, 'pp-condens': 'new_build' };
+
+/** Where a 3D view is offered, in every diameter of the system. The page and build() both ask here. */
 function covers(candidate, input) {
   const { kit, system, diameter } = candidate;
   // an outlet narrower than the flue needs a transition the catalog does not list, so there is nothing true to draw there
   // a piece the catalog does not have (a plain rise made on site) has no profile to draw
-  return system.id === 'twin-316' && input.outlet_mm === diameter && !!kit.ok && kit.layout.inline.every((p) => !!p.sku)
+  return system.id in COVERED && (!COVERED[system.id] || input.task === COVERED[system.id]) && input.outlet_mm === diameter && !!kit.ok && kit.layout.inline.every((p) => !!p.sku)
     && (input.location === 'inside' || input.location === 'outside') && (input.connection === 'back' || input.connection === 'top');
 }
 
 /** Instances, profiles and surroundings of one kit, inside a house or on its facade, on a back or a top outlet. */
 function build({ candidate, input, rules, catalog, geometry, environment }) {
   const { kit, system } = candidate;
-  if (!covers(candidate, input)) throw new Error('only a twin-316 kit on an outlet of the same diameter as the flue is covered yet');
+  if (!covers(candidate, input)) throw new Error('only a twin-316 kit, or a new pp-condens chimney, on an outlet of the same diameter as the flue is covered yet');
   const bySku = new Map((catalog.items || catalog).map((i) => [i.sku, i]));
   const gap = input.gap_mm, pitch = input.pitch_deg;
   const profiles = {}, skuProfile = {};
@@ -359,7 +368,7 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     return { ...at, parts: here.map((i) => i.instance_id) };
   });
   const dimensions = dimensionsOf({ instances, profiles, room, input, kit, system, outer, diameter: candidate.diameter });
-  return { system: system.id, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room, dimensions };
+  return { system: system.id, finish: (geometry.systems[system.id].finish || {}).value, outer_diameter_mm: outer, sku_profile: skuProfile, profiles, instances, room, dimensions };
 }
 
 return { build, covers };

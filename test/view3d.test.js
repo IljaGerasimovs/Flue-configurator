@@ -11,9 +11,9 @@ const [systems, rules, catalog, geometry, environment] = ['systems.json', 'rules
 
 const engine = createEngine({ systems, rules, catalog });
 const asked = { appliance: 'wood_stove', outlet_mm: 150, task: 'new_build', location: 'inside', connection: 'back', height_mm: 5000, offset_pairs: 0, priority: 'budget', run_mm: 500 };
-function scene(patch) {
+function scene(patch, system = 'twin-316') {
   const r = engine.recommend({ ...asked, ...patch });
-  const model = build({ candidate: r.compatible.find((c) => c.system.id === 'twin-316'), input: r.input, rules, catalog, geometry, environment });
+  const model = build({ candidate: r.compatible.find((c) => c.system.id === system), input: r.input, rules, catalog, geometry, environment });
   const built = buildScene(THREE, model);
   built.root.updateMatrixWorld(true);
   const boxes = built.parts.children.map((g) => ({ ...g.userData, box: new THREE.Box3().setFromObject(g, true) }));
@@ -568,4 +568,67 @@ test('3D: the inspection body is open towards its branch only, and the two close
       assert.deepEqual(open, [], 'gap at the joint: ' + who);
     }
   }
+});
+
+const polypropylene = { appliance: 'gas_condensing', outlet_mm: 80 };
+const pp = (patch) => scene({ ...polypropylene, ...patch }, 'pp-condens');
+const candidateOf = (patch, id) => { const r = engine.recommend({ ...asked, ...patch }); return { input: r.input, candidate: r.compatible.find((c) => c.system.id === id) }; };
+
+test('3D: a new PP chimney is covered in every diameter, the same pipe inside a masonry chimney is not yet', () => {
+  for (const outlet_mm of systems.systems.find((s) => s.id === 'pp-condens').diameters_mm) {
+    for (const connection of ['top', 'back']) {
+      const { candidate, input } = candidateOf({ ...polypropylene, outlet_mm, connection }, 'pp-condens');
+      assert.equal(candidate.diameter, outlet_mm);
+      assert.ok(covers(candidate, input), `Ø${outlet_mm} ${connection}`);
+    }
+  }
+  const { candidate, input } = candidateOf({ ...polypropylene, task: 'retrofit_liner', shaft_mm: 250, shaft_depth_mm: 250 }, 'pp-condens');
+  assert.equal(covers(candidate, input), false);
+  assert.throws(() => build({ candidate, input, rules, catalog, geometry, environment }), /covered yet/);
+});
+
+test('3D: a PP pipe has one white wall and its bore, with no wool, and every part of the list is drawn', () => {
+  for (const connection of ['top', 'back']) for (const offset_pairs of [0, 1, 2]) {
+    const patch = { connection, offset_pairs, height_mm: 9000 };
+    const { model, built, boxes } = pp(patch), what = JSON.stringify(patch);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty()), what);
+    assert.equal(model.outer_diameter_mm, 90);
+    for (const g of built.parts.children) {
+      const meshes = [];
+      g.traverse((m) => { if (m.isMesh) meshes.push(m.material.color.getHex()); });
+      assert.ok(!meshes.includes(0xe3c875), 'wool in ' + g.userData.instance_id);
+      if (g.userData.part_type !== 'PIPE') continue;
+      assert.equal(meshes.filter((c) => c === 0xe4e7ee).length, 1, 'one white skin: ' + g.userData.instance_id);
+      assert.equal(meshes.length, 3, 'skin, bore and the ring of the joint: ' + g.userData.instance_id);
+    }
+    const kinds = model.dimensions.map((d) => d.kind);
+    assert.ok(kinds.includes('pipe_diameter') && !kinds.includes('casing_diameter'), what);
+  }
+  const twin = scene({}).model.dimensions.map((d) => d.kind);
+  assert.ok(twin.includes('casing_diameter') && !twin.includes('pipe_diameter'));
+});
+
+test('3D: the PP inspection tee opens to its cap only, without a gap at the joint', () => {
+  const ray = new THREE.Raycaster();
+  const { model, built } = pp({ connection: 'top', offset_pairs: 1, height_mm: 9000 });
+  const inspects = model.instances.filter((p) => p.part_type === 'INSPECT');
+  assert.equal(inspects.length, 2);
+  for (const i of inspects) {
+    const params = model.profiles[i.geometry_profile].params, radius = model.outer_diameter_mm / 2;
+    const group = built.parts.children.find((g) => g.userData.instance_id === i.instance_id);
+    const centre = new THREE.Vector3(i.from[0], 0, (i.from[2] + i.to[2]) / 2);
+    const first = (dir) => { ray.set(centre, dir); const hit = ray.intersectObject(group, true)[0]; return hit ? hit.distance : Infinity; };
+    near(first(new THREE.Vector3(0, 1, 0)), radius + params.cap_beyond_casing_mm.value, 1, 'open to the cap: ' + i.instance_id);
+    for (const dir of [[0, -1, 0], [1, 0, 0], [-1, 0, 0]]) near(first(new THREE.Vector3(...dir)), params.inner_flue_diameter_mm.value / 2, 1, 'closed: ' + i.instance_id);
+  }
+});
+
+test('3D: the text that says where there is a 3D view does not deny what it offers', () => {
+  const ru = require('../data/i18n/ru.json').ui, en = require('../data/i18n/en.json').ui;
+  for (const key of ['view3d_only', 'view3d_only_hood']) {
+    assert.doesNotMatch(ru[key], /Для смещений/, key);
+    assert.doesNotMatch(en[key], /no 3D view yet for offsets/, key);
+  }
+  assert.match(ru.view3d_only, /PP Condens/);
+  assert.match(en.view3d_only, /PP Condens/);
 });
