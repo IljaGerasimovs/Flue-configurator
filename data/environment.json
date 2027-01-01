@@ -1,5 +1,5 @@
 {
-  "note": "The room around the 3D cases: a straight insulated chimney inside a house or on its facade. Axes, in mm: x from the appliance outlet towards the flue, z up from the appliance outlet axis, y level and across, right-handed (y is z times x), positive towards the side the chimney is serviced from.",
+  "note": "The room around the 3D cases: a chimney inside a house or on its facade, and a pipe let down an old masonry chimney. Axes, in mm: x from the appliance outlet towards the flue, z up from the appliance outlet axis, y level and across, right-handed (y is z times x), positive towards the side the chimney is serviced from.",
   "floor_below_outlet_mm": {
     "status": "assumed",
     "note": "min_outlet_axis_above_floor_mm of the rules"
@@ -25,6 +25,11 @@
   "wall_thickness_mm": {
     "value": 300,
     "status": "assumed"
+  },
+  "masonry_wall_mm": {
+    "value": 120,
+    "status": "assumed",
+    "note": "the brickwork of an old chimney round its channel, half a brick; the real one is not known. The channel is taken as centred on the pipe"
   },
   "slab_thickness_mm": {
     "status": "derived",
@@ -90,6 +95,7 @@
       "behind_appliance_mm": 500,
       "each_side_mm": 1200,
       "roof_past_wall_mm": 300,
+      "past_masonry_mm": 500,
       "floor_thickness_mm": 100,
       "eave_thickness_mm": 40
     }

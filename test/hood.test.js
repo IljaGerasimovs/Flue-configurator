@@ -26,7 +26,7 @@ const engineFor = (lang) => {
 
 // only reached from a back outlet, which an open fireplace does not have
 const BACK_ONLY = {
-  ui: ['dim_reach_axis', 'view3d_dim_outlet_to_axis'],
+  ui: ['dim_reach_axis', 'view3d_dim_outlet_to_axis', 'view3d_run_short', 'view3d_note_connecting'],
   messages: ['tee_note', 'tee_built_in_note', 'clean_space_note', 'min_height_solid_lv']
 };
 
