@@ -214,10 +214,10 @@ const COVERED = ['twin-316', 'pp-condens', 'liner-316', 'liner-316-p1'];
  */
 function refusal(candidate, input, environment) {
   const { kit, system, diameter } = candidate;
-  // an outlet narrower than the flue needs a transition the catalog does not list, so there is nothing true to draw there.
+  // An outlet narrower than the flue needs a transition the catalog does not list: its place is marked and it is not drawn.
   // A piece the catalog does not have has no profile to draw; the level connecting pipe of a liner is drawn as what it is
   const drawable = !!kit.ok && kit.layout.inline.every((p) => !!p.sku || (system.element === 'liner' && p.part_type === 'SITE' && p.horizontal));
-  if (!COVERED.includes(system.id) || input.outlet_mm !== diameter || !drawable
+  if (!COVERED.includes(system.id) || input.outlet_mm > diameter || !drawable
     || !(input.location === 'inside' || input.location === 'outside') || !(input.connection === 'back' || input.connection === 'top')) return 'other';
   if (input.task === 'retrofit_liner' && input.connection === 'back') {
     const foot = kit.layout.inline.find((p) => p.part_type === 'TEE');
@@ -234,7 +234,7 @@ function covers(candidate, input, environment) {
 /** Instances, profiles and surroundings of one kit, inside a house or on its facade, on a back or a top outlet. */
 function build({ candidate, input, rules, catalog, geometry, environment }) {
   const { kit, system } = candidate;
-  if (!covers(candidate, input, environment)) throw new Error('only a twin-316, PP or liner kit on an outlet of the same diameter as the flue is covered, and inside an old chimney the appliance has to stand outside the brickwork');
+  if (!covers(candidate, input, environment)) throw new Error('only a twin-316, PP or liner kit on an outlet no wider than the flue is covered, and inside an old chimney the appliance has to stand outside the brickwork');
   const bySku = new Map((catalog.items || catalog).map((i) => [i.sku, i]));
   const gap = input.gap_mm, pitch = input.pitch_deg;
   const profiles = {}, skuProfile = {};
@@ -417,6 +417,10 @@ function build({ candidate, input, rules, catalog, geometry, environment }) {
     appliance: { x_mm: boxX, y_mm: [-width / 2, width / 2], z_mm: [floorZ, boxTop], outlet: { at: [0, 0, 0], direction: fromTop ? [0, 0, 1] : [1, 0, 0], diameter_mm: input.outlet_mm } },
     parameters
   };
+  // the flue is wider than the outlet: something has to join the two at the appliance, and the catalog does not have it
+  if (candidate.diameter > input.outlet_mm) {
+    room.transition = { at: [0, 0, 0], direction: room.appliance.outlet.direction, from_mm: input.outlet_mm, to_mm: candidate.diameter, status: 'unknown', note: 'not in the catalog: where it goes is marked, its shape and length are not modelled' };
+  }
   if (facade) {
     // where the pipe goes through: as wide as the clearance asks. The sleeve that lines it is not in the catalog
     const axis = kit.layout.fixed.find((f) => f.part_type === 'PLATE').at_mm;

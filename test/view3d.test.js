@@ -134,7 +134,7 @@ test('3D: over heights, roofs, floors and gaps every line of the list is drawn, 
   assert.ok(seen.has('BRACE') && seen.has('BRACKET') && seen.has('PLATE'), [...seen].join());
 });
 
-test('3D: offered in every diameter when the outlet matches the flue, not when a transition is needed', () => {
+test('3D: offered in every diameter, and where a transition is needed its place is marked without a shape of its own', () => {
   const twin = (patch) => { const r = engine.recommend({ ...asked, ...patch }); return { r, candidate: r.compatible.find((c) => c.system.id === 'twin-316') }; };
   const diameters = systems.systems.find((s) => s.id === 'twin-316').diameters_mm;
   for (const outlet_mm of diameters) {
@@ -146,10 +146,14 @@ test('3D: offered in every diameter when the outlet matches the flue, not when a
   for (const patch of [{ outlet_mm: 130, flue_mm: 150 }, { outlet_mm: 120 }]) {
     const { r, candidate } = twin(patch);
     assert.ok(candidate.diameter > patch.outlet_mm);
-    assert.equal(covers(candidate, r.input, environment), false);
+    assert.ok(covers(candidate, r.input, environment));
     assert.ok(candidate.kit.notes.some((n) => n.includes(`transition from ${patch.outlet_mm} to ${candidate.diameter} mm`)));
-    assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /outlet of the same diameter/);
+    const model = build({ candidate, input: r.input, rules, catalog, geometry, environment }), built = buildScene(THREE, model);
+    assert.deepEqual([model.room.transition.from_mm, model.room.transition.to_mm, model.room.transition.status], [patch.outlet_mm, candidate.diameter, 'unknown']);
+    assert.ok(built.building.getObjectByName('transition'));
+    assert.deepEqual(model.instances.map((i) => i.sku).filter((sku) => !candidate.kit.lines.some((l) => l.sku === sku)), [], 'nothing beyond the parts list');
   }
+  assert.equal(scene({}).built.building.getObjectByName('transition'), undefined, 'no mark where the diameters agree');
   // every system says it, not only the one with a 3D view
   const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
   for (const c of r.compatible) assert.equal(c.kit.notes.some((n) => /transition from 130/.test(n)), c.diameter > 130, c.system.id);
@@ -212,7 +216,7 @@ test('3D: a top outlet, in every diameter and for every appliance that gets the 
     assert.equal(room.flue_axis_x_mm, 0, where);
     assert.ok(box.x_mm[0] < 0 && box.x_mm[1] > 0 && box.x_mm[1] < room.wall.face_x_mm && box.z_mm[1] === 0, 'the box ends at the outlet and stops short of the wall: ' + where);
     const base = model.instances.find((i) => i.part_type === 'BASE'), v = (k) => model.profiles[base.geometry_profile].params[k];
-    assert.equal(v('bore_hole_diameter_mm').value, outlet_mm, 'the flue comes up through the plate: ' + where);
+    assert.equal(v('bore_hole_diameter_mm').value, candidate.diameter, 'the flue comes up through the plate: ' + where);
     assert.equal(v('drain_hole_diameter_mm'), undefined, where);
     assert.ok(v('arm_length_mm').value > 0, where);
     const zone = room.service_zones[0], tee = model.instances.find((i) => i.part_type === 'INSPECT'), drain = model.instances.find((i) => i.part_type === 'DRAIN');
@@ -732,5 +736,21 @@ test('3D masonry: a run so short that the appliance would stand in the brickwork
     for (const key of ['view3d_run_short', 'view3d_note_masonry']) assert.match(ui[key], /\{n\}/, lang + ' ' + key);
     for (const key of ['view3d_layer_masonry', 'view3d_note_connecting', 'view3d_dim_channel_width', 'view3d_dim_channel_depth', 'view3d_dim_channel_diameter', 'view3d_dim_brickwork']) assert.ok(ui[key], lang + ' ' + key);
     assert.doesNotMatch(ui.view3d_only, /no 3D view yet for a pipe|Для трубы внутри кирпичного/, lang);
+  }
+});
+
+test('3D: the most common liner case, a 150 mm stove under a 155 mm liner, is drawn with the place of its transition', () => {
+  for (const connection of ['top', 'back']) {
+    const { model, built, boxes } = scene({ task: 'retrofit_liner', shaft_mm: 250, shaft_depth_mm: 250, connection }, 'liner-316');
+    assert.deepEqual([model.room.transition.from_mm, model.room.transition.to_mm], [150, 155]);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty()), connection);
+    const band = new THREE.Box3().setFromObject(built.building.getObjectByName('transition'), true);
+    near(connection === 'top' ? band.min.z : band.min.x, 0, 1, 'at the outlet');
+    // it stands round the pipe that starts there
+    assert.ok(band.max.y > (connection === 'top' ? model.outer_diameter_mm : 150) / 2, connection);
+  }
+  for (const lang of ['en', 'ru']) {
+    const ui = require(`../data/i18n/${lang}.json`).ui;
+    for (const key of ['view3d_note_transition', 'view3d_note_transition_hood']) assert.match(ui[key], /\{a\}.*\{b\}/, lang + ' ' + key);
   }
 });

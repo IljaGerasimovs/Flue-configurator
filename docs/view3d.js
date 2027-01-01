@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var COLOR = { white: 0xe4e7ee, casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, brick: 0xb5654a, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
+  var COLOR = { white: 0xe4e7ee, casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, brick: 0xb5654a, transition: 0x2f9e6b, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
 
   // where the camera looks from in the ready views: the angle round the flue (0 is from the room) and the lift above the horizon
   var VIEWS = { iso: [0.62, 0.5], front: [0, 0], back: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0], top: [0, 1.54], bottom: [0, -1.54] };
@@ -442,6 +442,16 @@
       var pipe = rod(appliances, run.from, run.to, run.diameter_mm / 2, run.diameter_mm / 2, glass(COLOR.metal), true, Math.ceil(run.to[0] / 4));
       pipe.name = 'connecting pipe';
       trim(pipe, function (q) { return Math.hypot(q.x - run.to[0], q.y) < OD / 2 - 0.5; });
+    }
+
+    // a transition the catalog does not have: a band round the joint at the appliance, no shape of its own
+    var join = R.transition;
+    if (join) {
+      // round whatever starts there: the connecting pipe of a liner has the size of the outlet, every other part that of the flue
+      var reach = (join.direction[0] && run ? join.from_mm : OD) / 2 + (join.direction[2] ? 26 : 10);
+      var along = join.direction[2] ? 30 : 90;   // beside the appliance it has to clear the edge of the box to be seen
+      var end = join.direction.map(function (k, n) { return join.at[n] + k * along; });
+      rod(appliances, join.at, end, reach, reach, material(COLOR.transition, { transparent: true, opacity: 0.6, depthWrite: false }), true).name = 'transition';
     }
 
     // the free space in front of each cleaning door

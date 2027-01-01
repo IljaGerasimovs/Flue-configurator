@@ -1208,6 +1208,7 @@
     append(shell, [bar, cutRow, view3d.stage, grip, panel]);
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
+    if (sel.diameter > rec.input.outlet_mm) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_transition', { a: rec.input.outlet_mm, b: sel.diameter })));
     if (rec.input.task === 'retrofit_liner') {
       box.appendChild(h('p', { class: 'hint' }, T('view3d_note_masonry', { n: D.environment.masonry_wall_mm.value })));
       if (sel.kit.layout.inline.some(function (p) { return !p.sku; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_connecting')));
