@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var COLOR = { casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
+  var COLOR = { white: 0xe4e7ee, casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
 
   // where the camera looks from in the ready views: the angle round the flue (0 is from the room) and the lift above the horizon
   var VIEWS = { iso: [0.62, 0.5], front: [0, 0], back: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0], top: [0, 1.54], bottom: [0, -1.54] };
@@ -85,7 +85,7 @@
   var ORDER = ['height', 'supports', 'walls', 'sections'];
   var SHORTEST = 24;   // pixels a measured distance needs in the picture to be labelled
   // how far from what it measures a dimension across the picture is drawn, in pixels; below zero is upwards
-  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, flue_diameter: 22, service_depth: 22, wall_thickness: -24, wall_clearance: 22, offset_shift: -24, section_length: 26, outlet_to_axis: 56 };
+  var ACROSS = { wall_gap: -24, axis_to_wall: -52, clearance: -24, casing_diameter: 22, pipe_diameter: 22, flue_diameter: 22, service_depth: 22, wall_thickness: -24, wall_clearance: 22, offset_shift: -24, section_length: 26, outlet_to_axis: 56 };
 
   /**
    * Lays dimensions out over the picture. `project` gives the pixel of a point of the model and the pixels one mm takes
@@ -206,10 +206,16 @@
       g.userData = { instance_id: i.instance_id, bom_line: i.bom_line, sku: i.sku, part_type: i.part_type, layer: i.layer };
       parts.add(g);
       var z = i.from[2], x = i.from[0];   // x: where the axis of the flue stands at the foot of this part
+      var skin = model.finish === 'white' ? COLOR.white : COLOR.casing;
+      // what a pipe is made of, from outside in: one skin and its bore, or a casing, the wool and the flue
+      var shells = function () {
+        var inner = v('inner_flue_diameter_mm') / 2;
+        if (v('wall_mm') !== undefined) return [[OD / 2, skin], [inner, COLOR.inner]];
+        return [[OD / 2, skin], [inner + v('inner_wall_mm') + v('insulation_mm') / 2, COLOR.wool], [inner, COLOR.inner]];
+      };
       var tube = function () {
-        var inner = v('inner_flue_diameter_mm') / 2, wool = inner + v('inner_wall_mm') + v('insulation_mm') / 2;
         var level = !i.slanted && i.from[0] !== i.to[0];
-        [[OD / 2, COLOR.casing], [wool, COLOR.wool], [inner, COLOR.inner]].forEach(function (layer) {
+        shells().forEach(function (layer) {
           var r = layer[0], join = tee && (i.part_type === 'TEE' || (level && i.to[0] > F - OD / 2));
           var mesh = rod(g, i.from, i.to, r, r, material(layer[1]), true, join ? Math.ceil((level ? i.to[0] - i.from[0] : i.to[2] - i.from[2]) / 4) : 0);
           if (!join) return;
@@ -228,10 +234,9 @@
       };
       // a turn between two ends: each layer follows one curve that leaves and arrives along the pipes it joins
       var bend = function () {
-        var inner = v('inner_flue_diameter_mm') / 2, wool = inner + v('inner_wall_mm') + v('insulation_mm') / 2;
         var from = new THREE.Vector3().fromArray(i.from), corner = new THREE.Vector3().fromArray(i.corner);
         var curve = new THREE.QuadraticBezierCurve3(from, corner, new THREE.Vector3().fromArray(i.to));
-        [[OD / 2, COLOR.casing], [wool, COLOR.wool], [inner, COLOR.inner]].forEach(function (layer) {
+        shells().forEach(function (layer) {
           add(g, new THREE.TubeGeometry(curve, 24, layer[0], 48, false), material(layer[1]));
         });
         rod(g, i.from, from.clone().addScaledVector(corner.clone().sub(from).normalize(), 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
@@ -242,13 +247,12 @@
       else if (i.part_type === 'START') {
         // from the single wall of the outlet out to the casing: a plain cone, the real shape is not known
         var bore = v('inner_flue_diameter_mm') / 2;
-        rod(g, i.from, i.to, bore + v('inner_wall_mm') + 6, OD / 2, material(COLOR.casing), true);
+        rod(g, i.from, i.to, bore + (v('wall_mm') !== undefined ? v('wall_mm') : v('inner_wall_mm')) + 6, OD / 2, material(skin), true);
         rod(g, i.from, i.to, bore, bore, material(COLOR.inner), true);
       } else if (i.part_type === 'INSPECT') {
         // a tee with a cap: the body, and a short branch of the same diameter towards the side it is serviced from
         var mid = (i.from[2] + i.to[2]) / 2, end = OD / 2 + v('cap_beyond_casing_mm'), core = v('inner_flue_diameter_mm') / 2;
-        var woolR = core + v('inner_wall_mm') + v('insulation_mm') / 2;
-        [[OD / 2, COLOR.casing], [woolR, COLOR.wool], [core, COLOR.inner]].forEach(function (layer) {
+        shells().forEach(function (layer) {
           var r = layer[0], steps = Math.ceil((i.to[2] - z) / 4);
           // the body is opened on the served side only: q is measured along door_faces and across it
           trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) {

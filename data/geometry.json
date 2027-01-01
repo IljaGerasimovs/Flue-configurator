@@ -27,6 +27,23 @@
         "note": "inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption. The engine uses the same figure."
       }
     }
+    ,
+    "pp-condens": {
+      "single_wall": true,
+      "finish": {
+        "value": "white",
+        "status": "assumed",
+        "note": "Drawn white, as the finish of the system says."
+      },
+      "wall_mm": {
+        "status": "derived",
+        "note": "Half of the outer extra of the system, which is itself an assumption. A figure of this demo model, not of a product."
+      },
+      "outer_diameter_mm": {
+        "status": "derived",
+        "note": "inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption. The engine uses the same figure."
+      }
+    }
   },
   "profiles": {
     "PIPE": {
