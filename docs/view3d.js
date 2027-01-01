@@ -221,8 +221,10 @@
         var from = new THREE.Vector3().fromArray(i.from), dir = new THREE.Vector3().fromArray(i.to).sub(from).normalize();
         rod(g, i.from, from.clone().addScaledVector(dir, 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
       };
-      var spout = function (at) {   // out towards the side the chimney is serviced from
-        rod(g, [i.from[0], OD / 2 - 2, at], [i.from[0], OD / 2 + v('drain_length_mm'), at], v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
+      // s mm from the axis towards the side the chimney is serviced from (door_faces), at height h
+      var served = function (s, h) { return [x + i.door_faces[0] * s, i.door_faces[1] * s, h]; };
+      var spout = function (at) {
+        rod(g, served(OD / 2 - 2, at), served(OD / 2 + v('drain_length_mm'), at), v('drain_diameter_mm') / 2, v('drain_diameter_mm') / 2, material(COLOR.inner));
       };
       // a turn between two ends: each layer follows one curve that leaves and arrives along the pipes it joins
       var bend = function () {
@@ -243,17 +245,21 @@
         rod(g, i.from, i.to, bore + v('inner_wall_mm') + 6, OD / 2, material(COLOR.casing), true);
         rod(g, i.from, i.to, bore, bore, material(COLOR.inner), true);
       } else if (i.part_type === 'INSPECT') {
-        // a tee with a cap: the body, and a short branch of the same diameter towards the front
+        // a tee with a cap: the body, and a short branch of the same diameter towards the side it is serviced from
         var mid = (i.from[2] + i.to[2]) / 2, end = OD / 2 + v('cap_beyond_casing_mm'), core = v('inner_flue_diameter_mm') / 2;
         var woolR = core + v('inner_wall_mm') + v('insulation_mm') / 2;
         [[OD / 2, COLOR.casing], [woolR, COLOR.wool], [core, COLOR.inner]].forEach(function (layer) {
           var r = layer[0], steps = Math.ceil((i.to[2] - z) / 4);
-          trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) { return q.y > 0 && Math.hypot(q.x - x, q.z - mid) < r - 0.5; });
-          trim(rod(g, [x, 0, mid], [x, end, mid], r, r, material(layer[1]), true, Math.ceil(end / 4)), function (q) { return Math.hypot(q.x - x, q.y) < r - 0.5; });
+          // the body is opened on the served side only: q is measured along door_faces and across it
+          trim(rod(g, i.from, i.to, r, r, material(layer[1]), true, steps), function (q) {
+            var along = (q.x - x) * i.door_faces[0] + q.y * i.door_faces[1], across = q.y * i.door_faces[0] - (q.x - x) * i.door_faces[1];
+            return along > 0 && Math.hypot(across, q.z - mid) < r - 0.5;
+          });
+          trim(rod(g, served(0, mid), served(end, mid), r, r, material(layer[1]), true, Math.ceil(end / 4)), function (q) { return Math.hypot(q.x - x, q.y) < r - 0.5; });
         });
         rod(g, i.from, [x, 0, z + 8], OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
-        rod(g, [x, end, mid], [x, end + v('cap_thickness_mm'), mid], OD / 2 + 3, OD / 2 + 3, material(COLOR.metal));
-        rod(g, [x, end + v('cap_thickness_mm'), mid], [x, end + v('cap_thickness_mm') + 2, mid], core, core, material(COLOR.door));   // marks what is opened
+        rod(g, served(end, mid), served(end + v('cap_thickness_mm'), mid), OD / 2 + 3, OD / 2 + 3, material(COLOR.metal));
+        rod(g, served(end + v('cap_thickness_mm'), mid), served(end + v('cap_thickness_mm') + 2, mid), core, core, material(COLOR.door));   // marks what is opened
       } else if (i.part_type === 'CLEAN') {
         tube();
         var zm = (i.from[2] + i.to[2]) / 2, radius = OD / 2 + 3, angle = 2 * Math.asin(Math.min(1, v('door_width_mm') / 2 / radius));

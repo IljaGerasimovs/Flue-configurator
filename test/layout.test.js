@@ -162,3 +162,28 @@ test('plan: offsets that cannot be placed are refused with a reason, never dropp
   const why = res.rejected.find((r) => r.system.id === 'twin-316');
   assert.ok(!res.compatible.some((c) => c.system.id === 'twin-316') ? why.reasons.some((q) => /offset/i.test(q.text)) : true);
 });
+
+test('a cleaning door above an offset that is out of reach is said to need a ladder, measured from the floor under it where there is one', () => {
+  const said = (patch) => {
+    const res = engine.recommend({ appliance: 'wood_stove', outlet_mm: 150, task: 'new_build', priority: 'budget', location: 'inside', connection: 'top', height_mm: 7000, offset_pairs: 1, ...patch });
+    const kit = res.compatible.find((c) => c.system.id === 'twin-316').kit;
+    const door = kit.layout.inline.find((s) => s.part_type === 'INSPECT' && s.from_off_mm);
+    return { notes: kit.notes.filter((n) => /ladder/.test(n)), door, kit };
+  };
+  const facade = said({ location: 'outside' });
+  assert.equal(facade.notes.length, 1);
+  assert.ok(facade.notes[0].includes(String(Math.round((facade.door.from_mm + facade.door.to_mm) / 2))), facade.notes[0]);
+  assert.match(facade.notes[0], /above the appliance outlet/);
+  // indoors a floor under the door is what one stands on
+  assert.deepEqual(said({}).notes, []);
+  const open = said({ floors: 0 });
+  assert.equal(open.notes.length, 1);
+  assert.match(open.notes[0], /no floor under it/);
+  assert.match(said({ floors: 0, appliance: 'open_fireplace' }).notes[0], /above the smoke hood/);
+  // under the door stands a floor, but far below it
+  const tall = said({ height_mm: 9000, floors: 2 });
+  assert.equal(tall.notes.length, 1);
+  assert.match(tall.notes[0], /above the floor under it/);
+  assert.ok(tall.notes[0].includes(String(Math.round((tall.door.from_mm + tall.door.to_mm) / 2) - tall.kit.layout.crossings[0].at_mm)), tall.notes[0]);
+  assert.deepEqual(said({ offset_pairs: 0, location: 'outside' }).notes, []);
+});

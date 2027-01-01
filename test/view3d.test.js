@@ -511,3 +511,61 @@ test('3D: the views of an offered offset are named in both languages', () => {
     for (const key of ['view3d_only', 'view3d_only_hood', 'view3d_note']) assert.doesNotMatch(ui[key], /without offsets|без смещений/, `${lang}.${key}`);
   }
 });
+
+// every mounting and outlet, with no offset, one and two
+const served = [];
+for (const location of ['inside', 'outside']) for (const connection of ['top', 'back']) for (const offset_pairs of [0, 1, 2]) served.push({ location, connection, offset_pairs, height_mm: 9000 });
+
+test('3D: the drain spout, the inspection branch, its opening and the free space are all on the side the door faces', () => {
+  for (const patch of served) {
+    const { model, built } = scene(patch), what = JSON.stringify(patch), radius = model.outer_diameter_mm / 2;
+    const way = patch.location === 'inside' ? [0, 1, 0] : [1, 0, 0];
+    const parts = model.instances.filter((i) => i.part_type === 'DRAIN' || i.part_type === 'INSPECT');
+    // only a flue standing on a top outlet indoors collects condensate at a spout: on a facade it stands on a tee with a cleaning section
+    const standing = patch.location === 'inside' && patch.connection === 'top';
+    assert.equal(parts.filter((i) => i.part_type === 'DRAIN').length, standing ? 1 : 0, what);
+    assert.equal(parts.filter((i) => i.part_type === 'INSPECT').length, (standing ? 1 : 0) + (patch.offset_pairs ? 1 : 0), what);
+    for (const i of parts) {
+      const who = `${i.instance_id} ${what}`, params = model.profiles[i.geometry_profile].params;
+      assert.deepEqual(i.door_faces, way, who);
+      const group = built.parts.children.find((g) => g.userData.instance_id === i.instance_id);
+      // how far the real mesh reaches from the axis in each direction
+      const box = new THREE.Box3().setFromObject(group, true), x = i.from[0];
+      const reach = { '1,0': box.max.x - x, '-1,0': x - box.min.x, '0,1': box.max.y, '0,-1': -box.min.y };
+      const front = reach[way[0] + ',' + way[1]];
+      const out = i.part_type === 'DRAIN' ? radius + params.drain_length_mm.value : radius + params.cap_beyond_casing_mm.value + params.cap_thickness_mm.value + 2;
+      near(front, out, 1, 'reaches out: ' + who);
+      Object.entries(reach).filter(([k]) => k !== way[0] + ',' + way[1]).forEach(([k, r]) => assert.ok(r < radius + 5, `nothing sticks out towards ${k}: ${r} ${who}`));
+      const zone = model.room.service_zones.find((z) => z.parts.includes(i.instance_id));
+      const centre = [(zone.x_mm[0] + zone.x_mm[1]) / 2 - x, (zone.y_mm[0] + zone.y_mm[1]) / 2];
+      assert.ok(centre[0] * way[0] + centre[1] * way[1] > front, 'the free space is in front of it: ' + who);
+    }
+  }
+});
+
+test('3D: the inspection body is open towards its branch only, and the two close without a gap', () => {
+  const ray = new THREE.Raycaster();
+  for (const patch of served) {
+    const { model, built } = scene(patch), what = JSON.stringify(patch);
+    for (const i of model.instances.filter((p) => p.part_type === 'INSPECT')) {
+      const who = `${i.instance_id} ${what}`, params = model.profiles[i.geometry_profile].params;
+      const group = built.parts.children.find((g) => g.userData.instance_id === i.instance_id);
+      const d = new THREE.Vector3(i.door_faces[0], i.door_faces[1], 0), across = new THREE.Vector3(-d.y, d.x, 0), up = new THREE.Vector3(0, 0, 1);
+      const centre = new THREE.Vector3(i.from[0], 0, (i.from[2] + i.to[2]) / 2);
+      const first = (dir) => { ray.set(centre, dir); const hit = ray.intersectObject(group, true)[0]; return hit ? hit.distance : Infinity; };
+      const bore = params.inner_flue_diameter_mm.value / 2, radius = model.outer_diameter_mm / 2;
+      // from the middle: along the branch the first thing met is its cap, every other way the wall of the flue
+      near(first(d), radius + params.cap_beyond_casing_mm.value, 1, 'open to the cap: ' + who);
+      for (const dir of [d.clone().negate(), across, across.clone().negate()]) near(first(dir), bore, 1, 'closed: ' + who);
+      // round the joint, in every direction short of the open ends of the pipe, something is in the way
+      const open = [];
+      // the angles are off the round figures, so that no ray runs exactly along an edge between two faces
+      for (let turn = 1.3; turn < 360; turn += 5) for (let lift = -39.3; lift <= 40; lift += 5) {
+        const t = turn * Math.PI / 180, l = lift * Math.PI / 180;
+        const dir = d.clone().multiplyScalar(Math.cos(t) * Math.cos(l)).addScaledVector(across, Math.sin(t) * Math.cos(l)).addScaledVector(up, Math.sin(l));
+        if (first(dir) === Infinity) open.push(turn + '/' + lift);
+      }
+      assert.deepEqual(open, [], 'gap at the joint: ' + who);
+    }
+  }
+});

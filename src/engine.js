@@ -463,6 +463,13 @@
         runPick: runPick, runMm: o.run_mm, gap: o.gap_mm, radius: casingRadius(sys, diameter), facade: o.location === 'outside', elbow: elbow, clean: clean, cap: cap,
         pipes: pipeItems, column: column, offAt: pairs ? offAt : null, crossings: crossings, passes: passes, lines: lines, brackets: bracketAt, roofZ: roofZ, achieved: achieved
       });
+      // a door above an offset may be out of reach from what stands under it: a floor indoors, otherwise only the appliance
+      var upper = pairs ? layout.inline.filter(function (s) { return s.part_type === 'INSPECT' && s.from_off_mm; })[0] : null;
+      if (upper) {
+        var doorAt = Math.round((upper.from_mm + upper.to_mm) / 2);
+        var under = crossings.reduce(function (h, c) { return c.kind === 'floor' && c.at_mm <= upper.from_mm && c.at_mm > h ? c.at_mm : h; }, 0);
+        if (doorAt - under > params.upper_door_reach_mm) notes.push(msg(under ? 'upper_door_floor_note' : 'upper_door_note', { mm: doorAt - under }));
+      }
       // a joint that no order of these pipes keeps out of the roof or the wall is for the installer to know about
       var roofHit = layout.joints_in_crossing.filter(function (j) { return j.kind === 'roof' && !j.assumed; })[0];
       if (roofHit) notes.push(msg('joint_in_roof', { at: roofHit.at_mm }));
