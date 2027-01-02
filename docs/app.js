@@ -986,7 +986,7 @@
     if (!sel) return;
     box.appendChild(h('h2', { class: 'drawing-title' }, T('view3d_title')));
     var refused = FlueGeometry.refusal(sel, rec.input, D.environment);
-    if (refused) { box.appendChild(h('p', { class: 'hint' }, T(refused === 'run' ? 'view3d_run_short' : 'view3d_only', { n: D.environment.masonry_wall_mm.value }))); return; }
+    if (refused) { box.appendChild(h('p', { class: 'hint' }, T(refused === 'run' ? 'view3d_run_short' : refused === 'rise' ? 'view3d_rise_high' : 'view3d_only', { n: D.environment.masonry_wall_mm.value }))); return; }
     var toggle = h('button', { type: 'button', class: 'btn', 'aria-expanded': view3d.open ? 'true' : 'false' }, T(view3d.open ? 'view3d_close' : 'view3d_open'));
     toggle.addEventListener('click', function () { view3d.open = !view3d.open; renderView3d(rec, sel); });
     box.appendChild(toggle);
@@ -1156,7 +1156,7 @@
     var layers = {};
     var layerRow = h('fieldset', { class: 'view3d-layers' }, h('legend', null, T('view3d_layers')), window.FlueView3D.LAYERS.map(function (n) {
       // inside an old chimney the walls of the picture are its brickwork
-      var c = layers[n] = checkbox(T('view3d_layer_' + (n === 'wall' && rec.input.task === 'retrofit_liner' ? 'masonry' : n)), view3d.layers[n] !== false, function (on) {
+      var c = layers[n] = checkbox(T('view3d_layer_' + (n !== 'wall' ? n : rec.input.task === 'retrofit_liner' ? 'masonry' : sel.system.cladding_mm ? 'cladding' : n)), view3d.layers[n] !== false, function (on) {
         view3d.layers[n] = on;
         if (!on && selection && layerOf(sel.kit.lines[selection.line - 1]) === n) choose(null);
         if (view3d.viewer) view3d.viewer.layer(n, on);
@@ -1213,6 +1213,7 @@
       box.appendChild(h('p', { class: 'hint' }, T('view3d_note_masonry', { n: D.environment.masonry_wall_mm.value })));
       if (sel.kit.layout.inline.some(function (p) { return !p.sku; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_connecting')));
     }
+    if (sel.system.cladding_mm) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_cladding', { n: sel.system.cladding_mm })));
     if (rec.input.location === 'outside') box.appendChild(h('p', { class: 'hint' }, T('view3d_note_outside')));
     if (sel.kit.lines.some(function (l) { return l.part_type === 'ELBOW45'; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_elbows')));
 

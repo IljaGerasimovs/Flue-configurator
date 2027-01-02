@@ -236,6 +236,7 @@
       "bracket_spacing_mm": null,
       "max_unsupported_top_mm": null,
       "support_note": "Self-supporting on its own foundation. Needs at least 100 mm of masonry cladding.",
+      "cladding_mm": 100,
       "price_multiplier": 1.9,
       "weight_factor": 14,
       "durability": 5,
