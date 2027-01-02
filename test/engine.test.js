@@ -579,7 +579,7 @@ test('the ceramic chimney: a drain with a plug in the base element, and every ap
     const kit = cer(connection);
     assert.ok(kit.notes.some((n) => /base element, its drain stays closed tight with the plug/.test(n)), connection);
     assert.match(kit.lines.find((l) => l.part_type === 'START').name, /door, drain and plug/);
-    assert.equal(kit.below_axis_mm, 75, 'half of the 150 mm base element is under the branch: ' + connection);
+    assert.equal(kit.below_axis_mm, 175, 'half of the 350 mm base element is under the branch: ' + connection);
   }
   assert.ok(cer('top').notes.some((n) => /takes the connection from the side/.test(n)));
   assert.ok(!cer('back').notes.some((n) => /takes the connection from the side/.test(n)));
@@ -740,7 +740,7 @@ test('offset pairs must be a whole number from 0', () => {
 test('the 200 mm tolerance of the height holds, or the shortest pipe sets the limit: the ceramic chimney at 5300 mm', () => {
   const k = engine().recommend({ ...base, height_mm: 5300, appliance: 'gas_boiler', outlet_mm: 150 }).compatible.find((c) => c.system.id === 'ceramic');
   assert.ok(k, 'the ceramic chimney must be offered at 5300 mm');
-  assert.equal(k.kit.achieved_mm, 5445, 'the nearest combination of ceramic pipes above 5300 mm, counted from the branch of the base element');
+  assert.equal(k.kit.achieved_mm, 5545, 'the nearest combination of ceramic pipes above 5300 mm, counted from the branch of the base element');
 });
 
 test('offset pairs and the numbers of the form must be finite: Infinity is refused like any other bad value', () => {
@@ -1160,4 +1160,14 @@ test('a small gap to the wall is warned about according to what the wall is, and
   assert.deepEqual(ask(50, 'combustible').kit.lines, ask(50, 'non_combustible').kit.lines);
   const trimmed = (c) => c.kit.notes.some((n) => /has to be cut to fit/.test(n));
   assert.deepEqual([50, 75, 99, 100].map((gap) => trimmed(ask(gap))), [true, true, true, false]);
+});
+
+test('a base element that takes the connection in its side is tall enough for an inlet as wide as its flue', () => {
+  const systems = load('systems.json').systems.filter((s) => s.start_has_hatch && !s.side_tee);
+  assert.ok(systems.length);
+  const items = load('catalog.json').items;
+  systems.forEach((s) => s.diameters_mm.forEach((d) => {
+    const start = items.find((i) => i.system_id === s.id && i.part_type === 'START' && i.diameter_mm === d);
+    assert.ok(start.length_mm / 2 > d / 2, start.sku + ': the inlet reaches ' + d / 2 + ' mm from the middle, the element ' + start.length_mm / 2);
+  }));
 });

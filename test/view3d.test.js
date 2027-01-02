@@ -754,3 +754,100 @@ test('3D: the most common liner case, a 150 mm stove under a 155 mm liner, is dr
     for (const key of ['view3d_note_transition', 'view3d_note_transition_hood']) assert.match(ui[key], /\{a\}.*\{b\}/, lang + ' ' + key);
   }
 });
+
+// the ceramic block chimney: square blocks on their own foundation, in the cladding the system asks for
+const ceramic = systems.systems.find((s) => s.id === 'ceramic');
+const block = (patch = {}) => scene({ appliance: 'wood_stove', outlet_mm: 150, height_mm: 6000, ...patch }, 'ceramic');
+const blockCases = [];
+for (const outlet_mm of [150, 180, 200]) for (const connection of ['top', 'back']) blockCases.push({ outlet_mm, connection });
+
+test('3D ceramic: every part of the list is drawn, in every diameter and on both outlets, with square blocks', () => {
+  for (const patch of blockCases) {
+    const { model, boxes } = block(patch), what = JSON.stringify(patch), side = model.outer_diameter_mm;
+    assert.deepEqual(boxes.map((b) => b.instance_id), model.instances.map((i) => i.instance_id), what);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty() && Number.isFinite(b.box.min.z + b.box.max.z)), what);
+    assert.equal(side, Math.max(160, patch.outlet_mm) + ceramic.outer_extra_mm, what);
+    const pipe = boxes.find((b) => b.part_type === 'PIPE');
+    near(pipe.box.max.x - pipe.box.min.x, side + 3, 1, what + ' across, with the joint');
+    const p = model.profiles['ceramic:PIPE:' + (side - ceramic.outer_extra_mm) + ':500'].params;
+    assert.equal(p.inner_flue_diameter_mm.value + 2 * (p.inner_wall_mm.value + p.insulation_mm.value + p.casing_wall_mm.value), side, what);
+    assert.ok(model.dimensions.some((d) => d.kind === 'block_side') && !model.dimensions.some((d) => /casing|pipe_diameter/.test(d.kind)), what);
+  }
+  for (const profile of Object.values(geometry.systems.ceramic.profiles)) assert.ok(['flue', 'fixings'].includes(profile.layer));
+});
+
+test('3D ceramic: the block stands on a foundation, in cladding as thick as the system asks, and no house wall is drawn', () => {
+  assert.ok(ceramic.support_note.includes(ceramic.cladding_mm + ' mm of masonry cladding'), 'the figure and the note say the same');
+  for (const patch of blockCases) {
+    const { model, built } = block(patch), what = JSON.stringify(patch), R = model.room, side = model.outer_diameter_mm, F = R.flue_axis_x_mm;
+    const plate = model.instances.find((i) => i.part_type === 'BASE'), cap = model.instances.find((i) => i.part_type === 'CAP');
+    assert.deepEqual(R.foundation.z_mm, [R.floor_z_mm, plate.from[2] - 50], what);
+    assert.ok(built.building.getObjectByName('foundation'), what);
+    assert.equal(R.cladding.wall_mm, ceramic.cladding_mm, what);
+    assert.deepEqual([R.cladding.inner_mm, R.cladding.z_mm], [[side, side], [R.floor_z_mm, cap.from[2]]], what);
+    const box = new THREE.Box3().setFromObject(built.building.getObjectByName('cladding'), true);
+    near(box.max.y, side / 2 + ceramic.cladding_mm, 1, what + ' front of the cladding');
+    assert.ok(R.appliance.x_mm[1] < F - side / 2 - ceramic.cladding_mm, 'the appliance stands outside the cladding: ' + what);
+    assert.ok(!built.building.getObjectByName('wall'), what);
+    const kinds = model.dimensions.map((d) => d.kind);
+    assert.ok(kinds.includes('cladding') && !kinds.includes('wall_gap') && !kinds.includes('axis_to_wall'), what);
+    // floors and roof are open round the cladding, and the clearance is counted from its outer face
+    const opening = side + 2 * (ceramic.cladding_mm + ceramic.clearance_mm);
+    R.slabs.forEach((sl) => assert.deepEqual([sl.opening_side_mm, sl.opening_x_mm], [opening, [F - opening / 2, F + opening / 2]], what));
+    assert.equal(R.roof.opening_side_mm, opening, what);
+    const gap = model.dimensions.find((d) => d.kind === 'clearance');
+    assert.deepEqual([gap.value_mm, gap.to[0]], [ceramic.clearance_mm, F - side / 2 - ceramic.cladding_mm], what);
+  }
+});
+
+test('3D ceramic: the connecting pipe goes into the side of the base element, which is opened for it', () => {
+  const ray = new THREE.Raycaster();
+  for (const patch of blockCases) {
+    const { model, built } = block(patch), what = JSON.stringify(patch), R = model.room;
+    const start = model.instances.find((i) => i.part_type === 'START'), pipe = R.connecting_pipe;
+    assert.equal(pipe.diameter_mm, patch.outlet_mm, what);
+    assert.equal(!!pipe.corner, patch.connection === 'top', what);
+    assert.deepEqual(pipe.to, start.branch.at, what);
+    assert.ok(start.branch.at[2] - patch.outlet_mm / 2 >= start.from[2] && start.branch.at[2] + patch.outlet_mm / 2 <= start.to[2], 'the inlet fits into the element: ' + what);
+    assert.ok(built.building.getObjectByName('connecting pipe'), what);
+    const group = built.parts.children.find((g) => g.userData.instance_id === start.instance_id);
+    const centre = new THREE.Vector3(start.from[0], 0, start.branch.at[2]);
+    const first = (dir) => { ray.set(centre, dir); const hit = ray.intersectObject(group, true)[0]; return hit ? hit.distance : Infinity; };
+    assert.equal(first(new THREE.Vector3(-1, 0, 0)), Infinity, 'open towards the appliance: ' + what);
+    near(first(new THREE.Vector3(1, 0, 0)), pipe.bore_mm / 2, 1, 'closed on the far side: ' + what);
+  }
+});
+
+test('3D ceramic: the door and the drain with its plug are on the front, with an opening in the cladding', () => {
+  for (const connection of ['top', 'back']) {
+    const { model, boxes } = block({ connection }), R = model.room, start = model.instances.find((i) => i.part_type === 'START');
+    assert.deepEqual(start.door_faces, environment.door_faces.value);
+    const drawn = boxes.find((b) => b.part_type === 'START');
+    assert.ok(drawn.box.max.y > model.outer_diameter_mm / 2 + 60, 'the drain stands out of the front');
+    assert.ok(drawn.box.max.y < R.cladding.openings[0].y_mm, 'and stays inside the opening');
+    assert.equal(R.cladding.openings.length, 1);
+    assert.ok(R.cladding.openings[0].z_mm[0] >= start.from[2] && R.cladding.openings[0].z_mm[1] <= start.to[2]);
+    assert.ok(R.service_zones[0].y_mm[0] >= model.outer_diameter_mm / 2 + ceramic.cladding_mm, 'the free space is in front of the cladding');
+  }
+});
+
+test('3D ceramic: a narrower outlet gets the mark of its transition round the connecting pipe', () => {
+  for (const connection of ['top', 'back']) {
+    const { model, built } = block({ appliance: 'oil_boiler', outlet_mm: 130, connection });
+    assert.deepEqual([model.room.transition.from_mm, model.room.transition.to_mm], [130, 160]);
+    const box = new THREE.Box3().setFromObject(built.building.getObjectByName('transition'), true);
+    near(box.max.y - box.min.y, 130 + (connection === 'top' ? 52 : 20), 2, connection);
+  }
+});
+
+test('3D ceramic: where the connecting pipe would go through a floor or the roof there is no view, and it says why', () => {
+  assert.equal(require('../src/geometry.js').HALF_SLAB_MM, rules.params.joint_clear_mm);
+  const at = (patch) => {
+    const r = engine.recommend({ ...asked, connection: 'top', outlet_mm: 150, ...patch });
+    return refusal(r.compatible.find((c) => c.system.id === 'ceramic'), r.input, environment);
+  };
+  assert.equal(at({ height_mm: 6000, rise_mm: 500 }), null);
+  assert.equal(at({ height_mm: 5000, rise_mm: 2000 }), 'rise');
+  assert.equal(at({ height_mm: 3000, rise_mm: 2000, floors: 0 }), 'rise');
+});
+

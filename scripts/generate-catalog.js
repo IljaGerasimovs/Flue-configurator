@@ -15,6 +15,8 @@ const BASE_PRICE = { START: 18, PIPE: 42, ELBOW45: 38, BASE: 26, BRACKET: 14, BR
 const WEIGHT_K = { START: 0.25, ELBOW45: 0.35, BASE: 0.5, BRACKET: 0.3, BRACE: 1.2, TEE: 1.1, CLAMP: 0.8, PLATE: 0.7, JOIST: 0.5, COLLAR: 0.2, FLASH: 0.6, CAP: 0.25, DRAIN: 0.3, SUPPORT: 0.4, INSPECT: 0.6, CLEAN: 0.9 };
 const START_HEIGHT_MM = 150;
 const CAP_HEIGHT_MM = 120;
+// a base element that takes the connection in its side holds an inlet as wide as the flue and a door: as tall as the tees
+const takesConnection = (sys) => !!sys.start_has_hatch && !sys.side_tee;
 // construction heights of the tees and of the cleaning section: invented for this demo, a real catalog states them per product
 const INSPECT_HEIGHT_MM = 300;
 const TEE_HEIGHT_MM = 350;
@@ -83,7 +85,7 @@ for (const sys of systems()) {
   for (const d of sys.diameters_mm) {
     for (const type of requiredTypes(sys)) {
       const lengths = type === 'PIPE' ? sys.pipe_lengths_mm
-        : type === 'START' ? [START_HEIGHT_MM]
+        : type === 'START' ? [takesConnection(sys) ? TEE_HEIGHT_MM : START_HEIGHT_MM]
         : type === 'CAP' ? [CAP_HEIGHT_MM]
         : type === 'INSPECT' ? [INSPECT_HEIGHT_MM]
         : type === 'TEE' ? [TEE_HEIGHT_MM]

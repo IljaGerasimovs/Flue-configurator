@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var COLOR = { white: 0xe4e7ee, casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, brick: 0xb5654a, transition: 0x2f9e6b, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
+  var COLOR = { white: 0xe4e7ee, casing: 0xb9c2d3, wool: 0xe3c875, inner: 0x6f7b93, dark: 0x3a4052, metal: 0x4a5062, frame: 0x8a93a8, door: 0x2d4b9a, stove: 0x2f3444, wall: 0xc9b9a6, brick: 0xb5654a, concrete: 0xcdc9c0, ceramic: 0x9c5a44, transition: 0x2f9e6b, slab: 0xb8bcc4, roof: 0xa8735f, floor: 0x9a9088 };
 
   // where the camera looks from in the ready views: the angle round the flue (0 is from the room) and the lift above the horizon
   var VIEWS = { iso: [0.62, 0.5], front: [0, 0], back: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0], top: [0, 1.54], bottom: [0, -1.54] };
@@ -208,8 +208,8 @@
       add(group, new THREE.ExtrudeGeometry(ring, { depth: height, bevelEnabled: false, curveSegments: 32 }), material(COLOR.metal)).position.set(cx, 0, z);
     }
     // the brickwork of an old chimney: its two faces carried along the rings, with the crown and the foot closed between them
-    function stack(group, m, mat) {
-      var N = 48, w = m.inner_mm[0] / 2, d = m.inner_mm[1] / 2;
+    function stack(group, m, mat, hair) {   // hair: how far the inner faces are drawn off what stands inside them, or the two flicker
+      var N = 48, w = m.inner_mm[0] / 2 + (hair || 0), d = m.inner_mm[1] / 2 + (hair || 0);
       var foot = m.rings[0];   // drawn a hair above what it stands on, or the two faces flicker
       var point = function (ring, k, hw, hd, square) {
         var a = k / N * Math.PI * 2, px = Math.cos(a), py = Math.sin(a);
@@ -217,7 +217,7 @@
         return [ring.at[0] + ring.across[0] * hw * px, hd * py, ring.at[1] + ring.across[1] * hw * px + (ring === foot ? 2 : 0)];
       };
       var inside = function (ring, k) { return point(ring, k, w, d, m.shape !== 'round'); };
-      var outside = function (ring, k) { return point(ring, k, w + m.wall_mm, d + m.wall_mm, true); };
+      var outside = function (ring, k) { return point(ring, k, w - (hair || 0) + m.wall_mm, d - (hair || 0) + m.wall_mm, true); };
       var at = [], quad = function (a, b, c, e) { [a, b, c, a, c, e].forEach(function (q) { at.push(q[0], q[1], q[2]); }); };
       for (var k = 0; k < N; k++) {
         m.rings.slice(1).forEach(function (next, n) {
@@ -230,6 +230,39 @@
       shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
       shape.computeVertexNormals();
       return add(group, shape, mat);
+    }
+
+    // an opening with its door, marked on the front face of what it is cut in
+    function openings(group, list) {
+      list.forEach(function (o) {
+        var hw = o.width_mm / 2, rim = 14, x0 = o.x_mm - hw, x1 = o.x_mm + hw, y0_ = o.y_mm, y1_ = o.y_mm + 6, z0 = o.z_mm[0], z1 = o.z_mm[1];
+        var iron = material(COLOR.dark), marked = new THREE.Group();
+        marked.name = 'opening';
+        group.add(marked);
+        box(marked, x0, x1, y0_, y1_, z0, z0 + rim, iron);
+        box(marked, x0, x1, y0_, y1_, z1 - rim, z1, iron);
+        box(marked, x0, x0 + rim, y0_, y1_, z0 + rim, z1 - rim, iron);
+        box(marked, x1 - rim, x1, y0_, y1_, z0 + rim, z1 - rim, iron);
+      });
+    }
+    // the four faces of a square tube round (cx, 0), each a fine grid so that an inlet can be cut out of it
+    function square(group, cx, z0, z1, side, mat) {
+      var h = z1 - z0, half = side / 2, step = 5;
+      return [[[0, 1, 0], [0, 0, 1], [1, 0, 0], [half, 0]], [[0, -1, 0], [0, 0, 1], [-1, 0, 0], [-half, 0]],
+        [[-1, 0, 0], [0, 0, 1], [0, 1, 0], [0, half]], [[1, 0, 0], [0, 0, 1], [0, -1, 0], [0, -half]]].map(function (f) {
+        var m = add(group, new THREE.PlaneGeometry(side, h, Math.ceil(side / step), Math.ceil(h / step)), mat);
+        var axis = function (a) { return new THREE.Vector3().fromArray(a); };
+        m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis(f[0]), axis(f[1]), axis(f[2])));
+        m.position.set(cx + f[3][0], f[3][1], (z0 + z1) / 2);
+        return m;
+      });
+    }
+    // a square frustum standing on (cx, 0, z0)
+    function pyramid(group, cx, z0, z1, bottom, top, mat) {
+      var m = add(group, new THREE.CylinderGeometry(top / Math.SQRT2, bottom / Math.SQRT2, z1 - z0, 4, 1, false, Math.PI / 4), mat);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(cx, 0, (z0 + z1) / 2);
+      return m;
     }
 
     var tee = model.instances.filter(function (i) { return i.part_type === 'TEE'; })[0];
@@ -261,6 +294,22 @@
         var from = new THREE.Vector3().fromArray(i.from), dir = new THREE.Vector3().fromArray(i.to).sub(from).normalize();
         rod(g, i.from, from.clone().addScaledVector(dir, 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
       };
+      // One length of a block chimney: the shell of concrete, the face of the insulation inside it and the round liner.
+      // Where the connecting pipe comes in, all of them are opened
+      var blockLength = function () {
+        var bore = v('inner_flue_diameter_mm') / 2, liner = bore + v('inner_wall_mm'), side = OD - 2 * v('casing_wall_mm');
+        var hole = i.branch;
+        var cut = function (mesh) {
+          if (hole) trim(mesh, function (q) { return q.x < x && Math.hypot(q.y, q.z - hole.at[2]) < hole.diameter_mm / 2 - 0.5; });
+        };
+        square(g, x, z, i.to[2], OD, material(COLOR.concrete, { flatShading: true })).forEach(cut);
+        square(g, x, z, i.to[2], side, material(COLOR.wool)).forEach(cut);
+        var rings = Math.ceil((i.to[2] - z) / 5);
+        cut(rod(g, i.from, i.to, liner, liner, material(COLOR.ceramic), true, rings));
+        cut(rod(g, i.from, i.to, bore, bore, material(COLOR.inner), true, rings));
+        // the joint where the element starts
+        frame(g, [x - OD / 2 - 1.5, x + OD / 2 + 1.5, -OD / 2 - 1.5, OD / 2 + 1.5], [x - OD / 2, x + OD / 2, -OD / 2, OD / 2], z, z + 6, material(COLOR.frame));
+      };
       // s mm from the axis towards the side the chimney is serviced from (door_faces), at height h
       var served = function (s, h) { return [x + i.door_faces[0] * s, i.door_faces[1] * s, h]; };
       var spout = function (at) {
@@ -275,7 +324,32 @@
         });
         rod(g, i.from, from.clone().addScaledVector(corner.clone().sub(from).normalize(), 8).toArray(), OD / 2 + 1.5, OD / 2 + 1.5, material(COLOR.metal), true);
       };
-      if (i.part_type === 'ELBOW45') bend();
+      var block = !!R.cladding;   // a block chimney: its parts are square, and it stands in cladding
+      if (block && i.part_type === 'PIPE') blockLength();
+      else if (block && i.part_type === 'START') {
+        blockLength();
+        // the door and, under it, the drain with its plug, both on the side the chimney is serviced from
+        var served0 = new THREE.Group();
+        served0.position.set(x, 0, z);
+        served0.rotation.z = Math.atan2(i.door_faces[1], i.door_faces[0]) - Math.PI / 2;
+        g.add(served0);
+        var dw = v('door_width_mm') / 2;
+        box(served0, -dw, dw, OD / 2, OD / 2 + 4, v('door_bottom_mm'), v('door_bottom_mm') + v('door_height_mm'), material(COLOR.door));
+        var at = z + v('drain_axis_mm'), dr = v('drain_diameter_mm') / 2;
+        rod(g, served(OD / 2, at), served(OD / 2 + v('drain_length_mm'), at), dr, dr, material(COLOR.inner));
+        rod(g, served(OD / 2 + v('drain_length_mm'), at), served(OD / 2 + v('drain_length_mm') + 10, at), dr + 3, dr + 3, material(COLOR.dark));
+      } else if (block && i.part_type === 'BASE') {
+        var fs = v('footprint_side_mm') / 2;
+        box(g, x - fs, x + fs, -fs, fs, z - v('plate_thickness_mm'), z, material(COLOR.dark));
+      } else if (block && i.part_type === 'CAP') {
+        pyramid(g, x, i.from[2], i.to[2], v('cap_side_mm'), v('cap_side_mm') * 0.7, material(COLOR.dark, { flatShading: true }));
+      } else if (block && i.part_type === 'FLASH') {
+        var cs = Math.cos(i.tilt_deg * Math.PI / 180), out2 = v('sheet_side_mm') / 2, thr = v('through_side_mm') / 2 + 2;
+        frame(sloped(g, x, z, i.tilt_deg), [-out2, out2, -out2, out2], [-thr / cs, thr / cs, -thr, thr], 0, 2, material(COLOR.frame));
+        // the collar stands upright round the cladding, down to the low side of the sheet
+        var low = thr * Math.tan(i.tilt_deg * Math.PI / 180);
+        square(g, x, z - low, z + v('cone_height_mm'), 2 * thr, material(COLOR.frame));
+      } else if (i.part_type === 'ELBOW45') bend();
       else if (i.part_type === 'PIPE' || i.part_type === 'TEE') tube();
       else if (i.part_type === 'DRAIN') { tube(); spout((i.from[2] + i.to[2]) / 2); }
       else if (i.part_type === 'START') {
@@ -383,19 +457,19 @@
     var y0 = shown.wall.y_mm[0], y1 = shown.wall.y_mm[1];
     if (R.masonry) {
       stack(walls, R.masonry, glass(COLOR.brick)).name = 'wall';
-      // an opening with its soot door, marked on the face of the brickwork that a person can get to
-      R.masonry.openings.forEach(function (o) {
-        var hw = o.width_mm / 2, rim = 14, x0 = o.x_mm - hw, x1 = o.x_mm + hw, y0_ = o.y_mm, y1_ = o.y_mm + 6, z0 = o.z_mm[0], z1 = o.z_mm[1];
-        var iron = material(COLOR.dark), marked = new THREE.Group();
-        marked.name = 'opening';
-        walls.add(marked);
-        box(marked, x0, x1, y0_, y1_, z0, z0 + rim, iron);
-        box(marked, x0, x1, y0_, y1_, z1 - rim, z1, iron);
-        box(marked, x0, x0 + rim, y0_, y1_, z0 + rim, z1 - rim, iron);
-        box(marked, x1 - rim, x1, y0_, y1_, z0 + rim, z1 - rim, iron);
-      });
+      openings(walls, R.masonry.openings);
     }
-    if (roof && !R.masonry) {
+    // a block chimney: the cladding round it and the foundation under it, both site work and drawn see-through
+    if (R.cladding) {
+      stack(walls, R.cladding, glass(COLOR.brick), 1).name = 'cladding';
+      openings(walls, R.cladding.openings);
+    }
+    if (R.foundation) {
+      var fd = R.foundation;
+      var under = box(floors, fd.x_mm[0], fd.x_mm[1], fd.y_mm[0], fd.y_mm[1], fd.z_mm[0] + 2, fd.z_mm[1], glass(COLOR.concrete));
+      if (under) under.name = 'foundation';
+    }
+    if (roof && !R.masonry && !R.wall.absent) {
       var underside = function (x) { return roof.mid_z_at_axis_mm + roof.dz_per_dx * (x - roof.axis_x_mm) - roof.vertical_thickness_mm / 2; };
       var T = R.wall.thickness_mm;
       var profile = new THREE.Shape([new THREE.Vector2(wallX, floorZ), new THREE.Vector2(wallX + T, floorZ), new THREE.Vector2(wallX + T, underside(wallX + T)), new THREE.Vector2(wallX, underside(wallX))]);
@@ -439,16 +513,25 @@
     // the connecting pipe of a liner is not in the kit: drawn see-through, as far as the branch of the tee
     var run = R.connecting_pipe;
     if (run) {
-      var pipe = rod(appliances, run.from, run.to, run.diameter_mm / 2, run.diameter_mm / 2, glass(COLOR.metal), true, Math.ceil(run.to[0] / 4));
-      pipe.name = 'connecting pipe';
-      trim(pipe, function (q) { return Math.hypot(q.x - run.to[0], q.y) < OD / 2 - 0.5; });
+      var rr = run.diameter_mm / 2, inner = (run.bore_mm || OD) / 2, from = run.from, line = new THREE.Group();
+      line.name = 'connecting pipe';
+      appliances.add(line);
+      if (run.corner) {   // up from a top outlet, and round a bend to the level
+        var turn = Math.min(run.diameter_mm, run.corner[2] - 20);
+        rod(line, run.from, [0, 0, run.corner[2] - turn], rr, rr, glass(COLOR.metal), true);
+        var curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, run.corner[2] - turn), new THREE.Vector3().fromArray(run.corner), new THREE.Vector3(turn, 0, run.corner[2]));
+        add(line, new THREE.TubeGeometry(curve, 24, rr, 48, false), glass(COLOR.metal));
+        from = [turn, 0, run.corner[2]];
+      }
+      var pipe = rod(line, from, run.to, rr, rr, glass(COLOR.metal), true, Math.ceil((run.to[0] - from[0]) / 4));
+      trim(pipe, function (q) { return Math.hypot(q.x - run.to[0], q.y) < inner - 0.5; });
     }
 
     // a transition the catalog does not have: a band round the joint at the appliance, no shape of its own
     var join = R.transition;
     if (join) {
-      // round whatever starts there: the connecting pipe of a liner has the size of the outlet, every other part that of the flue
-      var reach = (join.direction[0] && run ? join.from_mm : OD) / 2 + (join.direction[2] ? 26 : 10);
+      // round whatever starts there: a connecting pipe has the size of the outlet, every other part that of the flue
+      var reach = (run ? join.from_mm : OD) / 2 + (join.direction[2] ? 26 : 10);
       var along = join.direction[2] ? 30 : 90;   // beside the appliance it has to clear the edge of the box to be seen
       var end = join.direction.map(function (k, n) { return join.at[n] + k * along; });
       rod(appliances, join.at, end, reach, reach, material(COLOR.transition, { transparent: true, opacity: 0.6, depthWrite: false }), true).name = 'transition';

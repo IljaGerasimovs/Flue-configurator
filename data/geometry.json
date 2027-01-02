@@ -65,6 +65,65 @@
         "status": "derived",
         "note": "As liner-316."
       }
+    },
+    "ceramic": {
+      "block": true,
+      "inner_wall_mm": { "value": 10, "status": "assumed", "note": "the ceramic liner" },
+      "casing_wall_mm": { "value": 25, "status": "assumed", "note": "the shell of lightweight concrete" },
+      "insulation_mm": { "status": "derived", "note": "half of the outer extra of the system less the liner and the shell" },
+      "outer_diameter_mm": { "status": "derived", "note": "the side of the square block: inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption" },
+      "profiles": {
+        "PIPE": {
+          "layer": "flue",
+          "shape": "square block: ceramic liner, insulation, concrete shell",
+          "params": {
+            "length_mm": { "status": "assumed", "from": "catalog" },
+            "cross_section": { "value": "square", "status": "assumed", "note": "a square block with a round liner; no drawing of a product was used" },
+            "liner_joint_shape": { "value": null, "status": "unknown", "note": "How one liner sits in the next is not known; the block is drawn plain." }
+          }
+        },
+        "START": {
+          "layer": "flue",
+          "shape": "base element with a side inlet, a door and a drain",
+          "params": {
+            "length_mm": { "status": "assumed", "from": "catalog" },
+            "cross_section": { "value": "square", "status": "assumed" },
+            "inlet_shape": { "value": null, "status": "unknown", "note": "The socket that takes the connecting pipe is not known; a plain hole is drawn." },
+            "door_width_mm": { "status": "derived", "note": "130 mm, or the side of the block less 40 mm where that is smaller (both figures are assumed)" },
+            "door_bottom_mm": { "value": 50, "status": "assumed", "note": "from the foot of the element to the door" },
+            "door_height_mm": { "value": 100, "status": "assumed" },
+            "drain_axis_mm": { "value": 25, "status": "assumed", "note": "from the foot of the element, under the door" },
+            "drain_diameter_mm": { "value": 25, "status": "assumed" },
+            "drain_length_mm": { "value": 60, "status": "assumed", "note": "past the face of the block, inside the opening of the cladding; it is closed with its plug" }
+          }
+        },
+        "BASE": {
+          "layer": "fixings",
+          "shape": "foundation plate",
+          "params": {
+            "footprint_side_mm": { "status": "derived", "note": "as the side of the block" },
+            "plate_thickness_mm": { "value": 50, "status": "assumed" }
+          }
+        },
+        "CAP": {
+          "layer": "flue",
+          "shape": "square rain cap",
+          "params": {
+            "height_mm": { "status": "assumed", "from": "catalog" },
+            "cap_side_mm": { "status": "derived", "note": "the side of the cladding plus 100 mm (the 100 mm is assumed)" }
+          }
+        },
+        "FLASH": {
+          "layer": "fixings",
+          "shape": "roof flashing: square sheet in the roof plane with a square collar round the cladding",
+          "params": {
+            "sheet_side_mm": { "status": "derived", "note": "the side of the cladding plus 400 mm (the 400 mm is assumed)" },
+            "through_side_mm": { "status": "derived", "note": "as the side of the cladding that goes through the roof" },
+            "cone_height_mm": { "value": 150, "status": "assumed", "note": "how high the collar stands" },
+            "pitch_range_deg": { "status": "assumed", "from": "catalog" }
+          }
+        }
+      }
     }
   },
   "profiles": {

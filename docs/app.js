@@ -393,7 +393,12 @@
     var runPx = runMm > 0 ? Math.max(10, runMm * scale) : 0;
     var wallL = inside ? 44 : 128, wallR = wallL + 36;
     var gapWall = side && !inside ? clamp(runPx - 28, 24, 100) : 48;   // on the facade the pipe crosses the wall, so the wall-to-flue gap carries the rest of it
-    var cx = hasWall ? wallR + gapWall + ow / 2 : 176;
+    // The masonry cladding round a block chimney, and the clearance the floors keep from it, at the scale the block itself is drawn across
+    var clad = sys.cladding_mm || 0;
+    var acrossPx = clad ? ow / (d + sys.outer_extra_mm) : 0;
+    var cladPx = clad * acrossPx, clearPx = clad ? sys.clearance_mm * acrossPx : 0;
+    var girth = ow / 2 + cladPx;                           // half the width of the chimney as it is seen: with its cladding, where it has one
+    var cx = hasWall ? wallR + gapWall + ow / 2 : clad ? 184 : 176;
     var fLeft = cx - ow / 2, fRight = cx + ow / 2;
     var footLine = (byType.TEE || byType.START)[0];
     var minStart = style === 'ceramic' ? 34 : side ? 22 : 14;           // room for the branch and, on ceramic, the door
@@ -483,8 +488,8 @@
     var outY = side && kit.slope_mm ? yAt(rise) : tyArm;    // the run rises to the tee, so the appliance outlet stands that much lower
     var aTop = bent ? outY + clamp(rise * scale, 16, 46) : side ? outY - 8 : y0 + 10, ax1, ax2, runDraw = 0;
     if (!side) { ax1 = inside ? cx - 60 : 16; ax2 = inside ? cx + 60 : wallL; }
-    else if (inside) { var edge = style === 'liner' ? 378 : 330;   // the brick shaft is wide, so the appliance beside it may reach further right
-      runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + 8))); ax1 = fRight + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
+    else if (inside) { var edge = style === 'liner' || clad ? 378 : 330;   // a brick shaft or cladding is wide, so the appliance beside it may reach further right
+      runDraw = clamp(runPx, 0, Math.max(0, edge - appW - (fRight + cladPx + 8))); ax1 = fRight + cladPx + 8 + runDraw; ax2 = Math.min(ax1 + appW, edge); }
     else {
       var indoor = plan.wall ? plan.wall.from_x_mm : 0;     // the appliance stands off the wall when the pipe is longer than wall and gap
       ax1 = 40; ax2 = wallL - (indoor > 0 ? clamp(indoor * scale, 8, 36) : 0); runDraw = (fLeft - 8) - ax2;
@@ -519,9 +524,9 @@
       // the floors the flue passes through, one slab for each; the flue goes through an opening in each
       slabs = planAt('floor');
       slabs.forEach(function (cy) {
-        var fxs = cx + shiftAt(cy), half = ow / 2 + (style === 'liner' || style === 'ceramic' ? 0 : 6);
-        svg.appendChild(s('rect', { x: wallR, y: cy - 4, width: Math.max(0, fxs - half - wallR), height: 8, fill: 'url(#hatch)', style: stroke }));
-        svg.appendChild(s('rect', { x: fxs + half, y: cy - 4, width: Math.max(0, floorRight - (fxs + half)), height: 8, fill: 'url(#hatch)', style: stroke }));
+        var fxs = cx + shiftAt(cy), half = clad ? girth + clearPx : ow / 2 + (style === 'liner' ? 0 : 6);
+        svg.appendChild(s('rect', { x: wallR, y: cy - 4, width: Math.max(0, fxs - half - wallR), height: 8, fill: 'url(#hatch)', style: stroke, 'data-floor': clad ? 'wall-side' : null }));
+        svg.appendChild(s('rect', { x: fxs + half, y: cy - 4, width: Math.max(0, floorRight - (fxs + half)), height: 8, fill: 'url(#hatch)', style: stroke, 'data-floor': clad ? 'open-side' : null }));
       });
     } else {
       svg.appendChild(s('path', { d: 'M' + (wallL - 34) + ',' + (wallTop + 8) + ' L' + (wallR + 6) + ',' + (wallTop - 8) + ' L' + (wallR + 6) + ',' + (wallTop - 1) + ' L' + (wallL - 34) + ',' + (wallTop + 16) + ' Z', fill: 'url(#hatch)', style: stroke }));
@@ -561,10 +566,24 @@
       svg.appendChild(s('text', { x: labelX, y: labelY, class: 'svg-text', style: 'font-size:9.5px', transform: 'rotate(-90 ' + labelX + ' ' + labelY + ')' }, style === 'liner' ? T('svg_masonry_channel', { size: rec.input.shaft_shape === 'round' ? 'Ø' + rec.input.shaft_mm : rec.input.shaft_mm + ' × ' + rec.input.shaft_depth_mm }) : T('svg_masonry')));
     }
 
+    // a block chimney: cut through its cladding, which goes from the floor to where the cap sits, and the pedestal it stands on.
+    // Both are site work, so they are edged as such
+    if (clad) {
+      var crown = yAt(first('CAP').from_mm), under = yOf(first('BASE')) + 4;
+      [cx - girth, cx + ow / 2].forEach(function (x) {
+        svg.appendChild(s('rect', { x: x, y: crown, width: cladPx, height: floorY - crown, style: 'fill:var(--bg)' }));
+        svg.appendChild(s('rect', { x: x, y: crown, width: cladPx, height: floorY - crown, fill: 'url(#brick)', style: 'stroke:var(--ink);stroke-width:1.1;stroke-dasharray:4 2.5;stroke-opacity:0.75', 'data-site': 'cladding' }));
+      });
+      svg.appendChild(s('rect', { x: fLeft, y: under, width: ow, height: floorY - under, style: 'fill:var(--steel-1);opacity:0.55;stroke:var(--ink);stroke-width:1.1;stroke-dasharray:4 2.5', 'data-site': 'pedestal' }));
+      var cladX = cx - ow / 2 - cladPx / 2 + 3, cladY = (roofY(cladX) + floorY) / 2;
+      svg.appendChild(s('text', { x: cladX, y: cladY, 'text-anchor': 'middle', class: 'svg-text', style: 'font-size:9.5px', transform: 'rotate(-90 ' + cladX + ' ' + cladY + ')' }, T('svg_cladding', { n: clad })));
+    }
+
     // the flue itself: its straight parts upright, then the offsets
     function marked(el, p) { if (p) el.setAttribute('data-plan', mark(p)); return el; }
     function capShape(y) {
-      return s('path', { d: 'M' + (cx - ow / 2 - 6) + ',' + (y) + ' L' + (cx - ow / 2 + 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 - 2) + ',' + (y - capPx) + ' L' + (cx + ow / 2 + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' });
+      // round a block the cap covers the cladding as well
+      return s('path', { d: 'M' + (cx - girth - 6) + ',' + (y) + ' L' + (cx - girth + 2) + ',' + (y - capPx) + ' L' + (cx + girth - 2) + ',' + (y - capPx) + ' L' + (cx + girth + 6) + ',' + (y) + ' Z', style: 'fill:var(--ink);opacity:0.88' });
     }
     // a cleaning door seen face-on: it opens towards the viewer, into the room, not towards the wall
     function door(g, x, y, w, hh) {
@@ -661,6 +680,7 @@
     if (has('BASE')) {
       var bx1 = hasWall ? wallR : fLeft - 12, by = yOf(first('BASE')) - (style === 'ceramic' ? 2 : side ? 0 : 3);
       var bx2 = right + 10;
+      if (clad) { bx1 = fLeft; bx2 = right; }                    // a foundation plate is as wide as the block
       if (inShaft) { bx1 = fLeft - 2; bx2 = fRight + 2; }        // inside brickwork the base stands on the masonry, not on the house wall
       svg.appendChild(s('rect', { x: bx1, y: by, width: bx2 - bx1, height: 6, style: 'fill:var(--ink);opacity:0.85', 'data-plan': mark(first('BASE')) }));
       anchors.push(free > 0 ? { type: 'BASE', ax: bx2, ay: by + 3, side: 'r' } : { type: 'BASE', ax: bx1 + 6, ay: by + 3, side: 'l' });
@@ -668,7 +688,7 @@
     var bodyW = style === 'liner' ? 2 * pipeHalf + 10 : style === 'single_wall' ? ow + 4 : ow;   // width of the cleaning section and of a tee with a door
     var bodyFill = style === 'single_wall' ? 'var(--panel)' : black ? '#2a2d37' : 'var(--steel-1)';
     var dashed = 'fill:none;stroke:var(--ink);stroke-width:1.1;stroke-dasharray:4 2.5;opacity:0.75';   // dashed = done on site, not in the kit
-    var siteWork = false;
+    var siteWork = !!clad;
     // inside brickwork a door or a drain needs an opening in the masonry, wider than what is behind it
     var opening = function (y, hh) {
       if (!inShaft) return;
@@ -680,6 +700,11 @@
       siteWork = true;
       svg.appendChild(s('path', { d: path + ' V' + (y - 12) + ' q0,6 ' + (5 * dir) + ',6 q' + (5 * dir) + ',0 ' + (5 * dir) + ',-6 q0,-5 ' + (4 * dir) + ',-5 q' + (4 * dir) + ',0 ' + (4 * dir) + ',6 V' + y, style: dashed }));
     };
+    // the opening in the cladding for the door and the drain of the base element
+    if (clad) {
+      var from_ = cx + free * (ow / 2 + 14), top_ = sY + startPx * 0.55 - 4;
+      svg.appendChild(s('rect', { x: Math.min(from_, cx - free * 12), y: top_, width: Math.abs(from_ - (cx - free * 12)), height: y0 - 1 - top_, rx: 3, style: dashed, 'data-site': 'opening' }));
+    }
     var condensing = !!rec.appliance.condensing;
     if (has('CLEAN')) {
       var door0 = first('CLEAN'), cyTop = door0 ? yAt(door0.to_mm) : y0, sh = 0, cleanH = door0 ? yAt(door0.at_mm) - cyTop : cleanPx;
@@ -744,7 +769,7 @@
     if (side) {
       var dir = inside ? 1 : -1;                                       // inside the appliance stands to the right of the flue, outside it stands behind the wall, to the left
       var tw = style === 'liner' ? (8 + d * 0.1) / 2 + 5 : ow / 2 + 3;  // half width of the tee body
-      var armStart = dir > 0 ? cx + tw : cx - tw, armEnd = dir > 0 ? fRight + 8 : fLeft - 8;
+      var armStart = dir > 0 ? cx + tw : cx - tw, armEnd = dir > 0 ? fRight + cladPx + 8 : fLeft - 8;   // through the cladding, where there is one
       var riser = (ax1 + ax2) / 2;                                     // where a bent pipe comes up from the appliance
       var runFrom = dir > 0 ? armEnd : bent ? riser : ax2, runTo = dir > 0 ? (bent ? riser : ax1) : armEnd;
       var inCatalog = lines.some(function (l) { return l.horizontal; });
@@ -838,9 +863,9 @@
     // flashing where the flue leaves the roof
     var flashY = first('FLASH') ? yOf(first('FLASH')) : roofCross, lifted = flashY - roofCross;
     if (inside && has('FLASH')) {
-      var fx = roofX, fwid = ow / 2 + 14;
+      var fx = roofX, fwid = girth + 14;
       // a flange that lies along the roof and a sleeve around the flue
-      var tk = 4, sl = ow / 2 + 3, sTop = roofY(fx + sl) - 14;
+      var tk = 4, sl = girth + 3, sTop = roofY(fx + sl) - 14;
       svg.appendChild(s('path', { d: 'M' + (fx - fwid) + ',' + (roofY(fx - fwid) + lifted + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + lifted + 1) + ' L' + (fx + fwid) + ',' + (roofY(fx + fwid) + lifted + 1 - tk) + ' L' + (fx - fwid) + ',' + (roofY(fx - fwid) + lifted + 1 - tk) + ' Z', style: 'fill:var(--accent);opacity:0.9', 'data-plan': mark(first('FLASH')) }));
       var boot = 'stroke:var(--accent);stroke-width:3;fill:none;opacity:0.9';
       svg.appendChild(s('path', { d: 'M' + (fx - sl) + ',' + (roofY(fx - sl) + 1) + ' V' + sTop + ' H' + (fx + sl) + ' V' + (roofY(fx + sl) + 1), style: boot }));
@@ -891,7 +916,7 @@
       svg.appendChild(s('rect', { x: cx + shiftAt(cpy) - ow / 2 - 7, y: cpy, width: ow + 14, height: 4, rx: 1, style: 'fill:var(--ink);opacity:0.85', 'data-plan': mark(first('CLAMP')) }));
       anchors.push({ type: 'CLAMP', ax: cx + shiftAt(cpy) + ow / 2 + 7, ay: cpy + 2, side: 'r' });
     }
-    if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + ow / 2 + 5, ay: topY + capPx / 2, side: 'r' });
+    if (has('CAP')) anchors.push({ type: 'CAP', ax: cx + shiftAt(topY) + girth + 5, ay: topY + capPx / 2, side: 'r' });
     if (has('PIPE')) {
       var py = pipeY - pipesPx * 0.55;
       // with offsets that height may fall on an elbow, which has a number of its own: point to the middle of an upright pipe instead
@@ -952,7 +977,7 @@
           detail || note ? h('span', { class: 'x' }, detail || note) : null);
       })));
 
-    box.appendChild(h('div', { class: 'drawing-body' }, h('div', null, svg, h('figcaption', null, T(inside ? 'drawing_caption_inside' : 'drawing_caption_outside') + (siteWork ? ' ' + T('drawing_dashed') : ''))), legend));
+    box.appendChild(h('div', { class: 'drawing-body' }, h('div', null, svg, h('figcaption', null, T(inside ? 'drawing_caption_inside' : 'drawing_caption_outside') + (siteWork ? ' ' + T(clad ? 'drawing_dashed_block' : 'drawing_dashed') : ''))), legend));
   }
 
   // --- 3D view -------------------------------------------------------------
@@ -986,7 +1011,7 @@
     if (!sel) return;
     box.appendChild(h('h2', { class: 'drawing-title' }, T('view3d_title')));
     var refused = FlueGeometry.refusal(sel, rec.input, D.environment);
-    if (refused) { box.appendChild(h('p', { class: 'hint' }, T(refused === 'run' ? 'view3d_run_short' : 'view3d_only', { n: D.environment.masonry_wall_mm.value }))); return; }
+    if (refused) { box.appendChild(h('p', { class: 'hint' }, T(refused === 'run' ? 'view3d_run_short' : refused === 'rise' ? 'view3d_rise_high' : 'view3d_only', { n: D.environment.masonry_wall_mm.value }))); return; }
     var toggle = h('button', { type: 'button', class: 'btn', 'aria-expanded': view3d.open ? 'true' : 'false' }, T(view3d.open ? 'view3d_close' : 'view3d_open'));
     toggle.addEventListener('click', function () { view3d.open = !view3d.open; renderView3d(rec, sel); });
     box.appendChild(toggle);
@@ -1156,7 +1181,7 @@
     var layers = {};
     var layerRow = h('fieldset', { class: 'view3d-layers' }, h('legend', null, T('view3d_layers')), window.FlueView3D.LAYERS.map(function (n) {
       // inside an old chimney the walls of the picture are its brickwork
-      var c = layers[n] = checkbox(T('view3d_layer_' + (n === 'wall' && rec.input.task === 'retrofit_liner' ? 'masonry' : n)), view3d.layers[n] !== false, function (on) {
+      var c = layers[n] = checkbox(T('view3d_layer_' + (n !== 'wall' ? n : rec.input.task === 'retrofit_liner' ? 'masonry' : sel.system.cladding_mm ? 'cladding' : n)), view3d.layers[n] !== false, function (on) {
         view3d.layers[n] = on;
         if (!on && selection && layerOf(sel.kit.lines[selection.line - 1]) === n) choose(null);
         if (view3d.viewer) view3d.viewer.layer(n, on);
@@ -1213,6 +1238,7 @@
       box.appendChild(h('p', { class: 'hint' }, T('view3d_note_masonry', { n: D.environment.masonry_wall_mm.value })));
       if (sel.kit.layout.inline.some(function (p) { return !p.sku; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_connecting')));
     }
+    if (sel.system.cladding_mm) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_cladding', { n: sel.system.cladding_mm })));
     if (rec.input.location === 'outside') box.appendChild(h('p', { class: 'hint' }, T('view3d_note_outside')));
     if (sel.kit.lines.some(function (l) { return l.part_type === 'ELBOW45'; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_elbows')));
 

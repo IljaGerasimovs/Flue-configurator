@@ -203,3 +203,31 @@ test('the run field stops at the length the engine accepts, and its hint says th
     }
   }
 });
+
+test('drawing: a block chimney shows its cladding and pedestal, and its floors keep the clearance from the cladding, as in 3D', () => {
+  const systems = require('../data/systems.json').systems, sys = systems.find((x) => x.id === 'ceramic');
+  const num = (n, k) => Number(n.attrs[k]);
+  let seen = 0;
+  for (const outlet_mm of [150, 200]) for (const connection of ['top', 'back']) {
+    const res = page.engine().recommend({ ...base, outlet_mm, connection, height_mm: 9000, floors: 2 });
+    const sel = res.compatible.find((c) => c.system.id === 'ceramic');
+    page.draw(res, sel);
+    const nodes = all(box).filter((n) => n.attrs), what = outlet_mm + ' ' + connection;
+    const outer = sel.diameter + sys.outer_extra_mm;
+    const block = shapes(box).find((n) => n.attrs['data-plan'].startsWith('PIPE@'));
+    const width = num(block, 'width'), left = num(block, 'x'), px = width / outer;
+    const bands = nodes.filter((n) => n.attrs['data-site'] === 'cladding');
+    assert.equal(bands.length, 2, what);
+    bands.forEach((b) => assert.ok(Math.abs(num(b, 'width') - sys.cladding_mm * px) < 0.01, what));
+    assert.ok(Math.abs(num(bands[0], 'x') + num(bands[0], 'width') - left) < 0.01 && Math.abs(num(bands[1], 'x') - left - width) < 0.01, 'against the block: ' + what);
+    assert.equal(nodes.filter((n) => n.attrs['data-site'] === 'pedestal').length, 1, what);
+    // each floor stops the same distance short of the cladding on both sides
+    const walls = nodes.filter((n) => n.attrs['data-floor'] === 'wall-side'), opens = nodes.filter((n) => n.attrs['data-floor'] === 'open-side');
+    assert.ok(walls.length === 2 && opens.length === 2, what);
+    walls.forEach((f) => assert.ok(Math.abs(num(bands[0], 'x') - (num(f, 'x') + num(f, 'width')) - sys.clearance_mm * px) < 0.01, what));
+    opens.forEach((f) => assert.ok(Math.abs(num(f, 'x') - (num(bands[1], 'x') + num(bands[1], 'width')) - sys.clearance_mm * px) < 0.01, what));
+    seen++;
+  }
+  assert.equal(seen, 4);
+});
+
