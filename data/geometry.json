@@ -43,6 +43,28 @@
         "status": "derived",
         "note": "inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption. The engine uses the same figure."
       }
+    },
+    "liner-316": {
+      "single_wall": true,
+      "wall_mm": {
+        "status": "derived",
+        "note": "Half of the outer extra of the system, which is itself an assumption. Drawn thicker than a real liner so that it can be seen."
+      },
+      "outer_diameter_mm": {
+        "status": "derived",
+        "note": "inner_flue_diameter_mm plus outer_extra_mm of the system, which is itself an assumption. The engine uses the same figure."
+      }
+    },
+    "liner-316-p1": {
+      "single_wall": true,
+      "wall_mm": {
+        "status": "derived",
+        "note": "As liner-316."
+      },
+      "outer_diameter_mm": {
+        "status": "derived",
+        "note": "As liner-316."
+      }
     }
   },
   "profiles": {
@@ -316,13 +338,21 @@
       "layer": "fixings",
       "support": true,
       "shape": "liner support at the foot",
-      "params": {}
+      "params": {
+        "band_height_mm": { "value": 40, "status": "assumed", "note": "a plain band with two arms to the sides of the channel; the real bracket is not known" },
+        "band_thickness_mm": { "value": 3, "status": "assumed" },
+        "arm_section_mm": { "value": 30, "status": "assumed" }
+      }
     },
     "CLAMP": {
       "layer": "fixings",
       "support": true,
       "shape": "liner clamp at the top",
-      "params": {}
+      "params": {
+        "plate_thickness_mm": { "value": 3, "status": "assumed", "note": "the plate closes the crown of the chimney; its size is taken from the brickwork, which is measured on site" },
+        "band_height_mm": { "value": 40, "status": "assumed" },
+        "band_thickness_mm": { "value": 3, "status": "assumed" }
+      }
     }
   }
 }

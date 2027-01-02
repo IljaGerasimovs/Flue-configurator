@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const THREE = require('../docs/vendor/three.min.js');
 const { buildScene, applyVisibility, applyHighlight, LAYERS, mount, cutRange, cutPlane } = require('../docs/view3d.js');
 const { createEngine } = require('../src/engine.js');
-const { build, covers } = require('../src/geometry.js');
+const { build, covers, refusal } = require('../src/geometry.js');
 const data = (f) => require('../data/' + f);
 const [systems, rules, catalog, geometry, environment] = ['systems.json', 'rules.json', 'catalog.json', 'geometry.json', 'environment.json'].map(data);
 
@@ -110,7 +110,7 @@ test('3D: over heights, roofs, floors and gaps every line of the list is drawn, 
     for (const roof_pitch_deg of [0, 25, 60]) for (const floors of [0, 3]) for (const wall_gap_mm of [50, 800]) {
       const r = engine.recommend({ ...asked, appliance, height_mm, roof, roof_pitch_deg, floors, wall_gap_mm });
       const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
-      if (!candidate || !covers(candidate, r.input)) continue;
+      if (!candidate || !covers(candidate, r.input, environment)) continue;
       const where = JSON.stringify({ appliance, height_mm, roof, roof_pitch_deg, floors, wall_gap_mm });
       const model = build({ candidate, input: r.input, rules, catalog, geometry, environment });
       const built = buildScene(THREE, model);
@@ -134,22 +134,26 @@ test('3D: over heights, roofs, floors and gaps every line of the list is drawn, 
   assert.ok(seen.has('BRACE') && seen.has('BRACKET') && seen.has('PLATE'), [...seen].join());
 });
 
-test('3D: offered in every diameter when the outlet matches the flue, not when a transition is needed', () => {
+test('3D: offered in every diameter, and where a transition is needed its place is marked without a shape of its own', () => {
   const twin = (patch) => { const r = engine.recommend({ ...asked, ...patch }); return { r, candidate: r.compatible.find((c) => c.system.id === 'twin-316') }; };
   const diameters = systems.systems.find((s) => s.id === 'twin-316').diameters_mm;
   for (const outlet_mm of diameters) {
     // a wood stove is never given a flue under 150 mm here, so the thin ones are asked for a pellet stove
     const { r, candidate } = twin({ outlet_mm, appliance: 'pellet_stove' });
     assert.equal(candidate.diameter, outlet_mm);
-    assert.ok(covers(candidate, r.input), 'Ø' + outlet_mm);
+    assert.ok(covers(candidate, r.input, environment), 'Ø' + outlet_mm);
   }
   for (const patch of [{ outlet_mm: 130, flue_mm: 150 }, { outlet_mm: 120 }]) {
     const { r, candidate } = twin(patch);
     assert.ok(candidate.diameter > patch.outlet_mm);
-    assert.equal(covers(candidate, r.input), false);
+    assert.ok(covers(candidate, r.input, environment));
     assert.ok(candidate.kit.notes.some((n) => n.includes(`transition from ${patch.outlet_mm} to ${candidate.diameter} mm`)));
-    assert.throws(() => build({ candidate, input: r.input, rules, catalog, geometry, environment }), /outlet of the same diameter/);
+    const model = build({ candidate, input: r.input, rules, catalog, geometry, environment }), built = buildScene(THREE, model);
+    assert.deepEqual([model.room.transition.from_mm, model.room.transition.to_mm, model.room.transition.status], [patch.outlet_mm, candidate.diameter, 'unknown']);
+    assert.ok(built.building.getObjectByName('transition'));
+    assert.deepEqual(model.instances.map((i) => i.sku).filter((sku) => !candidate.kit.lines.some((l) => l.sku === sku)), [], 'nothing beyond the parts list');
   }
+  assert.equal(scene({}).built.building.getObjectByName('transition'), undefined, 'no mark where the diameters agree');
   // every system says it, not only the one with a 3D view
   const r = engine.recommend({ ...asked, outlet_mm: 130, connection: 'top' });
   for (const c of r.compatible) assert.equal(c.kit.notes.some((n) => /transition from 130/.test(n)), c.diameter > 130, c.system.id);
@@ -198,7 +202,7 @@ test('3D: a top outlet, in every diameter and for every appliance that gets the 
   for (const appliance of rules.appliances) for (const outlet_mm of appliance.typical_outlets_mm) for (const wall_gap_mm of [50, 800]) {
     const r = engine.recommend({ ...asked, appliance: appliance.id, outlet_mm, connection: 'top', height_mm: 6000, wall_gap_mm });
     const candidate = r.compatible.find((c) => c.system.id === 'twin-316');
-    if (!candidate || !covers(candidate, r.input)) continue;
+    if (!candidate || !covers(candidate, r.input, environment)) continue;
     drawn++;
     const model = build({ candidate, input: r.input, rules, catalog, geometry, environment }), where = `${appliance.id} Ø${outlet_mm} gap ${wall_gap_mm}`;
     const built = buildScene(THREE, model);
@@ -212,7 +216,7 @@ test('3D: a top outlet, in every diameter and for every appliance that gets the 
     assert.equal(room.flue_axis_x_mm, 0, where);
     assert.ok(box.x_mm[0] < 0 && box.x_mm[1] > 0 && box.x_mm[1] < room.wall.face_x_mm && box.z_mm[1] === 0, 'the box ends at the outlet and stops short of the wall: ' + where);
     const base = model.instances.find((i) => i.part_type === 'BASE'), v = (k) => model.profiles[base.geometry_profile].params[k];
-    assert.equal(v('bore_hole_diameter_mm').value, outlet_mm, 'the flue comes up through the plate: ' + where);
+    assert.equal(v('bore_hole_diameter_mm').value, candidate.diameter, 'the flue comes up through the plate: ' + where);
     assert.equal(v('drain_hole_diameter_mm'), undefined, where);
     assert.ok(v('arm_length_mm').value > 0, where);
     const zone = room.service_zones[0], tee = model.instances.find((i) => i.part_type === 'INSPECT'), drain = model.instances.find((i) => i.part_type === 'DRAIN');
@@ -574,17 +578,14 @@ const polypropylene = { appliance: 'gas_condensing', outlet_mm: 80 };
 const pp = (patch) => scene({ ...polypropylene, ...patch }, 'pp-condens');
 const candidateOf = (patch, id) => { const r = engine.recommend({ ...asked, ...patch }); return { input: r.input, candidate: r.compatible.find((c) => c.system.id === id) }; };
 
-test('3D: a new PP chimney is covered in every diameter, the same pipe inside a masonry chimney is not yet', () => {
+test('3D: a PP chimney is covered in every diameter, new or inside a masonry chimney', () => {
   for (const outlet_mm of systems.systems.find((s) => s.id === 'pp-condens').diameters_mm) {
-    for (const connection of ['top', 'back']) {
-      const { candidate, input } = candidateOf({ ...polypropylene, outlet_mm, connection }, 'pp-condens');
+    for (const connection of ['top', 'back']) for (const job of [{}, { task: 'retrofit_liner', shaft_mm: 250, shaft_depth_mm: 250 }]) {
+      const { candidate, input } = candidateOf({ ...polypropylene, ...job, outlet_mm, connection }, 'pp-condens');
       assert.equal(candidate.diameter, outlet_mm);
-      assert.ok(covers(candidate, input), `Ø${outlet_mm} ${connection}`);
+      assert.ok(covers(candidate, input, environment), `Ø${outlet_mm} ${connection} ${input.task}`);
     }
   }
-  const { candidate, input } = candidateOf({ ...polypropylene, task: 'retrofit_liner', shaft_mm: 250, shaft_depth_mm: 250 }, 'pp-condens');
-  assert.equal(covers(candidate, input), false);
-  assert.throws(() => build({ candidate, input, rules, catalog, geometry, environment }), /covered yet/);
 });
 
 test('3D: a PP pipe has one white wall and its bore, with no wool, and every part of the list is drawn', () => {
@@ -631,4 +632,125 @@ test('3D: the text that says where there is a 3D view does not deny what it offe
   }
   assert.match(ru.view3d_only, /PP Condens/);
   assert.match(en.view3d_only, /PP Condens/);
+});
+
+// a pipe let down an old masonry chimney: the appliance, the system and the channel
+const old = (patch, system = 'liner-316') => scene({ task: 'retrofit_liner', appliance: 'pellet_stove', outlet_mm: 80, shaft_mm: 200, shaft_depth_mm: 250, height_mm: 7000, ...patch }, system);
+const oldCases = [['liner-316', {}], ['liner-316-p1', { appliance: 'gas_condensing' }], ['pp-condens', { appliance: 'gas_condensing' }]];
+
+test('3D masonry: every part of the list is drawn, in brickwork that stands where the channel is', () => {
+  for (const [system, patch] of oldCases) for (const connection of ['top', 'back']) for (const offset_pairs of [0, 1]) for (const shaft_shape of ['rect', 'round']) {
+    const { model, built, boxes } = old({ ...patch, connection, offset_pairs, shaft_shape }, system), what = [system, connection, offset_pairs, shaft_shape].join(' ');
+    assert.deepEqual(boxes.map((b) => b.instance_id), model.instances.map((i) => i.instance_id), what);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty()), what);
+    const mas = model.room.masonry, F = model.room.flue_axis_x_mm, deep = shaft_shape === 'round' ? 200 : 250;
+    assert.deepEqual(mas.inner_mm, [200, deep], what);
+    const stack = built.building.getObjectByName('wall'), box = new THREE.Box3().setFromObject(stack, true);
+    near(box.max.y, deep / 2 + mas.wall_mm, 1, what + ' front of the brickwork');
+    near(box.min.x, F - 100 - mas.wall_mm - 0, offset_pairs ? 400 : 1, what + ' side of the brickwork');
+    // the crown is where the cap sits, and the foot is on the floor only where something hangs below the branch
+    near(box.max.z, model.instances.find((i) => i.part_type === 'CAP').from[2], 1, what + ' crown');
+    near(box.min.z, connection === 'back' ? model.room.floor_z_mm : 0, 3, what + ' foot');
+    // no house wall is drawn beside it, and no gap to a wall is measured
+    const kinds = model.dimensions.map((d) => d.kind);
+    assert.ok(!kinds.includes('wall_gap') && !kinds.includes('axis_to_wall') && !kinds.includes('clearance'), what);
+    assert.ok(kinds.includes(shaft_shape === 'round' ? 'channel_diameter' : 'channel_width') && kinds.includes('brickwork'), what);
+    assert.equal(model.dimensions.find((d) => d.kind === 'brickwork').status, 'assumed');
+  }
+});
+
+test('3D masonry: the pipe stays inside the channel all the way up, also through offsets in a tight one', () => {
+  for (const [system, patch] of oldCases) for (const shaft_mm of [100, 130, 250, 600]) for (const offset_pairs of [1, 2]) {
+    const { model, built } = old({ ...patch, shaft_mm, shaft_depth_mm: shaft_mm, offset_pairs, height_mm: 11000, connection: 'top' }, system);
+    const rings = model.room.masonry.rings, half = shaft_mm / 2;
+    const face = (s, z) => {
+      const line = rings.map((r) => [r.at[0] + s * half * r.across[0], r.at[1] + s * half * r.across[1]]);
+      let k = 1;
+      while (k < line.length - 1 && z > line[k][1]) k++;
+      const a = line[k - 1], b = line[k];
+      return a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (z - a[1]) / (b[1] - a[1])));
+    };
+    let worst = 0;
+    built.parts.children.filter((g) => ['PIPE', 'ELBOW45'].includes(g.userData.part_type)).forEach((g) => g.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const at = mesh.geometry.getAttribute('position'), q = new THREE.Vector3();
+      for (let n = 0; n < at.count; n++) {
+        q.fromBufferAttribute(at, n).applyMatrix4(mesh.matrixWorld);
+        if (q.z > rings[0].at[1] && q.z < rings[rings.length - 1].at[1]) worst = Math.max(worst, q.x - face(1, q.z), face(-1, q.z) - q.x, Math.abs(q.y) - half);
+      }
+    }));
+    assert.ok(worst <= 4, `${system} ${shaft_mm} ${offset_pairs}: ${worst.toFixed(1)} mm into the brickwork`);
+  }
+});
+
+test('3D masonry: floors and roof are open round the brickwork, and each thing to open has its own opening in front', () => {
+  for (const [system, patch] of oldCases) for (const connection of ['top', 'back']) {
+    const { model, boxes } = old({ ...patch, connection, offset_pairs: 1 }, system), R = model.room, mas = R.masonry, what = system + ' ' + connection;
+    const outer = mas.inner_mm[0] + 2 * mas.wall_mm;
+    for (const sl of R.slabs) {
+      assert.equal(sl.opening_side_mm, mas.inner_mm[1] + 2 * mas.wall_mm, what);
+      assert.ok(sl.opening_x_mm[1] - sl.opening_x_mm[0] >= outer - 1, what);
+    }
+    assert.ok(R.roof.opening_x_mm[1] - R.roof.opening_x_mm[0] >= outer - 1, what);
+    const served = model.instances.filter((i) => i.door_faces);
+    assert.deepEqual(mas.openings.map((o) => o.part), served.map((i) => i.instance_id), what);
+    for (const o of mas.openings) {
+      const b = boxes.find((x) => x.instance_id === o.part).box;
+      assert.ok(o.z_mm[0] < b.max.z && o.z_mm[1] > b.min.z && o.y_mm === mas.inner_mm[1] / 2 + mas.wall_mm, what + ' ' + o.part);
+    }
+    for (const zone of R.service_zones) assert.ok(zone.y_mm[0] >= mas.inner_mm[1] / 2 + mas.wall_mm, what + ': the free space starts at the face of the brickwork');
+    if (connection === 'back') assert.ok(R.appliance.x_mm[1] <= R.flue_axis_x_mm - mas.inner_mm[0] / 2 - mas.wall_mm, what + ': the appliance is outside the brickwork');
+  }
+});
+
+test('3D masonry: the connecting pipe of a liner is shown but is not a part, and the supports reach the channel', () => {
+  const { model, built, boxes } = old({ connection: 'back' });
+  assert.ok(built.building.getObjectByName('connecting pipe'));
+  assert.equal(model.room.connecting_pipe.diameter_mm, 80);
+  assert.ok(model.instances.every((i) => i.sku));
+  assert.equal(old({ connection: 'top' }).built.building.getObjectByName('connecting pipe'), undefined);
+  assert.equal(old({ connection: 'back', appliance: 'gas_condensing' }, 'pp-condens').built.building.getObjectByName('connecting pipe'), undefined, 'a PP run is in the list');
+  const F = model.room.flue_axis_x_mm, support = boxes.find((b) => b.part_type === 'SUPPORT').box, clamp = boxes.find((b) => b.part_type === 'CLAMP').box;
+  near(support.min.x, F - 100, 1, 'one arm');
+  near(support.max.x, F + 100, 1, 'the other arm');
+  near(clamp.max.x - clamp.min.x, 200 + 2 * model.room.masonry.wall_mm, 1, 'the top plate closes the crown');
+});
+
+test('3D masonry: a PP plate under the flue is no wider than the channel', () => {
+  for (const [shaft_mm, shaft_shape] of [[100, 'rect'], [100, 'round'], [300, 'rect']]) {
+    const { model, boxes } = old({ appliance: 'gas_condensing', shaft_mm, shaft_depth_mm: shaft_mm, shaft_shape }, 'pp-condens');
+    const F = model.room.flue_axis_x_mm, b = boxes.find((x) => x.part_type === 'BASE').box;
+    assert.ok(b.min.x >= F - shaft_mm / 2 - 1 && b.max.x <= F + shaft_mm / 2 + 1 && b.max.y <= shaft_mm / 2 + 1, shaft_mm + ' ' + shaft_shape);
+    near(b.max.x, F + shaft_mm / 2, shaft_shape === 'round' ? 20 : 1, 'it still reaches the brickwork');
+  }
+});
+
+test('3D masonry: a run so short that the appliance would stand in the brickwork is refused and said so', () => {
+  const short = candidateOf({ task: 'retrofit_liner', appliance: 'pellet_stove', outlet_mm: 80, shaft_mm: 600, shaft_depth_mm: 600, run_mm: 300 }, 'liner-316');
+  assert.equal(refusal(short.candidate, short.input, environment), 'run');
+  assert.throws(() => build({ candidate: short.candidate, input: short.input, rules, catalog, geometry, environment }), /outside the brickwork/);
+  const long = candidateOf({ task: 'retrofit_liner', appliance: 'pellet_stove', outlet_mm: 80, shaft_mm: 600, shaft_depth_mm: 600, run_mm: 1500 }, 'liner-316');
+  assert.equal(refusal(long.candidate, long.input, environment), null);
+  for (const lang of ['en', 'ru']) {
+    const ui = require(`../data/i18n/${lang}.json`).ui;
+    for (const key of ['view3d_run_short', 'view3d_note_masonry']) assert.match(ui[key], /\{n\}/, lang + ' ' + key);
+    for (const key of ['view3d_layer_masonry', 'view3d_note_connecting', 'view3d_dim_channel_width', 'view3d_dim_channel_depth', 'view3d_dim_channel_diameter', 'view3d_dim_brickwork']) assert.ok(ui[key], lang + ' ' + key);
+    assert.doesNotMatch(ui.view3d_only, /no 3D view yet for a pipe|Для трубы внутри кирпичного/, lang);
+  }
+});
+
+test('3D: the most common liner case, a 150 mm stove under a 155 mm liner, is drawn with the place of its transition', () => {
+  for (const connection of ['top', 'back']) {
+    const { model, built, boxes } = scene({ task: 'retrofit_liner', shaft_mm: 250, shaft_depth_mm: 250, connection }, 'liner-316');
+    assert.deepEqual([model.room.transition.from_mm, model.room.transition.to_mm], [150, 155]);
+    assert.ok(boxes.every((b) => !b.not_drawn && !b.box.isEmpty()), connection);
+    const band = new THREE.Box3().setFromObject(built.building.getObjectByName('transition'), true);
+    near(connection === 'top' ? band.min.z : band.min.x, 0, 1, 'at the outlet');
+    // it stands round the pipe that starts there
+    assert.ok(band.max.y > (connection === 'top' ? model.outer_diameter_mm : 150) / 2, connection);
+  }
+  for (const lang of ['en', 'ru']) {
+    const ui = require(`../data/i18n/${lang}.json`).ui;
+    for (const key of ['view3d_note_transition', 'view3d_note_transition_hood']) assert.match(ui[key], /\{a\}.*\{b\}/, lang + ' ' + key);
+  }
 });

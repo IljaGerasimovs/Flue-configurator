@@ -544,7 +544,7 @@
     // the existing brick chimney is drawn once, behind the tube: always for a liner, and for a single-wall pipe fitted in an existing chimney
     var inShaft = style === 'liner' || (rec.input.task === 'retrofit_liner' && style === 'single_wall');
     if (inShaft) {
-      var shaftFoot = style === 'liner' && byType.CLEAN ? floorY : y0;   // the brickwork goes down past the cleaning section to the floor
+      var shaftFoot = byType.CLEAN ? floorY : y0;   // the brickwork goes down past the cleaning section to the floor
       var mw = style === 'liner' ? ow : ow + 32;
       var labelY = Math.min(y0 - 30, sY - drainPx - doorPx - 40);   // above the drain and the opening in the brickwork
       // a band between two distances from the axis; a liner has offsets only where its chimney bends, so the brickwork goes with it
@@ -985,7 +985,8 @@
     box.textContent = '';
     if (!sel) return;
     box.appendChild(h('h2', { class: 'drawing-title' }, T('view3d_title')));
-    if (!FlueGeometry.covers(sel, rec.input)) { box.appendChild(h('p', { class: 'hint' }, T('view3d_only'))); return; }
+    var refused = FlueGeometry.refusal(sel, rec.input, D.environment);
+    if (refused) { box.appendChild(h('p', { class: 'hint' }, T(refused === 'run' ? 'view3d_run_short' : 'view3d_only', { n: D.environment.masonry_wall_mm.value }))); return; }
     var toggle = h('button', { type: 'button', class: 'btn', 'aria-expanded': view3d.open ? 'true' : 'false' }, T(view3d.open ? 'view3d_close' : 'view3d_open'));
     toggle.addEventListener('click', function () { view3d.open = !view3d.open; renderView3d(rec, sel); });
     box.appendChild(toggle);
@@ -1154,7 +1155,8 @@
     var tools = h('div', { class: 'view3d-tools' }, zoomTo, clear, only);
     var layers = {};
     var layerRow = h('fieldset', { class: 'view3d-layers' }, h('legend', null, T('view3d_layers')), window.FlueView3D.LAYERS.map(function (n) {
-      var c = layers[n] = checkbox(T('view3d_layer_' + n), view3d.layers[n] !== false, function (on) {
+      // inside an old chimney the walls of the picture are its brickwork
+      var c = layers[n] = checkbox(T('view3d_layer_' + (n === 'wall' && rec.input.task === 'retrofit_liner' ? 'masonry' : n)), view3d.layers[n] !== false, function (on) {
         view3d.layers[n] = on;
         if (!on && selection && layerOf(sel.kit.lines[selection.line - 1]) === n) choose(null);
         if (view3d.viewer) view3d.viewer.layer(n, on);
@@ -1206,6 +1208,11 @@
     append(shell, [bar, cutRow, view3d.stage, grip, panel]);
     box.appendChild(shell);
     box.appendChild(h('p', { class: 'hint' }, T('view3d_note')));
+    if (sel.diameter > rec.input.outlet_mm) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_transition', { a: rec.input.outlet_mm, b: sel.diameter })));
+    if (rec.input.task === 'retrofit_liner') {
+      box.appendChild(h('p', { class: 'hint' }, T('view3d_note_masonry', { n: D.environment.masonry_wall_mm.value })));
+      if (sel.kit.layout.inline.some(function (p) { return !p.sku; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_connecting')));
+    }
     if (rec.input.location === 'outside') box.appendChild(h('p', { class: 'hint' }, T('view3d_note_outside')));
     if (sel.kit.lines.some(function (l) { return l.part_type === 'ELBOW45'; })) box.appendChild(h('p', { class: 'hint' }, T('view3d_note_elbows')));
 
